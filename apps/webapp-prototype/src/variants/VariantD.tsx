@@ -20,6 +20,7 @@ import {
 } from '../data'
 import { STATUS, SURFACE, salviaTheme, cssVariablesResolver } from '../theme'
 import Estatisticas from '../stats/Estatisticas'
+import { color, fontSize, radius, shadow } from '../tokens'
 
 const card = { background: SURFACE.card, border: `1px solid ${SURFACE.border}` }
 
@@ -49,14 +50,14 @@ export default function VariantD() {
               <Group gap={4}>
                 {D_NAV.filter((n) => n.key !== 'whatsapp').map((n) => (
                   <UnstyledButton key={n.key} onClick={() => setNav(n.key)} px="md" py={8}
-                    style={{ borderRadius: 999, fontSize: 15, background: nav === n.key ? 'var(--mantine-color-salvia-6)' : undefined, color: nav === n.key ? '#fff' : undefined }}>
+                    style={{ borderRadius: radius.pill, fontSize: fontSize.sm, fontWeight: 500, background: nav === n.key ? 'var(--mantine-color-salvia-6)' : undefined, color: nav === n.key ? color.onPrimary : undefined }}>
                     {n.label}
                   </UnstyledButton>
                 ))}
               </Group>
             )}
-            <UnstyledButton ml="auto" onClick={() => setNav('whatsapp')} aria-label="WhatsApp conectado" px="sm" py={8} style={{ borderRadius: 999, background: nav === 'whatsapp' ? 'var(--mantine-color-salvia-1)' : undefined }}>
-              <Group gap={6} wrap="nowrap"><Box w={8} h={8} bg={STATUS.confirmed.solid} style={{ borderRadius: 99 }} /><Text fz="sm" c={SURFACE.muted}>{mobile ? 'WhatsApp' : 'WhatsApp conectado'}</Text></Group>
+            <UnstyledButton ml="auto" onClick={() => setNav('whatsapp')} aria-label="WhatsApp conectado" px="sm" py={8} style={{ borderRadius: radius.pill, background: nav === 'whatsapp' ? 'var(--mantine-color-salvia-1)' : undefined }}>
+              <Group gap={6} wrap="nowrap"><Box w={8} h={8} bg={STATUS.confirmed.solid} style={{ borderRadius: radius.pill }} /><Text fz="sm" c={SURFACE.muted}>{mobile ? 'WhatsApp' : 'WhatsApp conectado'}</Text></Group>
             </UnstyledButton>
           </Group>
         </Box>
@@ -74,8 +75,8 @@ export default function VariantD() {
             {MOBILE_TABS.map((n) => (
               <UnstyledButton key={n.key} onClick={() => setNav(n.key)} ta="center" c={nav === n.key ? 'salvia.7' : SURFACE.muted}>
                 <Stack gap={2} align="center">
-                  <Box px={14} py={3} style={{ borderRadius: 99, background: nav === n.key ? 'var(--mantine-color-salvia-1)' : undefined }}>{NAV_ICON[n.key]}</Box>
-                  <Text fz={11} fw={nav === n.key ? 600 : 400}>{n.label}</Text>
+                  <Box px={14} py={3} style={{ borderRadius: radius.pill, background: nav === n.key ? 'var(--mantine-color-salvia-1)' : undefined }}>{NAV_ICON[n.key]}</Box>
+                  <Text fz={fontSize.xs} fw={nav === n.key ? 600 : 400}>{n.label}</Text>
                 </Stack>
               </UnstyledButton>
             ))}
@@ -108,9 +109,8 @@ function Appointments() {
     <Stack gap="sm">
       {next && (
         <Paper p="md" radius="lg" bg="terracota.0" style={{ border: '1px solid var(--mantine-color-terracota-2)' }}>
-          <Text fz="xs" tt="uppercase" c="terracota.7" style={{ letterSpacing: 1 }}>Próximo</Text>
-          <Title order={2} fz={mobile ? 20 : 24} mt={2}>{patientOf(next).name}</Title>
-          <Text c={SURFACE.muted}>{hhmm(next.start)} · {next.minutes} min · {patientOf(next).plan}</Text>
+          <Title order={2} fz={mobile ? 20 : 24}>{patientOf(next).name}</Title>
+          <Text mt={2}><Text span fw={500} c="terracota.7">Próximo paciente, às {hhmm(next.start)}</Text><Text span c={SURFACE.muted}> · {next.minutes} min · {patientOf(next).plan}</Text></Text>
         </Paper>
       )}
       {list.length === 0 && <Text c={SURFACE.muted} ta="center" py="xl">Nenhuma consulta neste dia.</Text>}
@@ -134,7 +134,7 @@ function Appointments() {
           </Paper>
         )}
         <ActionIcon size={56} radius="xl" color="terracota" variant="filled" aria-label="Nova consulta"
-          style={{ position: 'fixed', right: 16, bottom: 84, zIndex: 25, boxShadow: '0 4px 12px rgba(0,0,0,.18)' }}>
+          style={{ position: 'fixed', right: 16, bottom: 84, zIndex: 25, boxShadow: shadow.float }}>
           <Plus size={26} />
         </ActionIcon>
       </Stack>
@@ -146,8 +146,8 @@ function Appointments() {
       <Stack gap="sm">
         <Group justify="space-between" align="end">
           <div>
-            <Text fz="xs" tt="uppercase" c={SURFACE.muted} style={{ letterSpacing: 1 }}>Hoje</Text>
-            <Title order={1} fz={30}>{TODAY.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</Title>
+            <Title order={1}>Hoje</Title>
+            <Text c={SURFACE.muted}>{TODAY.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</Text>
           </div>
           <Button radius="xl" leftSection={<Plus size={16} />}>Consulta</Button>
         </Group>
@@ -178,11 +178,11 @@ function WeekStrip({ day, onPick }: { day: Date; onPick: (d: Date) => void }) {
         const on = sameDay(d, day)
         const count = dayOf(d).length
         return (
-          <UnstyledButton key={d.toISOString()} onClick={() => onPick(d)} style={{ flex: 1, borderRadius: 12, padding: '6px 0', textAlign: 'center',
-            background: on ? 'var(--mantine-color-salvia-6)' : SURFACE.card, color: on ? '#fff' : undefined, border: `1px solid ${on ? 'transparent' : SURFACE.border}` }}>
-            <Text fz={11} tt="capitalize" c={on ? '#fff' : SURFACE.muted}>{d.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')}</Text>
+          <UnstyledButton key={d.toISOString()} onClick={() => onPick(d)} style={{ flex: 1, borderRadius: radius.md, padding: '6px 0', textAlign: 'center',
+            background: on ? 'var(--mantine-color-salvia-6)' : SURFACE.card, color: on ? color.onPrimary : undefined, border: `1px solid ${on ? 'transparent' : SURFACE.border}` }}>
+            <Text fz={fontSize.xs} tt="capitalize" c={on ? color.onPrimary : SURFACE.muted}>{d.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')}</Text>
             <Text fw={600} fz={17} c={sameDay(d, TODAY) && !on ? 'terracota.6' : undefined}>{d.getDate()}</Text>
-            <Text fz={10} c={on ? '#fff' : SURFACE.muted}>{count ? `${count}` : '–'}</Text>
+            <Text fz={fontSize.xs} c={on ? color.onPrimary : SURFACE.muted}>{count ? `${count}` : '–'}</Text>
           </UnstyledButton>
         )
       })}
@@ -233,7 +233,7 @@ function Patients() {
       <Paper radius="lg" style={card}>
         {list.map((p, i) => (
           <Group key={p.id} px="lg" py="md" style={{ borderTop: i ? `1px solid ${SURFACE.border}` : undefined }}>
-            <Box w={44} h={44} bg="salvia.1" c="salvia.8" style={{ borderRadius: 99, display: 'grid', placeItems: 'center', fontWeight: 600 }}>
+            <Box w={44} h={44} bg="salvia.1" c="salvia.8" style={{ borderRadius: radius.pill, display: 'grid', placeItems: 'center', fontWeight: 600 }}>
               {p.name.split(' ').map((w) => w[0]).slice(0, 2).join('')}
             </Box>
             <Box style={{ flex: 1 }}><Text fw={500}>{p.name}</Text><Text fz="sm" c={SURFACE.muted}>{p.phone} · {p.plan}</Text></Box>
@@ -269,7 +269,7 @@ function Settings() {
               <TextInput label="Quando" defaultValue={r.offset} />
               <Textarea label="Mensagem" defaultValue={r.text} autosize minRows={3} description="Use {paciente}, {data}, {hora}" />
             </Stack>
-            <Box p="md" bg="salvia.0" style={{ borderRadius: 12 }}>
+            <Box p="md" bg="salvia.0" style={{ borderRadius: radius.md }}>
               <Text fz="xs" c={SURFACE.muted} mb={6}>Prévia</Text>
               <Paper p="sm" radius="md" shadow="xs">{r.text.replace('{paciente}', 'Mariana').replace('{data}', '02/12').replace('{hora}', '14:00')}</Paper>
             </Box>
@@ -284,7 +284,7 @@ function Settings() {
 function WhatsApp() {
   return (
     <Paper maw={460} p="lg" radius="lg" style={card}>
-      <Group gap="xs"><Box w={10} h={10} bg={STATUS.confirmed.solid} style={{ borderRadius: 99 }} /><Title order={3} fz={20}>Conectado</Title></Group>
+      <Group gap="xs"><Box w={10} h={10} bg={STATUS.confirmed.solid} style={{ borderRadius: radius.pill }} /><Title order={3} fz={20}>Conectado</Title></Group>
       <Text c={SURFACE.muted} mt="xs">Último lembrete enviado há 12 min. 6 na fila hoje.</Text>
       <Button mt="md" variant="default" radius="xl">Desconectar</Button>
     </Paper>

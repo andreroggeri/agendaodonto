@@ -23,6 +23,7 @@ export const color = {
   text: palette.areia[9],
   textMuted: palette.areia[6],
   textFaint: palette.areia[5],
+  onPrimary: '#ffffff', // text and icons on a filled primary or accent
   primary: palette.salvia[6], // buttons, selected nav, links. Max one filled primary button per screen.
   primarySoft: palette.salvia[1], // selected backgrounds, avatars, previews
   primaryText: palette.salvia[7], // brand wordmark, primary text on light bg
