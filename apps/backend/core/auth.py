@@ -27,8 +27,8 @@ def normalize_email(email):
 
 def get_dentist(email):
     """Return the Dentist user if `email` is the Dentist's, creating her on first use."""
-    dentist_email = normalize_email(settings.DENTIST_EMAIL)
-    if not dentist_email or normalize_email(email) != dentist_email:
+    dentist_email = normalize_email(settings.DENTIST_EMAIL)  # required, never empty
+    if normalize_email(email) != dentist_email:
         return None
     user, created = get_user_model().objects.get_or_create(
         username=dentist_email,
@@ -92,8 +92,8 @@ class ServiceTokenAuthentication(authentication.BaseAuthentication):
         parts = authentication.get_authorization_header(request).split()
         if not parts or parts[0].lower() != self.keyword:
             return None  # 401
-        expected = settings.SERVICE_TOKEN.encode()
-        if len(parts) != 2 or not expected or not hmac.compare_digest(parts[1], expected):
+        expected = settings.SERVICE_TOKEN.encode()  # required, never empty
+        if len(parts) != 2 or not hmac.compare_digest(parts[1], expected):
             raise exceptions.AuthenticationFailed("Invalid service token.")
         return (ServiceUser(), None)
 

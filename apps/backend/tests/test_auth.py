@@ -45,13 +45,6 @@ class TestRemoteEmailHeader:
 
         assert response.status_code == 401
 
-    def test_rejected_when_no_dentist_email_is_configured(self, client, settings):
-        settings.DENTIST_EMAIL = ""
-
-        response = client.get(ME_URL, headers={"Remote-Email": ""})
-
-        assert response.status_code == 401
-
 
 class TestServiceToken:
     def test_token_works_on_internal_endpoint(self, client, with_service_token):
@@ -67,13 +60,6 @@ class TestServiceToken:
 
     def test_missing_token_is_rejected_on_internal_endpoint(self, client):
         response = client.get(INTERNAL_PING_URL)
-
-        assert response.status_code == 401
-
-    def test_empty_configured_token_never_matches(self, client, settings):
-        settings.SERVICE_TOKEN = ""
-
-        response = client.get(INTERNAL_PING_URL, headers={"Authorization": "Bearer "})
 
         assert response.status_code == 401
 
