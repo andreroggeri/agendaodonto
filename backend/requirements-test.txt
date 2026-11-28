@@ -1,3 +1,0 @@
-coverage==6.5.0
-requests-mock==1.7.0
-faker==4.1.2

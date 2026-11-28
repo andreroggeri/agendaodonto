@@ -1,4 +1,4 @@
-name: Chatbot - Pull Request checks
+name: Messaging - Pull Request checks
 
 on:
   pull_request:
@@ -6,21 +6,21 @@ on:
     branches:
       - main
     paths:
-      - chatbot/**
-      - .github/workflows/chatbot-pull-request.yml
+      - apps/messaging/**
+      - .github/workflows/messaging-pull-request.yml
   push:
     branches:
       - main
     paths:
-      - chatbot/**
-      - .github/workflows/chatbot-pull-request.yml
+      - apps/messaging/**
+      - .github/workflows/messaging-pull-request.yml
 
 jobs:
   build:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: chatbot
+        working-directory: apps/messaging
     steps:
       - uses: actions/checkout@v3
       - name: Set up Node
@@ -37,7 +37,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: chatbot
+        working-directory: apps/messaging
     steps:
       - uses: actions/checkout@v3
       - name: Set up Node
@@ -55,7 +55,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: chatbot
+        working-directory: apps/messaging
     steps:
       - uses: actions/checkout@v3
       - name: Set up QEMU
@@ -65,9 +65,9 @@ jobs:
       - name: Docker build
         uses: docker/build-push-action@v5
         with:
-          context: ./chatbot
+          context: ./apps/messaging
           push: false
-          tags: chatbot:latest
+          tags: messaging:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -76,7 +76,7 @@ jobs:
     needs: [lint]
     defaults:
       run:
-        working-directory: chatbot
+        working-directory: apps/messaging
     steps:
       - uses: actions/checkout@v3
         with:
@@ -85,7 +85,7 @@ jobs:
       - uses: sonarsource/sonarcloud-github-action@master
         name: SonarCloud Scan
         with:
-          projectBaseDir: chatbot
+          projectBaseDir: apps/messaging
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN_MESSAGING }}
