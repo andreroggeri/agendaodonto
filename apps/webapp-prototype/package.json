@@ -11,22 +11,15 @@
     "prototype": "vite --port 5179"
   },
   "dependencies": {
-    "@fullcalendar/core": "^6.1.22",
-    "@fullcalendar/interaction": "^6.1.22",
-    "@fullcalendar/react": "^6.1.22",
-    "@fullcalendar/timegrid": "^6.1.22",
+    "@fullcalendar/react": "^7.1.5",
     "@mantine/core": "^9.8.3",
     "@mantine/hooks": "^9.8.3",
-    "@schedule-x/calendar": "^4.9.2",
-    "@schedule-x/events-service": "^4.9.2",
-    "@schedule-x/react": "^4.1.0",
-    "@schedule-x/theme-default": "^4.9.2",
     "date-fns": "^4.4.0",
     "lucide-react": "^1.83.0",
     "react": "^19.3.1",
     "react-big-calendar": "^1.20.0",
     "react-dom": "^19.3.1",
-    "temporal-polyfill": "^0.3.2"
+    "temporal-polyfill": "^1.0.8"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",

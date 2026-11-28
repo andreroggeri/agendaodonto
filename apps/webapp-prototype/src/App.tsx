@@ -1,18 +1,18 @@
-// PROTOTYPE: three radically different designs of the Phase 1 app, switchable via ?variant=A|B|C.
+// PROTOTYPE: three radically different designs of the Phase 1 app, switchable via ?variant=D|A|C. B was folded into D.
 import { useState } from 'react'
 import { PrototypeSwitcher } from './PrototypeSwitcher'
 import VariantA from './variants/VariantA'
-import VariantB from './variants/VariantB'
 import VariantC from './variants/VariantC'
+import VariantD from './variants/VariantD'
 
 const VARIANTS = [
-  { key: 'A', name: 'Mantine + FullCalendar, menu lateral' },
-  { key: 'B', name: 'Tailwind + Schedule-X, foco no dia' },
-  { key: 'C', name: 'Mantine + react-big-calendar, compacto' },
+  { key: 'D', name: 'Sálvia, foco no dia' },
+  { key: 'A', name: 'Sálvia, menu lateral' },
+  { key: 'C', name: 'Escuro compacto (react-big-calendar)' },
 ]
 
 export default function App() {
-  const [v, setV] = useState(() => new URLSearchParams(location.search).get('variant') ?? 'A')
+  const [v, setV] = useState(() => new URLSearchParams(location.search).get('variant') ?? 'D')
   const change = (k: string) => {
     const u = new URL(location.href)
     u.searchParams.set('variant', k)
@@ -22,7 +22,7 @@ export default function App() {
   return (
     <>
       {v === 'A' && <VariantA />}
-      {v === 'B' && <VariantB />}
+      {v === 'D' && <VariantD />}
       {v === 'C' && <VariantC />}
       <PrototypeSwitcher variants={VARIANTS} current={v} onChange={change} />
     </>

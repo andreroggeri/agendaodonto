@@ -1,21 +1,22 @@
 // PROTOTYPE variant A: "Clínica clássica".
-// Mantine AppShell with a left sidebar, FullCalendar week view, details in a side drawer.
+// Mantine AppShell with a left sidebar, FullCalendar v7 week view, details in a side drawer. Sálvia theme.
 import { useState } from 'react'
 import {
   AppShell, Badge, Button, Card, Drawer, Group, MantineProvider, NavLink, SegmentedControl,
-  Stack, Switch, Table, Text, TextInput, Textarea, Title, createTheme,
+  Stack, Switch, Table, Text, TextInput, Textarea, Title, 
 } from '@mantine/core'
 import FullCalendar from '@fullcalendar/react'
-import timeGridPlugin from '@fullcalendar/timegrid'
-import interactionPlugin from '@fullcalendar/interaction'
-import ptBr from '@fullcalendar/core/locales/pt-br'
+import timeGridPlugin from '@fullcalendar/react/timegrid'
+import interactionPlugin from '@fullcalendar/react/interaction'
+import classicTheme from '@fullcalendar/react/themes/classic'
+import ptBr from '@fullcalendar/react/locales/pt-br'
+import { SURFACE, STATUS, salviaTheme } from '../theme'
 import { Calendar, CalendarCog, MessageCircle, Search, ShieldPlus, Users } from 'lucide-react'
 import {
-  APPOINTMENTS, DENTAL_PLANS, NAV, PATIENTS, REMINDER_RULES, STATUS_COLOR, STATUS_LABEL, TODAY,
+  APPOINTMENTS, DENTAL_PLANS, NAV, PATIENTS, REMINDER_RULES, STATUS_LABEL, TODAY,
   end, hhmm, patientOf, type Appointment, type NavKey, type Status,
 } from '../data'
 
-const theme = createTheme({ primaryColor: 'teal', fontFamily: 'Inter, system-ui, sans-serif', defaultRadius: 'md' })
 const ICONS: Record<NavKey, React.ReactNode> = {
   appointments: <Calendar size={18} />, patients: <Users size={18} />, plans: <ShieldPlus size={18} />,
   settings: <CalendarCog size={18} />, whatsapp: <MessageCircle size={18} />,
@@ -24,12 +25,11 @@ const ICONS: Record<NavKey, React.ReactNode> = {
 export default function VariantA() {
   const [nav, setNav] = useState<NavKey>('appointments')
   return (
-    <MantineProvider theme={theme} forceColorScheme="light">
+    <MantineProvider theme={salviaTheme} forceColorScheme="light">
       <AppShell navbar={{ width: 240, breakpoint: 'sm' }} padding="lg">
-        <AppShell.Navbar p="md" bg="gray.0">
+        <AppShell.Navbar p="md" bg={SURFACE.page}>
           <Group gap="xs" mb="lg">
-            <Text fz={22}>🦷</Text>
-            <Title order={4}>Agenda Odonto</Title>
+            <Title order={3} c="salvia.7">Agenda Odonto</Title>
           </Group>
           {NAV.map((n) => (
             <NavLink key={n.key} label={n.label} leftSection={ICONS[n.key]} active={nav === n.key}
@@ -37,7 +37,7 @@ export default function VariantA() {
           ))}
           <Text mt="auto" c="dimmed" fz="xs">Dra. Exemplo · sair</Text>
         </AppShell.Navbar>
-        <AppShell.Main bg="white">
+        <AppShell.Main bg={SURFACE.page}>
           {nav === 'appointments' && <Appointments />}
           {nav === 'patients' && <Patients />}
           {nav === 'plans' && <Plans />}
@@ -57,9 +57,9 @@ function Appointments() {
         <Title order={2}>Agenda</Title>
         <Button>+ Nova consulta</Button>
       </Group>
-      <Card withBorder p="sm">
+      <Card withBorder p="sm" className="fc-salvia" bg={SURFACE.card}>
         <FullCalendar
-          plugins={[timeGridPlugin, interactionPlugin]}
+          plugins={[timeGridPlugin, interactionPlugin, classicTheme]}
           initialView="timeGridWeek"
           initialDate={TODAY}
           locale={ptBr}
@@ -68,7 +68,7 @@ function Appointments() {
           nowIndicator height="auto" expandRows
           events={APPOINTMENTS.map((a) => ({
             id: a.id, title: patientOf(a).name, start: a.start, end: end(a),
-            backgroundColor: STATUS_COLOR[a.status], borderColor: STATUS_COLOR[a.status],
+            color: STATUS[a.status].solid,
           }))}
           eventClick={(e) => setSel(APPOINTMENTS.find((a) => a.id === e.event.id) ?? null)}
           selectable
@@ -97,7 +97,7 @@ function Details({ a }: { a: Appointment }) {
       {a.reminders.map((r) => (
         <Group key={r.rule} justify="space-between">
           <Text>{r.rule}</Text>
-          <Badge color={r.state === 'sent' ? 'teal' : 'gray'} variant="light">{r.state === 'sent' ? 'Enviado' : 'Agendado'}</Badge>
+          <Badge color={r.state === 'sent' ? 'salvia' : 'gray'} variant="light">{r.state === 'sent' ? 'Enviado' : 'Agendado'}</Badge>
         </Group>
       ))}
       <Group mt="md"><Button variant="default">Editar</Button><Button color="red" variant="subtle">Excluir</Button></Group>
