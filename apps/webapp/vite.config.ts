@@ -5,11 +5,15 @@ import { defineConfig } from 'vite'
 
 // The Django dev server (docker compose or `manage.py runserver`).
 const apiTarget = process.env.API_PROXY_TARGET ?? 'http://localhost:8000'
+// Stands in for tinyauth in dev. Matches DENTIST_EMAIL in the root docker-compose.yml.
+const devRemoteEmail = process.env.DEV_REMOTE_EMAIL ?? 'dentist@example.com'
 
 export default defineConfig({
   plugins: [tanstackRouter({ target: 'react', autoCodeSplitting: true }), react()],
   server: {
-    proxy: { '/api': { target: apiTarget, changeOrigin: true } },
+    proxy: {
+      '/api': { target: apiTarget, changeOrigin: true, headers: { 'Remote-Email': devRemoteEmail } },
+    },
   },
   test: {
     environment: 'jsdom',
