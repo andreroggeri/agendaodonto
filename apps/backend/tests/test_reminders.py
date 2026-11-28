@@ -10,7 +10,7 @@ from appointments.models import Appointment
 from patients.models import Patient
 from reminders.messages import render_message
 from reminders.models import Reminder, ReminderRule
-from reminders.services import plan_for_appointment
+from reminders.services import changes_for_rule, plan_for_appointment
 
 pytestmark = pytest.mark.django_db
 
@@ -132,6 +132,21 @@ class TestNewRule:
         assert reminder(appointment, rule).due_at == appointment.start - timedelta(hours=2)
 
 
+def test_changes_for_rule_previews_a_new_lead_time_without_writing():
+    rule = make_rule(24 * 60)
+    appointment = make_appointment(in_days(3))
+    make_appointment(in_days(-3))
+    plan_for_appointment(appointment)
+    before = reminder(appointment, rule).due_at
+
+    rule.lead_minutes = 120  # not saved
+    [(changed, [change])] = changes_for_rule(rule)
+
+    assert changed == appointment
+    assert (change.due_at, change.status) == (appointment.start - timedelta(hours=2), "planned")
+    assert reminder(appointment, rule).due_at == before
+
+
 class TestAppointmentWrites:
     def test_create_plans_one_reminder_per_rule(self, api):
         day, hour = make_rule(24 * 60), make_rule(60)
@@ -203,11 +218,13 @@ class TestAppointmentWrites:
     def test_patch_no_show_changes_nothing(self, api):
         rule = make_rule()
         appointment_id = create_appointment(api, in_days(3)).json()["id"]
-        Reminder.objects.filter(rule=rule).update(status="sent")
+        before = reminder(appointment_id, rule)
+        assert before.status == "planned"
 
         api.patch(f"{APPOINTMENTS_URL}{appointment_id}/", {"status": "no_show", "start": in_days(4).isoformat()})
 
-        assert reminder(appointment_id, rule).status == "sent"
+        after = reminder(appointment_id, rule)
+        assert (after.due_at, after.status) == (before.due_at, "planned")
 
     def test_put_re_plans(self, api):
         rule = make_rule(60)

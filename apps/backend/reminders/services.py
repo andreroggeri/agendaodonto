@@ -18,17 +18,32 @@ def plan_for_appointment(appointment, now=None):
         _write(appointment, plan_reminders(appointment, rules, reminders, now))
 
 
+def changes_for_rule(rule, now=None, lock=False):
+    """What re-planning this rule would change, per future Appointment. Writes nothing.
+
+    Returns [(appointment, [ReminderChange, ...]), ...] for Appointments with changes. `rule` may
+    be an unsaved copy with a new lead time (the rule-change preview). With `lock`, the rule's
+    Reminders are locked (not their Appointments); call it inside a transaction then.
+    """
+    now = now or timezone.now()
+    reminders = Reminder.objects.filter(rule=rule, appointment__start__gt=now)
+    if lock:
+        reminders = reminders.select_for_update(of=("self",))
+    existing = {reminder.appointment_id: reminder for reminder in reminders}
+    result = []
+    for appointment in Appointment.objects.filter(start__gt=now):
+        before = [existing[appointment.pk]] if appointment.pk in existing else []
+        changes = plan_reminders(appointment, [rule], before, now)
+        if changes:
+            result.append((appointment, changes))
+    return result
+
+
 def plan_for_rule(rule, now=None):
     """Plan or re-plan this rule's Reminders for every future Appointment."""
-    now = now or timezone.now()
     with transaction.atomic():
-        existing = {
-            reminder.appointment_id: reminder
-            for reminder in Reminder.objects.select_for_update().filter(rule=rule, appointment__start__gt=now)
-        }
-        for appointment in Appointment.objects.filter(start__gt=now):
-            before = [existing[appointment.pk]] if appointment.pk in existing else []
-            _write(appointment, plan_reminders(appointment, [rule], before, now))
+        for appointment, changes in changes_for_rule(rule, now, lock=True):
+            _write(appointment, changes)
 
 
 def _write(appointment, changes):
