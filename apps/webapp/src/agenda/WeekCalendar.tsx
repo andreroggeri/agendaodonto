@@ -17,7 +17,6 @@ import { useRefreshAppointments } from './queries'
 
 const PLUGINS = [timeGridPlugin, interactionPlugin, classicTheme]
 const TOOLBAR = { left: 'prev,next today', center: 'title', right: 'timeGridDay,timeGridWeek' }
-const MONDAY = 1
 const SNAP_MINUTES = 15
 
 type Props = {
@@ -75,7 +74,6 @@ export function WeekCalendar({ onCreate, onEdit }: Props) {
         locale={ptBr}
         initialView="timeGridWeek"
         headerToolbar={TOOLBAR}
-        firstDay={MONDAY}
         {...bounds}
         snapDuration={{ minutes: SNAP_MINUTES }}
         allDaySlot={false}
