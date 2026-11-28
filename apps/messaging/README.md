@@ -68,7 +68,7 @@ pairing, so poll it. `null` when connected or not ready yet.
 ### `POST /session/logout`
 
 `200 {"status": "logged_out"}`. Unpairs the device, clears the session and starts a new pairing
-(state goes to `qr`).
+(state goes to `qr`). `500 {"error": "logout_failed"}` if that fails.
 
 ### `GET /health`
 

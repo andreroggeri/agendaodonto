@@ -44,8 +44,13 @@ export function buildApp({ whatsapp, token }: { whatsapp: WhatsApp; token: strin
   app.get('/session/qr', (_req, res) => res.json({ qr: whatsapp.qr() }));
 
   app.post('/session/logout', async (_req, res) => {
-    await whatsapp.logout();
-    res.json({ status: 'logged_out' });
+    try {
+      await whatsapp.logout();
+      res.json({ status: 'logged_out' });
+    } catch (err) {
+      logger.error('Logout failed', { error: String(err) });
+      res.status(500).json({ error: 'logout_failed' });
+    }
   });
 
   return app;
