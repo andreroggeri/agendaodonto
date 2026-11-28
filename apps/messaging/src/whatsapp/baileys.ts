@@ -11,7 +11,7 @@ import { join } from 'path';
 import pino from 'pino';
 import logger from '../logging';
 import { MessageSource, MessageStore } from '../store/message-store';
-import { MessengerCache } from './cache';
+import { RetryCounterCache } from './retry-counter-cache';
 import { SessionState, SessionStatus, WhatsApp } from './types';
 
 const RECONNECT_DELAY_MS = 3_000;
@@ -45,7 +45,7 @@ export class BaileysWhatsApp implements WhatsApp {
       syncFullHistory: true,
       markOnlineOnConnect: false,
       logger: pino({ level: this.options.baileysLogLevel }),
-      msgRetryCounterCache: new MessengerCache(),
+      msgRetryCounterCache: new RetryCounterCache(),
     });
     this.socket = socket;
 
@@ -131,8 +131,8 @@ export class BaileysWhatsApp implements WhatsApp {
 
   private async store(messages: Parameters<MessageStore['save']>[0], source: MessageSource): Promise<void> {
     try {
-      const created = await this.options.store.save(messages, source);
-      logger.info('Stored messages', { source, received: messages.length, created });
+      const saved = await this.options.store.save(messages, source);
+      logger.info('Stored messages', { source, received: messages.length, saved });
     } catch (err) {
       logger.error('Failed to store messages', { source, count: messages.length, error: String(err) });
     }

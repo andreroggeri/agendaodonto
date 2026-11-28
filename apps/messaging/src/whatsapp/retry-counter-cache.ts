@@ -1,6 +1,7 @@
 import { CacheStore } from '@whiskeysockets/baileys';
 
-export class MessengerCache implements CacheStore {
+/** In-memory msgRetryCounterCache for Baileys: counts decrypt retries per message. */
+export class RetryCounterCache implements CacheStore {
   private readonly data = new Map();
 
   get<T>(key: string): T | undefined {
