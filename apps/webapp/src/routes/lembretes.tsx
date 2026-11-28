@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { Placeholder } from '../components/Placeholder'
+import { RemindersScreen } from '../reminders/RemindersScreen'
 
 export const Route = createFileRoute('/lembretes')({
-  component: () => <Placeholder title="Lembretes" />,
+  component: RemindersScreen,
 })

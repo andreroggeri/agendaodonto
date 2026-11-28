@@ -14,6 +14,7 @@ const appointment = (id: number, start: Date, extra: Partial<Appointment> = {}):
   start: start.toISOString(),
   duration: 30,
   status: 'pending',
+  reminders: [],
   ...extra,
 })
 

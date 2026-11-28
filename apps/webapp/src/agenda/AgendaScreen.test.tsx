@@ -25,6 +25,7 @@ const appointment = (id: number, patientId: number, start: Date, extra: Partial<
     start: start.toISOString(),
     duration: 30,
     status: 'pending',
+    reminders: [],
     ...extra,
   }
 }
