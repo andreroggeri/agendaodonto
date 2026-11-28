@@ -1,6 +1,7 @@
 """Writes the plan from reminders.planning to the database. Call inside a transaction."""
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from appointments.models import Appointment
@@ -51,25 +52,29 @@ def preview_rule(rule, now=None):
     return count_changes([change for _, changes in changes_for_rule(rule, now) for change in changes])
 
 
-def _changes_for_delete(rule, lock=False):
-    # Every unsent Reminder of the rule, past Appointments included: none of them may go out.
-    reminders = Reminder.objects.filter(rule=rule, status__in=[ReminderStatus.PLANNED, ReminderStatus.SKIPPED])
+def _changes_for_delete(rule, now, lock=False):
+    # Every planned Reminder of the rule, past Appointments included, so none may go out. Skipped
+    # ones never go out; only future ones change, so past Appointments keep their history.
+    reminders = Reminder.objects.filter(
+        Q(status=ReminderStatus.PLANNED) | Q(status=ReminderStatus.SKIPPED, appointment__start__gt=now), rule=rule
+    )
     if lock:
-        reminders = reminders.select_for_update()
+        reminders = reminders.select_for_update(of=("self",))
     return [ReminderChange(rule.pk, r.due_at, ReminderStatus.CANCELLED, r) for r in reminders]
 
 
-def preview_delete(rule):
+def preview_delete(rule, now=None):
     """Counts per preview bucket for deleting `rule`. Writes nothing."""
-    return count_changes(_changes_for_delete(rule))
+    return count_changes(_changes_for_delete(rule, now or timezone.now()))
 
 
 def delete_rule(rule, now=None):
     """Cancel the rule's unsent Reminders and mark it deleted. Sent Reminders keep it."""
+    now = now or timezone.now()
     with transaction.atomic():
-        unsent = [change.before.pk for change in _changes_for_delete(rule, lock=True)]
+        unsent = [change.before.pk for change in _changes_for_delete(rule, now, lock=True)]
         Reminder.objects.filter(pk__in=unsent).update(status=ReminderStatus.CANCELLED)
-        rule.deleted_at = now or timezone.now()
+        rule.deleted_at = now
         rule.save(update_fields=["deleted_at"])
 
 

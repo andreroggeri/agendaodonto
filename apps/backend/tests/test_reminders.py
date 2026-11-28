@@ -275,6 +275,19 @@ class TestDelete:
 
         assert response.json()["reminders"] == []
 
+    def test_skipped_reminder_of_a_past_appointment_keeps_its_status(self, api):
+        rule = make_rule()
+        past_skipped, past_planned = make_appointment(in_days(-3)), make_appointment(in_days(-2))
+        for appointment in (past_skipped, past_planned):
+            plan_for_appointment(appointment)
+        Reminder.objects.filter(appointment=past_skipped).update(status="skipped")
+        Reminder.objects.filter(appointment=past_planned).update(status="planned")
+
+        api.delete(f"{RULES_URL}{rule.pk}/")
+
+        assert reminder(past_skipped, rule).status == "skipped"
+        assert reminder(past_planned, rule).status == "cancelled"
+
     def test_sent_reminder_still_shows_its_deleted_rule(self, api):
         rule, _, _, sent, _ = self.setup_rule_with_reminders()
         api.delete(f"{RULES_URL}{rule.pk}/")
