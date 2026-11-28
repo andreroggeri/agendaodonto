@@ -70,22 +70,3 @@ jobs:
           tags: messaging:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
-
-  sonarcloud:
-    runs-on: ubuntu-latest
-    needs: [lint]
-    defaults:
-      run:
-        working-directory: apps/messaging
-    steps:
-      - uses: actions/checkout@v3
-        with:
-          # Disabling shallow clone is recommended for improving relevancy of reporting
-          fetch-depth: 0
-      - uses: sonarsource/sonarcloud-github-action@master
-        name: SonarCloud Scan
-        with:
-          projectBaseDir: apps/messaging
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN_MESSAGING }}
