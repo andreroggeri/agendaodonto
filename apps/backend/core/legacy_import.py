@@ -223,10 +223,15 @@ def build(source):
             "first_name": keeper["first_name"],
             "phone": keeper["phone_e164"],
             "sex": keeper["sex"],
-            # Each field from the record with the most Appointments that has one.
-            "plan": next((p["plan"] for p in group if p["plan"]), None),
-            "card_number": next((p["card_number"] for p in group if p["card_number"]), ""),
         }
+        # Plan from the record with the most Appointments that has one. The card number travels with
+        # it: only from a record with that plan or with no plan, so it never lands on another plan.
+        plan_from = next((p for p in group if p["plan"]), None)
+        row["plan"] = plan_from["plan"] if plan_from else None
+        card_from = next((p for p in group if p["card_number"] and p["plan"] in (row["plan"], None)), None)
+        row["card_number"] = card_from["card_number"] if card_from else ""
+        row["plan_from"] = plan_from["id"] if plan_from else None
+        row["card_from"] = card_from["id"] if card_from else None
         kept.append(row)
         for patient in group:
             kept_of[patient["id"]] = keeper["id"]
@@ -239,7 +244,11 @@ def build(source):
     for old in source.appointments:
         start, fixed = fix_year(old["start"])
         if fixed:
-            report.fixed_dates.append(f"appointment #{old['id']}: {old['start'].isoformat()} -> {start.isoformat()}")
+            line = f"appointment #{old['id']}: {old['start'].isoformat()} -> {start.isoformat()}"
+            # Off a whole 5 minutes: the old app may have stored it with another offset.
+            if start.minute % 5 or start.second or start.microsecond:
+                line += " (check by hand)"
+            report.fixed_dates.append(line)
         duration = min(max(old["duration"] or 0, MIN_DURATION), MAX_DURATION)
         if duration != old["duration"]:
             report.fixed_durations.append(f"appointment #{old['id']}: {old['duration']} -> {duration} min")
@@ -260,7 +269,10 @@ def _merge_line(row, group, count):
     for name in ("plan", "card_number"):
         values = sorted({p[name] for p in group if p[name]})
         if len(values) > 1:
-            line += f"; {name} differed ({', '.join(values)}), kept {row[name]}"
+            line += f"; {name} differed ({', '.join(values)}), kept {row[name] or 'none'}"
+    for name, source_id in (("plan", row["plan_from"]), ("card_number", row["card_from"])):
+        if source_id is not None and source_id != row["id"]:
+            line += f"; {name} from #{source_id}"
     return line
 
 

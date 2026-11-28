@@ -54,6 +54,8 @@ PATIENTS = [
     (10, "Paciente", "Teste", "11911112222", "M", 3, None, None),  # the test Dentist's clinic: skipped
     (11, "José", "Alves", "11944443333", "M", 1, None, None),  # accents differ: near-duplicate, not merged
     (12, "Jose", "Alves", "11944443333", "M", 1, None, None),
+    (13, "Gil", "Nunes", "11933332222", "M", 1, 1, None),  # kept: plan, no card
+    (14, "Gil", "Nunes", "11933332222", "M", 2, 3, "X9"),  # its card belongs to another plan: dropped
 ]
 PAST_2023 = datetime(2023, 5, 10, 14, 0, tzinfo=SP)
 PAST_2024 = datetime(2024, 8, 1, 9, 30, tzinfo=SP)
@@ -73,6 +75,9 @@ APPOINTMENTS = [
     (11, 10, 2, FUTURE, 30, 0),  # test Dentist
     (12, 10, 2, PAST_2024, 30, 1),  # test Dentist
     (13, 11, 1, PAST_2024, 30, 9),  # unknown status: pending
+    (14, 13, 1, PAST_2023, 30, 1),
+    (15, 13, 1, PAST_2023, 30, 1),
+    (16, 8, 1, "0024-06-01 10:00:00-03", 30, 1),  # typo year stored with a fixed offset: lands off the minute
 ]
 
 
@@ -132,8 +137,8 @@ def patient(name, phone=None):
 
 def test_patients_merged_skipped_and_normalized(run_import):
     run_import()
-    # 11 Patients outside the test clinic, 2 pairs merged.
-    assert Patient.objects.count() == 9
+    # 13 Patients outside the test clinic, 3 pairs merged.
+    assert Patient.objects.count() == 10
     assert not Patient.objects.filter(name__icontains="teste").exists()
 
     ana = patient("ana SOUZA")  # the record with more Appointments keeps its name
@@ -144,6 +149,9 @@ def test_patients_merged_skipped_and_normalized(run_import):
     bruno = patient("Bruno Lima")
     assert (bruno.dental_plan.name, bruno.card_number) == ("Amil", "B2")  # differed: more Appointments wins
 
+    gil = patient("Gil Nunes")
+    assert (gil.dental_plan.name, gil.card_number) == ("Amil", "")  # X9 is the other plan's card
+
     assert Patient.objects.filter(phone="+5511977778888").count() == 2  # shared family phone
     assert Patient.objects.filter(name__in=["Carla Dias"]).count() == 2
     assert Patient.objects.filter(name__in=["José Alves", "Jose Alves"]).count() == 2
@@ -152,11 +160,11 @@ def test_patients_merged_skipped_and_normalized(run_import):
 
 def test_appointments_and_plans(run_import):
     run_import()
-    assert Appointment.objects.count() == 11  # 13 minus the test Dentist's 2
+    assert Appointment.objects.count() == 14  # 16 minus the test Dentist's 2
     davi = patient("Davi Rocha").appointments.get()
     assert davi.start == datetime(2024, 3, 10, 9, 0, tzinfo=SP)
     assert davi.status == "confirmed"
-    assert patient("Elisa Rocha").appointments.get().status == "no_show"
+    assert patient("Elisa Rocha").appointments.filter(status="no_show").count() == 1
     assert patient("Carla Dias", "+5511955554444").appointments.get().status == "cancelled"
     assert patient("José Alves").appointments.get().status == "pending"
     assert Appointment.objects.filter(duration=5).count() == 1
@@ -180,15 +188,22 @@ def test_report(run_import):
     assert "CONTAINS PATIENT DATA" in report
     assert "## Dental plan merges (same name ignoring case and spaces) (1)" in report
     assert "#1 'Amil', #2 'amil ' -> 'Amil'" in report
-    assert "## Patient merges (exact duplicates) (2)" in report
+    assert "## Patient merges (exact duplicates) (3)" in report
     assert "kept #2 (2 appointments), merged #1 (1 appointments)" in report
     assert "card_number differed (B1, B2), kept B2" in report
     assert "same name: #5 Carla Dias +5511955554444; #6 Carla Dias +5511966665555" in report
     assert "same name: #11 José Alves +5511944443333; #12 Jose Alves +5511944443333" in report
     assert "Rocha" not in report.split("## Near-duplicates")[1].split("## Unparseable")[0]
     assert "#9 Fabio Melo: '123'" in report
-    assert "## Fixed dates (+2000 years) (1)" in report
+    assert "## Fixed dates (+2000 years) (2)" in report
     assert "appointment #8: " in report
+    fixed = report.split("## Fixed dates")[1].split("## Fixed durations")[0]
+    assert "check by hand" not in next(line for line in fixed.splitlines() if "#8:" in line)
+    assert "check by hand" in next(line for line in fixed.splitlines() if "#16:" in line)
+    assert "kept #2 (2 appointments), merged #1 (1 appointments); plan from #1; card_number from #1" in report
+    assert "Gil Nunes +5511933332222: kept #13 (2 appointments), merged #14 (0 appointments);" in report
+    assert "plan differed (amil, interodonto), kept amil" in report
+    assert "card_number from #14" not in report
     assert "appointment #6: 0 -> 5 min" in report
     assert "appointment #13: 9 -> pending" in report
     assert "Left out with the test Dentist: 1 Patients, 2 Appointments" in report
@@ -198,8 +213,8 @@ def test_rerun_wipes_and_reloads(run_import):
     run_import()
     Patient.objects.create(name="Extra", phone="+5511900000000", sex="F")
     run_import()
-    assert Patient.objects.count() == 9
-    assert Appointment.objects.count() == 11
+    assert Patient.objects.count() == 10
+    assert Appointment.objects.count() == 14
     assert ReminderRule.objects.count() == 1
     assert Reminder.objects.count() == 3
 
@@ -210,11 +225,21 @@ def test_verify_passes_after_import(run_import, source_url, capsys):
     out = capsys.readouterr().out
     assert "FAIL" not in out
     for line in (
-        "PASS Patients: expected 9, got 9",
-        "PASS Appointments in 2024: expected 5, got 5",
+        "PASS Patients (source 14 - test Dentist 1 - merged 3): expected 10, got 10",
+        "PASS Appointments in 2024: expected 6, got 6",
         "PASS Appointments in 2030: expected 3, got 3",
     ):
         assert line in out
+
+
+def test_verify_checks_expected_merges(run_import, source_url, capsys):
+    run_import()
+    args = ["verify_legacy_import", f"--source-url={source_url}", f"--skip-dentist-email={TEST_DENTIST}"]
+    call_command(*args, "--expect-merges=3")
+    assert "PASS Merged duplicates: expected 3, got 3" in capsys.readouterr().out
+    with pytest.raises(CommandError):
+        call_command(*args, "--expect-merges=13")
+    assert "FAIL Merged duplicates: expected 13, got 3" in capsys.readouterr().out
 
 
 def test_verify_fails_when_counts_differ(run_import, source_url, capsys):
@@ -222,7 +247,7 @@ def test_verify_fails_when_counts_differ(run_import, source_url, capsys):
     Appointment.objects.filter(start__year=2023).delete()
     with pytest.raises(CommandError):
         call_command("verify_legacy_import", f"--source-url={source_url}", f"--skip-dentist-email={TEST_DENTIST}")
-    assert "FAIL Appointments in 2023: expected 3, got 0" in capsys.readouterr().out
+    assert "FAIL Appointments in 2023: expected 5, got 0" in capsys.readouterr().out
 
 
 def test_unknown_test_dentist_email_stops_the_import(run_import):

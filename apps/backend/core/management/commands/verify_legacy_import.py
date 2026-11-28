@@ -19,6 +19,13 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         add_source_arguments(parser)
+        parser.add_argument(
+            "--expect-merges",
+            type=int,
+            default=None,
+            metavar="N",
+            help="Patients expected to be merged away as exact duplicates. FAIL when it differs.",
+        )
 
     def handle(self, *args, **options):
         source = read_source(options)
@@ -26,16 +33,25 @@ class Command(BaseCommand):
             f"Source: {len(source.patients)} Patients and {len(source.appointments)} Appointments after leaving out"
             f" the test Dentist ({source.skipped_patients} Patients, {source.skipped_appointments} Appointments)."
         )
-        failures = sum(not self.check(label, expected, actual) for label, expected, actual in self.checks(source))
+        failures = sum(
+            not self.check(label, expected, actual)
+            for label, expected, actual in self.checks(source, options["expect_merges"])
+        )
         if failures:
             raise CommandError(f"{failures} check(s) failed.")
         self.stdout.write(self.style.SUCCESS("All checks passed."))
 
-    def checks(self, source):
-        # Expected values come from the source rows minus the test Dentist (left out by the query)
-        # and minus exact duplicates merged away.
+    def checks(self, source, expect_merges):
+        # Expected Patients: source minus the test Dentist's (left out by the query) minus exact
+        # duplicates merged away. The merge count uses the import's own rule, so --expect-merges
+        # checks it against a number counted by hand.
         keys = {legacy_import.duplicate_key(p, legacy_import.normalize_phone(p["phone"])[0]) for p in source.patients}
-        yield "Patients", len(keys), Patient.objects.count()
+        merged = len(source.patients) - len(keys)
+        total = len(source.patients) + source.skipped_patients
+        if expect_merges is not None:
+            yield "Merged duplicates", expect_merges, merged
+        label = f"Patients (source {total} - test Dentist {source.skipped_patients} - merged {merged})"
+        yield label, len(keys), Patient.objects.count()
 
         tz = legacy_import.PRACTICE_TIMEZONE
         expected_years = Counter(legacy_import.fix_year(a["start"])[0].astimezone(tz).year for a in source.appointments)

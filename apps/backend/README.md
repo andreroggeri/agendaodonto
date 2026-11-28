@@ -31,8 +31,9 @@ rules in one transaction, then loads them again from the old database. Safe to r
 
 - **Exact duplicates** (same first name, last name and phone, ignoring case and spacing) become
   one Patient: the record with the most Appointments (then the oldest) is kept and gets all their
-  Appointments. Dental plan and card number each come from the record with the most Appointments
-  that has one. Phone alone never merges: families share numbers.
+  Appointments. The Dental plan comes from the record with the most Appointments that has one;
+  the card number only from a record with that plan or no plan. Phone alone never merges:
+  families share numbers.
 - **Near-duplicates** are only listed: same full name, or same phone and first name, ignoring
   case, spacing and accents.
 - **The test Dentist** (`--skip-dentist-email`): the Patients of clinics they own and every
@@ -47,7 +48,8 @@ rules in one transaction, then loads them again from the old database. Safe to r
   fixed dates, fixed durations and unknown statuses, with old ids.
 
 `verify_legacy_import` compares the target with the source (minus the test Dentist and the merged
-duplicates) and prints PASS/FAIL for: Patients, Appointments, Appointments per year, Dental plans,
+duplicates) and prints PASS/FAIL for: Patients (showing source - test Dentist - merged), merged duplicates
+(with `--expect-merges N`), Appointments, Appointments per year, Dental plans,
 Reminder rules. It exits non-zero on any FAIL.
 
 ### Running it against the private copy
@@ -81,11 +83,11 @@ Run everything on your own machine. Ports below are free examples; 5432 is often
      POSTGRES_PORT=55498 POSTGRES_PASSWORD=agendaodonto
    uv run python manage.py migrate
    uv run python manage.py import_legacy --skip-dentist-email TEST_DENTIST_EMAIL
-   uv run python manage.py verify_legacy_import --skip-dentist-email TEST_DENTIST_EMAIL
+   uv run python manage.py verify_legacy_import --skip-dentist-email TEST_DENTIST_EMAIL --expect-merges 13
    ```
 
 4. Read the report (path printed by `import_legacy`). Check the merge count (13 expected), the
-   near-duplicates and the 3 fixed dates. Fix anything by hand in the app after go-live, or
+   near-duplicates and the 3 fixed dates (any marked "check by hand"). Fix anything by hand in the app after go-live, or
    adjust and re-run.
 
 5. Clean up: `docker rm -f legacy-source` and delete the report.
