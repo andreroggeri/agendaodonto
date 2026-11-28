@@ -288,6 +288,29 @@ class TestDelete:
         assert reminder(past_skipped, rule).status == "skipped"
         assert reminder(past_planned, rule).status == "cancelled"
 
+    def test_admin_edits_a_reminder_of_a_deleted_rule(self, api, client, as_dentist):
+        rule, _, _, sent, _ = self.setup_rule_with_reminders()
+        api.delete(f"{RULES_URL}{rule.pk}/")
+        sent_reminder = reminder(sent, rule)
+        url = f"/admin/reminders/reminder/{sent_reminder.pk}/change/"
+        due = timezone.localtime(sent_reminder.due_at)
+
+        assert client.get(url, headers=as_dentist).status_code == 200
+        response = client.post(
+            url,
+            {
+                "appointment": sent.pk,
+                "due_at_0": due.strftime("%d/%m/%Y"),
+                "due_at_1": due.strftime("%H:%M:%S"),
+                "status": "sent",
+                "detail": "Nota",
+            },
+            headers=as_dentist,
+        )
+
+        assert response.status_code == 302, response.content
+        assert reminder(sent, rule).detail == "Nota"
+
     def test_sent_reminder_still_shows_its_deleted_rule(self, api):
         rule, _, _, sent, _ = self.setup_rule_with_reminders()
         api.delete(f"{RULES_URL}{rule.pk}/")
