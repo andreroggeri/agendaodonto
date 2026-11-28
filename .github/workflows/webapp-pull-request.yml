@@ -1,0 +1,40 @@
+name: Webapp - Pull Request checks
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches:
+      - main
+    paths:
+      - apps/webapp/**
+      - .github/workflows/webapp-pull-request.yml
+  push:
+    branches:
+      - main
+    paths:
+      - apps/webapp/**
+      - .github/workflows/webapp-pull-request.yml
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/webapp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: apps/webapp/.nvmrc
+          cache: npm
+          cache-dependency-path: apps/webapp/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Test
+        run: npm test
+      - name: Build
+        run: npm run build
