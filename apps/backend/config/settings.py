@@ -50,6 +50,7 @@ INSTALLED_APPS = [
     "drf_spectacular",
     "core",
     "dental_plans",
+    "patients",
 ]
 
 MIDDLEWARE = [
