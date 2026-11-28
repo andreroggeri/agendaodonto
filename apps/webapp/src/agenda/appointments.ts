@@ -68,6 +68,30 @@ export function toCalendarEvent(appointment: Appointment, cancelledClass?: strin
   }
 }
 
+// What the calendar shows by default (DESIGN.md: 07:00–20:00, Sundays hidden).
+export const CALENDAR_HOURS = { first: 7, last: 20 }
+const SUNDAY = 0
+const HOUR = 60 * MINUTE
+const hhmm = (hour: number) => `${String(hour).padStart(2, '0')}:00:00`
+
+// The calendar's hours and days: the defaults, widened so every loaded Appointment is drawn.
+export function calendarBounds(appointments: readonly Appointment[]) {
+  let first = CALENDAR_HOURS.first
+  let last = CALENDAR_HOURS.last
+  for (const appointment of appointments) {
+    const start = startOf(appointment)
+    const midnight = dayRange(start).start
+    first = Math.min(first, start.getHours())
+    // Hours from the start's midnight to the end, capped at the end of that day.
+    last = Math.max(last, Math.min(24, Math.ceil((endOf(appointment).getTime() - midnight.getTime()) / HOUR)))
+  }
+  return {
+    slotMinTime: hhmm(first),
+    slotMaxTime: hhmm(last),
+    hiddenDays: appointments.some((a) => startOf(a).getDay() === SUNDAY) ? [] : [SUNDAY],
+  }
+}
+
 // The PATCH body after an event is dragged or resized in the calendar.
 export function movedTimes(event: { start: Date | null; end: Date | null }) {
   if (!event.start) throw new Error('A timed event always has a start.')

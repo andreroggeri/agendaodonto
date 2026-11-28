@@ -179,8 +179,8 @@ describe('Agenda, week calendar', () => {
       .filter((u) => u.pathname === '/api/appointments/')
       .map((u) => [new Date(u.searchParams.get('start__gte')!), new Date(u.searchParams.get('start__lt')!)])
     const week = ranges.find(([from, to]) => to.getTime() - from.getTime() > 2 * 86_400_000)!
-    // Monday 30 November to the end of Saturday 5 December: Sundays are hidden.
-    expect(week).toEqual([new Date(2026, 10, 30), new Date(2026, 11, 6)])
+    // Monday 30 November to Monday 7 December: the whole week, hidden Sunday included.
+    expect(week).toEqual([new Date(2026, 10, 30), new Date(2026, 11, 7)])
   })
 
   it('shows the week as events and opens one to edit', async () => {
@@ -196,6 +196,20 @@ describe('Agenda, week calendar', () => {
 
     const dialog = await screen.findByRole('dialog', { name: 'Editar consulta' })
     expect(within(dialog).getByLabelText('Data')).toHaveValue('2026-12-03')
+  })
+
+  it('draws Appointments outside 07:00–20:00 and on Sunday', async () => {
+    mockScreen('laptop')
+    fakeAgenda([
+      appointment(1, 1, at(20, 30, 3)),
+      appointment(2, 2, at(6, 30, 4)),
+      appointment(3, 3, at(10, 0, 6)), // Sunday
+    ])
+    renderApp()
+
+    expect(await screen.findByRole('button', { name: /Paciente Alfa/ })).toHaveTextContent('20:30 – 21:00')
+    expect(screen.getByRole('button', { name: /Paciente Beta/ })).toHaveTextContent('06:30 – 07:00')
+    expect(screen.getByRole('button', { name: /Paciente Gama/ })).toHaveTextContent('10:00 – 10:30')
   })
 })
 
