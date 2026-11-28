@@ -2,9 +2,9 @@ import { Button, Paper, Skeleton, Text, TextInput, Title } from '@mantine/core'
 import { useForm } from '@mantine/form'
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
-import { applyApiErrors } from '../api/form-errors'
 import { useApiDentalPlansCreate, useApiDentalPlansList } from '../api/generated/endpoints'
 import type { DentalPlan } from '../api/generated/model'
+import { useApiSubmit } from '../api/use-api-submit'
 import { FormError } from '../components/FormError'
 import { iconSize } from '../tokens'
 import { DeleteDentalPlanModal } from './DeleteDentalPlanModal'
@@ -68,26 +68,20 @@ export function DentalPlansScreen() {
 function AddDentalPlanForm() {
   const refresh = useRefreshDentalPlans()
   const create = useApiDentalPlansCreate()
-  const [formError, setFormError] = useState<string | null>(null)
   const form = useForm({
     mode: 'uncontrolled',
     initialValues: { name: '' },
     validate: { name: validateName },
   })
 
-  const submit = form.onSubmit(async (values) => {
-    setFormError(null)
-    try {
-      await create.mutateAsync({ data: { name: values.name.trim() } })
-      form.reset()
-      await refresh()
-    } catch (error) {
-      setFormError(applyApiErrors(form, error))
-    }
+  const { onSubmit, formError } = useApiSubmit(form, async (values) => {
+    await create.mutateAsync({ data: { name: values.name.trim() } })
+    form.reset()
+    await refresh()
   })
 
   return (
-    <form className={classes.addForm} onSubmit={submit} noValidate>
+    <form className={classes.addForm} onSubmit={onSubmit} noValidate>
       <label htmlFor="new-dental-plan" className={classes.addLabel}>
         Novo convênio
       </label>
