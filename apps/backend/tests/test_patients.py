@@ -81,6 +81,13 @@ class TestSearch:
 
         assert names(api.get(f"{LIST_URL}?search=teste")) == ["Paciente Teste"]
 
+    @pytest.mark.parametrize(("stored", "query"), [("José Teste", "jose"), ("Jose Teste", "josé"), ("Conceição Teste", "CONCEICAO")])
+    def test_by_name_ignoring_accents(self, api, stored, query):
+        make_patient(name=stored)
+        make_patient(name="Outra Pessoa")
+
+        assert names(api.get(f"{LIST_URL}?search={query}")) == [stored]
+
     def test_by_phone_digits_in_any_format(self, api):
         make_patient(name="Paciente Um", phone="+5511912345678")
         make_patient(name="Paciente Dois", phone="+5511900000000")

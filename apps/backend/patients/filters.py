@@ -20,7 +20,8 @@ class PatientFilter(django_filters.FilterSet):
         value = value.strip()
         if not value:
             return queryset
-        matches = Q(name__icontains=value) | Q(card_number__icontains=value)
+        # Unaccent applies to both sides: "jose" and "josé" find "José" and "Jose".
+        matches = Q(name__unaccent__icontains=value) | Q(card_number__icontains=value)
         # Phones are stored as "+5511912345678": match the digits of "(11) 91234-5678".
         digits = re.sub(r"\D", "", value)
         if len(digits) >= MIN_PHONE_DIGITS:
