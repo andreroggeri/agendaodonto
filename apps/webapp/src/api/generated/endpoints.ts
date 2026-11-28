@@ -24,10 +24,15 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  ApiPatientsListParams,
   DentalPlan,
   DentalPlanRequest,
   Me,
-  PatchedDentalPlanRequest
+  PaginatedPatientList,
+  PatchedDentalPlanRequest,
+  PatchedPatientRequest,
+  Patient,
+  PatientRequest
 } from './model';
 
 import { apiFetch } from '../fetcher';
@@ -635,4 +640,405 @@ export function useApiMeRetrieve<TData = Awaited<ReturnType<typeof apiMeRetrieve
 
 
 
+
+export const getApiPatientsListUrl = (params?: ApiPatientsListParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/patients/?${stringifiedParams}` : `/api/patients/`
+}
+
+export const apiPatientsList = async (params?: ApiPatientsListParams, options?: Parameters<typeof apiFetch>[1]): Promise<PaginatedPatientList> => {
+
+  return apiFetch<PaginatedPatientList>(getApiPatientsListUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getApiPatientsListQueryKey = (params?: ApiPatientsListParams,) => {
+    return [
+    `/api/patients/`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getApiPatientsListQueryOptions = <TData = Awaited<ReturnType<typeof apiPatientsList>>, TError = ErrorType<unknown>>(params?: ApiPatientsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiPatientsList>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getApiPatientsListQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof apiPatientsList>>> = ({ signal }) => apiPatientsList(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof apiPatientsList>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ApiPatientsListQueryResult = NonNullable<Awaited<ReturnType<typeof apiPatientsList>>>
+export type ApiPatientsListQueryError = ErrorType<unknown>
+
+
+export function useApiPatientsList<TData = Awaited<ReturnType<typeof apiPatientsList>>, TError = ErrorType<unknown>>(
+ params: undefined |  ApiPatientsListParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiPatientsList>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof apiPatientsList>>,
+          TError,
+          Awaited<ReturnType<typeof apiPatientsList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useApiPatientsList<TData = Awaited<ReturnType<typeof apiPatientsList>>, TError = ErrorType<unknown>>(
+ params?: ApiPatientsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiPatientsList>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof apiPatientsList>>,
+          TError,
+          Awaited<ReturnType<typeof apiPatientsList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useApiPatientsList<TData = Awaited<ReturnType<typeof apiPatientsList>>, TError = ErrorType<unknown>>(
+ params?: ApiPatientsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiPatientsList>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useApiPatientsList<TData = Awaited<ReturnType<typeof apiPatientsList>>, TError = ErrorType<unknown>>(
+ params?: ApiPatientsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiPatientsList>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getApiPatientsListQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getApiPatientsCreateUrl = () => {
+
+
+
+
+  return `/api/patients/`
+}
+
+export const apiPatientsCreate = async (patientRequest: PatientRequest, options?: Parameters<typeof apiFetch>[1]): Promise<Patient> => {
+
+  return apiFetch<Patient>(getApiPatientsCreateUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(patientRequest)
+  }
+);}
+
+
+
+
+
+export const getApiPatientsCreateMutationKey = () => ['apiPatientsCreate'] as const;
+
+export const getApiPatientsCreateMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiPatientsCreate>>, TError,ApiPatientsCreateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof apiPatientsCreate>>, TError,ApiPatientsCreateMutationVariables, TContext> => {
+
+const mutationKey = getApiPatientsCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof apiPatientsCreate>>, ApiPatientsCreateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  apiPatientsCreate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApiPatientsCreateMutationResult = NonNullable<Awaited<ReturnType<typeof apiPatientsCreate>>>
+    export type ApiPatientsCreateMutationBody = BodyType<PatientRequest>
+    export type ApiPatientsCreateMutationError = ErrorType<unknown>
+    export type ApiPatientsCreateMutationVariables = {data: BodyType<PatientRequest>}
+
+    export const useApiPatientsCreate = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiPatientsCreate>>, TError,ApiPatientsCreateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof apiPatientsCreate>>,
+        TError,
+        ApiPatientsCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApiPatientsCreateMutationOptions(options), queryClient);
+    }
+
+export const getApiPatientsRetrieveUrl = (id: number,) => {
+
+
+
+
+  return `/api/patients/${id}/`
+}
+
+export const apiPatientsRetrieve = async (id: number, options?: Parameters<typeof apiFetch>[1]): Promise<Patient> => {
+
+  return apiFetch<Patient>(getApiPatientsRetrieveUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getApiPatientsRetrieveQueryKey = (id: number,) => {
+    return [
+    `/api/patients/${id}/`
+    ] as const;
+    }
+
+
+export const getApiPatientsRetrieveQueryOptions = <TData = Awaited<ReturnType<typeof apiPatientsRetrieve>>, TError = ErrorType<unknown>>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiPatientsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getApiPatientsRetrieveQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof apiPatientsRetrieve>>> = ({ signal }) => apiPatientsRetrieve(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof apiPatientsRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ApiPatientsRetrieveQueryResult = NonNullable<Awaited<ReturnType<typeof apiPatientsRetrieve>>>
+export type ApiPatientsRetrieveQueryError = ErrorType<unknown>
+
+
+export function useApiPatientsRetrieve<TData = Awaited<ReturnType<typeof apiPatientsRetrieve>>, TError = ErrorType<unknown>>(
+ id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiPatientsRetrieve>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof apiPatientsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof apiPatientsRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useApiPatientsRetrieve<TData = Awaited<ReturnType<typeof apiPatientsRetrieve>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiPatientsRetrieve>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof apiPatientsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof apiPatientsRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useApiPatientsRetrieve<TData = Awaited<ReturnType<typeof apiPatientsRetrieve>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiPatientsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useApiPatientsRetrieve<TData = Awaited<ReturnType<typeof apiPatientsRetrieve>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiPatientsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getApiPatientsRetrieveQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getApiPatientsUpdateUrl = (id: number,) => {
+
+
+
+
+  return `/api/patients/${id}/`
+}
+
+export const apiPatientsUpdate = async (id: number,
+    patientRequest: PatientRequest, options?: Parameters<typeof apiFetch>[1]): Promise<Patient> => {
+
+  return apiFetch<Patient>(getApiPatientsUpdateUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(patientRequest)
+  }
+);}
+
+
+
+
+
+export const getApiPatientsUpdateMutationKey = () => ['apiPatientsUpdate'] as const;
+
+export const getApiPatientsUpdateMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiPatientsUpdate>>, TError,ApiPatientsUpdateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof apiPatientsUpdate>>, TError,ApiPatientsUpdateMutationVariables, TContext> => {
+
+const mutationKey = getApiPatientsUpdateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof apiPatientsUpdate>>, ApiPatientsUpdateMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  apiPatientsUpdate(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApiPatientsUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof apiPatientsUpdate>>>
+    export type ApiPatientsUpdateMutationBody = BodyType<PatientRequest>
+    export type ApiPatientsUpdateMutationError = ErrorType<unknown>
+    export type ApiPatientsUpdateMutationVariables = {id: number;data: BodyType<PatientRequest>}
+
+    export const useApiPatientsUpdate = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiPatientsUpdate>>, TError,ApiPatientsUpdateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof apiPatientsUpdate>>,
+        TError,
+        ApiPatientsUpdateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApiPatientsUpdateMutationOptions(options), queryClient);
+    }
+
+export const getApiPatientsPartialUpdateUrl = (id: number,) => {
+
+
+
+
+  return `/api/patients/${id}/`
+}
+
+export const apiPatientsPartialUpdate = async (id: number,
+    patchedPatientRequest?: PatchedPatientRequest, options?: Parameters<typeof apiFetch>[1]): Promise<Patient> => {
+
+  return apiFetch<Patient>(getApiPatientsPartialUpdateUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(patchedPatientRequest)
+  }
+);}
+
+
+
+
+
+export const getApiPatientsPartialUpdateMutationKey = () => ['apiPatientsPartialUpdate'] as const;
+
+export const getApiPatientsPartialUpdateMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiPatientsPartialUpdate>>, TError,ApiPatientsPartialUpdateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof apiPatientsPartialUpdate>>, TError,ApiPatientsPartialUpdateMutationVariables, TContext> => {
+
+const mutationKey = getApiPatientsPartialUpdateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof apiPatientsPartialUpdate>>, ApiPatientsPartialUpdateMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  apiPatientsPartialUpdate(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApiPatientsPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof apiPatientsPartialUpdate>>>
+    export type ApiPatientsPartialUpdateMutationBody = BodyType<PatchedPatientRequest> | undefined
+    export type ApiPatientsPartialUpdateMutationError = ErrorType<unknown>
+    export type ApiPatientsPartialUpdateMutationVariables = {id: number;data?: BodyType<PatchedPatientRequest>}
+
+    export const useApiPatientsPartialUpdate = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiPatientsPartialUpdate>>, TError,ApiPatientsPartialUpdateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof apiPatientsPartialUpdate>>,
+        TError,
+        ApiPatientsPartialUpdateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApiPatientsPartialUpdateMutationOptions(options), queryClient);
+    }
 
