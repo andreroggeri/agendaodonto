@@ -31,6 +31,7 @@ class MeView(APIView):
         return Response(MeSerializer({"email": request.user.email}).data)
 
 
+@extend_schema(exclude=True)  # the schema is for the webapp; it can't call these
 class InternalAPIView(APIView):
     """Base for /internal/ endpoints: service token only, never the Dentist header."""
 
