@@ -106,13 +106,17 @@ export class PrismaMessageStore implements MessageStore {
     return saved;
   }
 
+  /**
+   * Timestamps are written as UTC strings cast to `timestamp`, matching how Prisma stores them,
+   * so the server's time zone setting does not shift them.
+   */
   private async upsert(rows: MessageRow[]): Promise<number> {
     const values = rows.map(
       (r) =>
-        Prisma.sql`(${r.remoteJid}, ${r.id}, ${r.fromMe}, ${r.participant}, ${r.pushName}, ${r.type}, ${r.text}, ${r.timestamp}, ${r.source}::"MessageSource", ${JSON.stringify(r.raw)}::jsonb)`,
+        Prisma.sql`(${r.remoteJid}, ${r.id}, ${r.fromMe}, ${r.participant}, ${r.pushName}, ${r.type}, ${r.text}, ${r.timestamp.toISOString()}::timestamp, ${r.source}::"MessageSource", ${JSON.stringify(r.raw)}::jsonb, (now() AT TIME ZONE 'UTC'))`,
     );
     return await this.db.$executeRaw`
-      INSERT INTO "Message" ("remoteJid", "id", "fromMe", "participant", "pushName", "type", "text", "timestamp", "source", "raw")
+      INSERT INTO "Message" ("remoteJid", "id", "fromMe", "participant", "pushName", "type", "text", "timestamp", "source", "raw", "createdAt")
       VALUES ${Prisma.join(values)}
       ON CONFLICT ("remoteJid", "id", "fromMe") DO UPDATE SET
         "participant" = EXCLUDED."participant",

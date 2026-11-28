@@ -83,6 +83,22 @@ describe.skipIf(!process.env.DATABASE_URL)('PrismaMessageStore (needs DATABASE_U
     expect(row).toMatchObject({ text: 'kept', source: 'live' });
   });
 
+  it('stores UTC timestamps whatever the session time zone', async () => {
+    const url = new URL(process.env.DATABASE_URL as string);
+    url.searchParams.set('connection_limit', '1');
+    const tzDb = new PrismaClient({ datasources: { db: { url: url.toString() } } });
+    try {
+      await tzDb.$executeRawUnsafe("SET TIME ZONE 'America/Sao_Paulo'");
+      const before = Date.now();
+      await new PrismaMessageStore(tzDb).save([textMessage('TZ', 'tz')], 'live');
+      const row = await db.message.findUniqueOrThrow({ where: { remoteJid_id_fromMe: { remoteJid: JID, id: 'TZ', fromMe: false } } });
+      expect(row.timestamp).toEqual(new Date(1_700_000_000_000));
+      expect(Math.abs(row.createdAt.getTime() - before)).toBeLessThan(60_000);
+    } finally {
+      await tzDb.$disconnect();
+    }
+  });
+
   it('keeps going when one row in a batch fails', async () => {
     const bad = textMessage('BAD', 'nul \u0000 byte');
     const saved = await store.save([textMessage('F', 'one'), bad, textMessage('G', 'two')], 'history');
