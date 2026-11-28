@@ -306,6 +306,34 @@ describe('Agenda, Appointment form', () => {
     })
   })
 
+  it('keeps the chosen Patient when a new search does not list them', async () => {
+    mockScreen('laptop')
+    const calls = fakeAgenda([appointment(1, 1, at(11))])
+    renderApp()
+
+    const [card] = await todayCards()
+    await userEvent.click(within(card).getByRole('button', { name: 'Editar consulta de Paciente Alfa' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Editar consulta' })
+    const picker = within(dialog).getByRole('combobox', { name: 'Paciente' })
+    await userEvent.clear(picker)
+    await userEvent.type(picker, 'Beta')
+    // The server finds only Beta; the chosen Patient stays listed first.
+    await waitFor(() =>
+      expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
+        expect.stringContaining('Paciente Alfa'),
+        expect.stringContaining('Paciente Beta'),
+      ]),
+    )
+    // Close the list and leave the field without choosing.
+    await userEvent.keyboard('{Escape}')
+    await userEvent.tab()
+
+    await waitFor(() => expect(picker).toHaveValue('Paciente Alfa'))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(calls).toContainEqual(expect.objectContaining({ method: 'PATCH', body: expect.objectContaining({ patient: 1 }) }))
+  })
+
   it('puts server field errors under their fields', async () => {
     mockScreen('laptop')
     fakeAgenda([appointment(1, 1, at(11))], {
