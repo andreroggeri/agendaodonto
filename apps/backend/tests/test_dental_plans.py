@@ -136,6 +136,32 @@ class TestDelete:
         assert response.status_code == 204
         assert not DentalPlan.objects.exists()
 
+    def test_plan_with_patients_is_kept(self, api):
+        from patients.models import Patient
+
+        plan = DentalPlan.objects.create(name="Plano Teste")
+        Patient.objects.create(name="Paciente Teste", phone="+5511900000000", sex="F", dental_plan=plan)
+
+        response = api.delete(detail_url(plan))
+
+        assert response.status_code == 409
+        assert response.json() == {
+            "detail": "Este convênio tem 1 paciente. Troque o convênio desse paciente antes de excluir."
+        }
+        assert DentalPlan.objects.exists()
+        assert Patient.objects.get().dental_plan == plan
+
+    def test_message_counts_several_patients(self, api):
+        from patients.models import Patient
+
+        plan = DentalPlan.objects.create(name="Plano Teste")
+        for i in range(2):
+            Patient.objects.create(name=f"Paciente {i}", phone="+5511900000000", sex="F", dental_plan=plan)
+
+        response = api.delete(detail_url(plan))
+
+        assert response.json()["detail"] == "Este convênio tem 2 pacientes. Troque o convênio desses pacientes antes de excluir."
+
 
 class TestAuth:
     def test_list_without_header_is_rejected(self, client):
