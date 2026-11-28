@@ -1,0 +1,49 @@
+# Local development only. Every value here is a throwaway dev default.
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: agendaodonto
+      POSTGRES_USER: agendaodonto
+      POSTGRES_PASSWORD: agendaodonto
+    ports:
+      - "${POSTGRES_HOST_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agendaodonto -d agendaodonto"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7
+
+  backend:
+    build: ./apps/backend
+    command: sh -c "python manage.py migrate --noinput && python manage.py runserver 0.0.0.0:8000"
+    environment:
+      DJANGO_DEBUG: "true"
+      DJANGO_SECRET_KEY: dev-only-not-secret
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,backend
+      DJANGO_CSRF_TRUSTED_ORIGINS: http://localhost:8000
+      DENTIST_EMAIL: dentist@example.com
+      SERVICE_TOKEN: dev-only-service-token
+      WEBAPP_ORIGIN: http://localhost:5173
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: agendaodonto
+      POSTGRES_USER: agendaodonto
+      POSTGRES_PASSWORD: agendaodonto
+      CELERY_BROKER_URL: redis://redis:6379/0
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./apps/backend:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+volumes:
+  postgres_data:

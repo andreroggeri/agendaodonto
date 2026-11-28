@@ -1,0 +1,21 @@
+from django.contrib import admin
+from django.urls import include, path
+from drf_spectacular.views import SpectacularAPIView
+
+from core import views
+
+api_patterns = [
+    path("me/", views.MeView.as_view(), name="me"),
+    path("schema/", SpectacularAPIView.as_view(), name="schema"),
+]
+
+internal_patterns = [
+    path("ping/", views.InternalPingView.as_view(), name="internal-ping"),
+]
+
+urlpatterns = [
+    path("health/", views.health, name="health"),
+    path("admin/", admin.site.urls),
+    path("api/", include(api_patterns)),
+    path("internal/", include(internal_patterns)),
+]
