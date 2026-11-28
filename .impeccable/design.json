@@ -1,0 +1,532 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-28T19:52:08.249847+00:00",
+  "title": "Design System: Dra. Luana Elisa Doretto Campos",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "displayName": "Sálvia",
+        "tonalRamp": [
+          "#2a392b",
+          "#3b4f3c",
+          "#4c634e",
+          "#5f7a61",
+          "#72926f",
+          "#8aa787",
+          "#a8bfa4",
+          "#c7d6c3",
+          "#e3ebe0",
+          "#f2f5f1"
+        ]
+      },
+      "primary-text": {
+        "role": "primary",
+        "displayName": "Deep Sálvia",
+        "tonalRamp": [
+          "#2a392b",
+          "#3b4f3c",
+          "#4c634e",
+          "#5f7a61",
+          "#72926f",
+          "#8aa787",
+          "#a8bfa4",
+          "#c7d6c3",
+          "#e3ebe0",
+          "#f2f5f1"
+        ]
+      },
+      "primary-soft": {
+        "role": "primary",
+        "displayName": "Sálvia Wash",
+        "tonalRamp": [
+          "#2a392b",
+          "#3b4f3c",
+          "#4c634e",
+          "#5f7a61",
+          "#72926f",
+          "#8aa787",
+          "#a8bfa4",
+          "#c7d6c3",
+          "#e3ebe0",
+          "#f2f5f1"
+        ]
+      },
+      "focus": {
+        "role": "primary",
+        "displayName": "Sálvia Focus",
+        "tonalRamp": [
+          "#2a392b",
+          "#3b4f3c",
+          "#4c634e",
+          "#5f7a61",
+          "#72926f",
+          "#8aa787",
+          "#a8bfa4",
+          "#c7d6c3",
+          "#e3ebe0",
+          "#f2f5f1"
+        ]
+      },
+      "accent": {
+        "role": "secondary",
+        "displayName": "Terracota",
+        "tonalRamp": [
+          "#5f2810",
+          "#7f3514",
+          "#a04316",
+          "#c2541c",
+          "#d66a2e",
+          "#e48a50",
+          "#eeac7d",
+          "#f5ccad",
+          "#fbe8d8",
+          "#fdf3ec"
+        ]
+      },
+      "accent-text": {
+        "role": "secondary",
+        "displayName": "Terracota Ink",
+        "tonalRamp": [
+          "#5f2810",
+          "#7f3514",
+          "#a04316",
+          "#c2541c",
+          "#d66a2e",
+          "#e48a50",
+          "#eeac7d",
+          "#f5ccad",
+          "#fbe8d8",
+          "#fdf3ec"
+        ]
+      },
+      "accent-soft": {
+        "role": "secondary",
+        "displayName": "Terracota Wash",
+        "tonalRamp": [
+          "#5f2810",
+          "#7f3514",
+          "#a04316",
+          "#c2541c",
+          "#d66a2e",
+          "#e48a50",
+          "#eeac7d",
+          "#f5ccad",
+          "#fbe8d8",
+          "#fdf3ec"
+        ]
+      },
+      "accent-border": {
+        "role": "secondary",
+        "displayName": "Terracota Edge",
+        "tonalRamp": [
+          "#5f2810",
+          "#7f3514",
+          "#a04316",
+          "#c2541c",
+          "#d66a2e",
+          "#e48a50",
+          "#eeac7d",
+          "#f5ccad",
+          "#fbe8d8",
+          "#fdf3ec"
+        ]
+      },
+      "page": {
+        "role": "neutral",
+        "displayName": "Cream Page",
+        "tonalRamp": [
+          "#2d2a26",
+          "#3d3833",
+          "#57514a",
+          "#706960",
+          "#a8a29e",
+          "#d6ccbd",
+          "#e8e1d6",
+          "#f3eee6",
+          "#faf7f2",
+          "#fffdf9"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "tonalRamp": [
+          "#2d2a26",
+          "#3d3833",
+          "#57514a",
+          "#706960",
+          "#a8a29e",
+          "#d6ccbd",
+          "#e8e1d6",
+          "#f3eee6",
+          "#faf7f2",
+          "#fffdf9"
+        ]
+      },
+      "surface-sunken": {
+        "role": "neutral",
+        "displayName": "Sunken Sand",
+        "tonalRamp": [
+          "#2d2a26",
+          "#3d3833",
+          "#57514a",
+          "#706960",
+          "#a8a29e",
+          "#d6ccbd",
+          "#e8e1d6",
+          "#f3eee6",
+          "#faf7f2",
+          "#fffdf9"
+        ]
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "Sand Hairline",
+        "tonalRamp": [
+          "#2d2a26",
+          "#3d3833",
+          "#57514a",
+          "#706960",
+          "#a8a29e",
+          "#d6ccbd",
+          "#e8e1d6",
+          "#f3eee6",
+          "#faf7f2",
+          "#fffdf9"
+        ]
+      },
+      "border-strong": {
+        "role": "neutral",
+        "displayName": "Strong Sand",
+        "tonalRamp": [
+          "#2d2a26",
+          "#3d3833",
+          "#57514a",
+          "#706960",
+          "#a8a29e",
+          "#d6ccbd",
+          "#e8e1d6",
+          "#f3eee6",
+          "#faf7f2",
+          "#fffdf9"
+        ]
+      },
+      "text": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "tonalRamp": [
+          "#2d2a26",
+          "#3d3833",
+          "#57514a",
+          "#706960",
+          "#a8a29e",
+          "#d6ccbd",
+          "#e8e1d6",
+          "#f3eee6",
+          "#faf7f2",
+          "#fffdf9"
+        ]
+      },
+      "text-muted": {
+        "role": "neutral",
+        "displayName": "Muted Ink",
+        "tonalRamp": [
+          "#2d2a26",
+          "#3d3833",
+          "#57514a",
+          "#706960",
+          "#a8a29e",
+          "#d6ccbd",
+          "#e8e1d6",
+          "#f3eee6",
+          "#faf7f2",
+          "#fffdf9"
+        ]
+      },
+      "text-faint": {
+        "role": "neutral",
+        "displayName": "Faint Ink",
+        "tonalRamp": [
+          "#2d2a26",
+          "#3d3833",
+          "#57514a",
+          "#706960",
+          "#a8a29e",
+          "#d6ccbd",
+          "#e8e1d6",
+          "#f3eee6",
+          "#faf7f2",
+          "#fffdf9"
+        ]
+      },
+      "on-primary": {
+        "role": "neutral",
+        "displayName": "White on Sálvia"
+      },
+      "status-pending": {
+        "role": "tertiary",
+        "displayName": "Ocre (solid)"
+      },
+      "status-pending-bg": {
+        "role": "tertiary",
+        "displayName": "Ocre tint"
+      },
+      "status-pending-fg": {
+        "role": "tertiary",
+        "displayName": "Ocre ink"
+      },
+      "status-confirmed": {
+        "role": "tertiary",
+        "displayName": "Verde (solid)"
+      },
+      "status-confirmed-bg": {
+        "role": "tertiary",
+        "displayName": "Verde tint"
+      },
+      "status-confirmed-fg": {
+        "role": "tertiary",
+        "displayName": "Verde ink"
+      },
+      "status-no-show": {
+        "role": "tertiary",
+        "displayName": "Tijolo (solid)"
+      },
+      "status-no-show-bg": {
+        "role": "tertiary",
+        "displayName": "Tijolo tint"
+      },
+      "status-no-show-fg": {
+        "role": "tertiary",
+        "displayName": "Tijolo ink"
+      },
+      "status-cancelled": {
+        "role": "tertiary",
+        "displayName": "Cinza (solid)"
+      },
+      "status-cancelled-bg": {
+        "role": "tertiary",
+        "displayName": "Cinza tint"
+      },
+      "status-cancelled-fg": {
+        "role": "tertiary",
+        "displayName": "Cinza ink"
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display numeral",
+        "purpose": "Answer numeral in a stats question band. 44px on phone."
+      },
+      "headline": {
+        "displayName": "Page title",
+        "purpose": "Page titles. 26px on phone."
+      },
+      "title": {
+        "displayName": "Section / question",
+        "purpose": "Section headings, stats questions, Próximo Patient name."
+      },
+      "title-sm": {
+        "displayName": "Card title / wordmark",
+        "purpose": "Header wordmark, card titles."
+      },
+      "body-lg": {
+        "displayName": "Body large",
+        "purpose": "Appointment time on desktop cards."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Default text."
+      },
+      "body-sm": {
+        "displayName": "Body small",
+        "purpose": "Captions, legends, secondary lines."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Buttons, badges, chips, segmented control."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Durations, notes, helper text."
+      }
+    },
+    "shadows": [
+      {
+        "name": "float",
+        "value": "0 4px 12px rgba(45,42,38,.18)",
+        "purpose": "Floating + button on phone and chart tooltips only."
+      }
+    ],
+    "motion": [
+      {
+        "name": "reanswer",
+        "value": "ao-reanswer 260ms cubic-bezier(0.16, 1, 0.3, 1); from opacity 0.35, translateY(4px)",
+        "purpose": "Stats answers settle in when the period changes. Off under prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "mobile",
+        "value": "768px",
+        "purpose": "At and below: bottom tab bar, single column, day view."
+      }
+    ],
+    "layout": {
+      "maxWidth": "1400px",
+      "headerHeight": {
+        "desktop": "64px",
+        "mobile": "52px"
+      },
+      "tabBarHeight": "68px",
+      "touchTarget": "44px"
+    },
+    "focusRing": "2px solid #8aa787, offset 2px"
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Filled sage pill. At most one per screen.",
+      "html": "<button class=\"ds-btn-primary\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12h14\"/><path d=\"M12 5v14\"/></svg>Consulta</button>",
+      "css": ".ds-btn-primary { font-family: Inter, system-ui, sans-serif; display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 18px; border: 0; border-radius: 999px; background: #5f7a61; color: #fff; font-size: 14px; font-weight: 500; cursor: pointer; } .ds-btn-primary:hover { background: #4c634e; } .ds-btn-primary:focus-visible { outline: 2px solid #8aa787; outline-offset: 2px; }"
+    },
+    {
+      "name": "Default Button",
+      "kind": "button",
+      "refersTo": "button-default",
+      "description": "Paper pill with sand hairline. The workhorse for card actions.",
+      "html": "<button class=\"ds-btn-default\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M20 6 9 17l-5-5\"/></svg>Confirmar</button>",
+      "css": ".ds-btn-default { font-family: Inter, system-ui, sans-serif; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 14px; border: 1px solid #e8e1d6; border-radius: 999px; background: #fffdf9; color: #2d2a26; font-size: 12px; font-weight: 500; cursor: pointer; } .ds-btn-default:hover { background: #f3eee6; } .ds-btn-default:focus-visible { outline: 2px solid #8aa787; outline-offset: 2px; }"
+    },
+    {
+      "name": "Light Button",
+      "kind": "button",
+      "refersTo": "button-light",
+      "description": "Sage-wash pill for contact actions on phone.",
+      "html": "<button class=\"ds-btn-light\">WhatsApp</button>",
+      "css": ".ds-btn-light { font-family: Inter, system-ui, sans-serif; height: 36px; padding: 0 18px; border: 0; border-radius: 999px; background: #e3ebe0; color: #4c634e; font-size: 14px; font-weight: 500; cursor: pointer; } .ds-btn-light:hover { background: #c7d6c3; } .ds-btn-light:focus-visible { outline: 2px solid #8aa787; outline-offset: 2px; }"
+    },
+    {
+      "name": "Status Badges",
+      "kind": "chip",
+      "refersTo": "badge-status-confirmed",
+      "description": "Fixed status tints: pending, confirmed, no-show, cancelled.",
+      "html": "<span class=\"ds-badge ds-p\">Pendente</span> <span class=\"ds-badge ds-c\">Confirmada</span> <span class=\"ds-badge ds-n\">Faltou</span> <span class=\"ds-badge ds-x\">Cancelada</span>",
+      "css": ".ds-badge { font-family: Inter, system-ui, sans-serif; display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 500; } .ds-p { background: #f6ecd0; color: #7a5a12; } .ds-c { background: #dcebdc; color: #2f5a3a; } .ds-n { background: #f6dcdc; color: #8a2a2a; } .ds-x { background: #ece8e1; color: #6b655d; }"
+    },
+    {
+      "name": "Verdict Chip",
+      "kind": "custom",
+      "refersTo": "verdict-better",
+      "description": "Signature: a one-line comparison with the previous period. Tone sets color, direction sets icon.",
+      "html": "<span class=\"ds-verdict\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M22 17 13.5 8.5l-5 5L2 7\"/><path d=\"M16 17h6v-6\"/></svg>1 falta a menos que em outubro</span>",
+      "css": ".ds-verdict { font-family: Inter, system-ui, sans-serif; display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; background: #dcebdc; color: #2f5a3a; font-size: 14px; font-weight: 500; }"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Paper on cream with a sand hairline and 16px corners. No shadow.",
+      "html": "<div class=\"ds-card\"><div class=\"ds-card-row\"><div class=\"ds-time\">09:00<small>45 min</small></div><div><strong>Mariana Lopes</strong><span>OdontoPrev · 1/2 lembretes</span></div></div></div>",
+      "css": ".ds-card { font-family: Inter, system-ui, sans-serif; background: #fffdf9; border: 1px solid #e8e1d6; border-radius: 16px; padding: 12px; color: #2d2a26; max-width: 360px; } .ds-card-row { display: flex; gap: 12px; } .ds-time { font-weight: 600; font-size: 18px; text-align: right; width: 56px; font-variant-numeric: tabular-nums; } .ds-time small { display: block; font-size: 12px; font-weight: 400; color: #706960; } .ds-card strong { display: block; font-weight: 500; font-size: 17px; } .ds-card span { font-size: 14px; color: #706960; }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Paper field, 10px corners, sage focus ring.",
+      "html": "<label class=\"ds-field\">Quando<input class=\"ds-input\" value=\"1 dia antes\"></label>",
+      "css": ".ds-field { font-family: Inter, system-ui, sans-serif; display: grid; gap: 4px; font-size: 14px; font-weight: 500; color: #2d2a26; max-width: 320px; } .ds-input { font: inherit; font-weight: 400; height: 36px; padding: 0 12px; border: 1px solid #e8e1d6; border-radius: 10px; background: #fffdf9; color: #2d2a26; } .ds-input:focus-visible { outline: 2px solid #8aa787; outline-offset: 2px; }"
+    },
+    {
+      "name": "Top Navigation",
+      "kind": "nav",
+      "refersTo": "nav-item-active",
+      "description": "Desktop header: Fraunces wordmark, pill nav items, active item filled sage.",
+      "html": "<nav class=\"ds-nav\"><span class=\"ds-brand\">Dra. Luana Elisa Doretto Campos</span><a>Agenda</a><a>Pacientes</a><a class=\"on\">Estatísticas</a></nav>",
+      "css": ".ds-nav { font-family: Inter, system-ui, sans-serif; display: flex; align-items: center; gap: 4px; height: 64px; padding: 0 16px; background: #faf7f2; border-bottom: 1px solid #e8e1d6; } .ds-brand { font-family: Fraunces, Georgia, serif; font-weight: 500; font-size: 20px; color: #4c634e; margin-right: 24px; } .ds-nav a { padding: 8px 12px; border-radius: 999px; font-size: 15px; color: #2d2a26; cursor: pointer; } .ds-nav a:hover { background: #f3eee6; } .ds-nav a.on { background: #5f7a61; color: #fff; } .ds-nav a:focus-visible { outline: 2px solid #8aa787; outline-offset: 2px; }"
+    },
+    {
+      "name": "Segmented Control",
+      "kind": "custom",
+      "refersTo": "segmented-control",
+      "description": "Pill track on sunken sand with a white thumb. Period switch.",
+      "html": "<div class=\"ds-seg\"><button>Semana</button><button class=\"on\">Mês</button><button>Ano</button></div>",
+      "css": ".ds-seg { font-family: Inter, system-ui, sans-serif; display: inline-flex; padding: 4px; border-radius: 999px; background: #f3eee6; } .ds-seg button { font: inherit; font-size: 14px; font-weight: 500; padding: 4px 10px; border: 0; border-radius: 999px; background: transparent; color: #2d2a26; cursor: pointer; } .ds-seg button.on { background: #fff; box-shadow: 0 1px 2px rgba(45,42,38,.08); } .ds-seg button:focus-visible { outline: 2px solid #8aa787; outline-offset: 2px; }"
+    },
+    {
+      "name": "Breakdown",
+      "kind": "custom",
+      "description": "Ruled list of labelled pill bars: the chart for categorical splits.",
+      "html": "<div class=\"ds-bd\"><div class=\"r\"><span>Enviados</span><i><b style=\"width:100%\"></b></i><em>363</em></div><div class=\"r\"><span>Pulados</span><i><b style=\"width:2%;background:#a8a29e\"></b></i><em>5</em></div><div class=\"r\"><span>Falharam</span><i><b style=\"width:0\"></b></i><em>0</em></div></div>",
+      "css": ".ds-bd { font-family: Inter, system-ui, sans-serif; font-size: 14px; color: #2d2a26; max-width: 520px; } .ds-bd .r { display: grid; grid-template-columns: 140px 1fr 56px; gap: 12px; align-items: center; padding: 10px 0; } .ds-bd .r + .r { border-top: 1px solid #f3eee6; } .ds-bd i { display: block; height: 10px; border-radius: 999px; background: #f3eee6; } .ds-bd b { display: block; height: 10px; min-width: 4px; border-radius: 999px; background: #5f7a61; } .ds-bd em { font-style: normal; font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Clinic Day Book",
+    "overview": "The app reads like a well-kept paper appointment book on a clinic desk: cream paper, sand hairlines, sage ink for the practice's own marks, and a single terracotta pencil mark for whatever is happening now. It is a working tool for one Dentist, used mostly on a laptop at the desk and for quick checks on a phone. It is calm and dense enough to run a day from, never decorative.\n\nDepth comes from tone and hairlines, not shadows. Surfaces are a slightly lighter cream than the page, separated by 1px sand borders. Shape is soft: pills for everything you press or that labels a state, 16px corners for cards. Type pairs a warm optical-size serif (Fraunces) for titles, Patient names and big numerals with Inter for everything else, always with tabular figures where numbers line up.\n\nThe system is built in code from one token file. In the real app, `tokens.ts` stays the single source: Mantine theme, `--ao-*` CSS variables and FullCalendar's theme variables are all generated from it. Light theme only in Phase 1. UI copy is Brazilian Portuguese.",
+    "keyCharacteristics": [
+      "Cream page, lighter cream cards, sand hairlines; flat.",
+      "Sage is the one action color; terracotta marks \"now\" only.",
+      "Four fixed status colors, the same on every screen and in the calendar.",
+      "Fraunces for titles, Patient names and large numerals; Inter for the rest.",
+      "Pills for buttons, badges, chips, nav items and segmented controls.",
+      "One motion moment, and it respects reduced motion."
+    ],
+    "rules": [
+      {
+        "name": "The One Mark of Now Rule",
+        "body": "Terracotta means \"now\" or \"next\": the now line, today, the Próximo card, the period still in progress, the + button. At most one terracotta moment per region. Never use it for status, success, errors or decoration.",
+        "section": "colors"
+      },
+      {
+        "name": "The Fixed Status Rule",
+        "body": "Pending, confirmed, no-show and cancelled always use ocre, verde, tijolo and cinza, in badges, calendar events and charts alike. No screen invents a fifth status color or recolors one.",
+        "section": "colors"
+      },
+      {
+        "name": "The Semantic Names Rule",
+        "body": "Components read `color.*` and `status.*`, never `palette.*` ramps or hex literals. A value missing from `tokens.ts` gets added there first.",
+        "section": "colors"
+      },
+      {
+        "name": "The Fraunces Is for Names Rule",
+        "body": "Fraunces only sets page titles, section/question headings, Patient names in featured places, the practice wordmark and large numerals. Labels, buttons, chips, tables and body copy are Inter.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Figures Rule",
+        "body": "Any number that is compared or aligned (stat numerals, Breakdown values, chart tooltips, times) uses tabular figures (`font-variant-numeric: tabular-nums`, class `.ao-num`).",
+        "section": "typography"
+      },
+      {
+        "name": "The Hairline, Not Shadow Rule",
+        "body": "Cards, panels, lists and the tab bar separate from the page with a 1px border, never a shadow. If something has a shadow it must be floating over content.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do take every color, size, radius and shadow from `tokens.ts`; add a token before using a new value.",
+      "Do keep at most one filled Sálvia button per screen; everything else is default, light or subtle.",
+      "Do use the four status colors (ocre, verde, tijolo, cinza) for Appointment status everywhere: badges, calendar events, charts.",
+      "Do make buttons, badges, chips, nav items and segmented controls full pills (999px), and cards 16px.",
+      "Do separate surfaces with 1px Sand Hairline borders on a cream page; keep the Float shadow for floating elements only.",
+      "Do set titles, Patient names in featured places and large numerals in Fraunces 500; everything else in Inter.",
+      "Do use tabular figures for any number that is compared or aligned.",
+      "Do switch to the bottom tab bar, single column and day view at 768px and below, with 44px minimum tap targets.",
+      "Do write every chip, caption and verdict in plain Brazilian Portuguese sentences."
+    ],
+    "donts": [
+      "Don't use terracotta for status, success, errors or decoration; it marks \"now\" and \"next\" only.",
+      "Don't put an eyebrow label (small uppercase tracked text) above a heading or name.",
+      "Don't add a dark theme in Phase 1.",
+      "Don't use more than one filled primary button on a screen.",
+      "Don't add shadows to cards, lists or panels.",
+      "Don't build KPI tile walls or chart grids; answer a question with one number, a verdict and one chart.",
+      "Don't use Fraunces for buttons, labels, chips or body text.",
+      "Don't use the UI library's default grays or reds; use the areia ramp and the status sets."
+    ]
+  }
+}

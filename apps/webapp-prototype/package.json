@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@fullcalendar/react": "^7.1.5",
+    "@mantine/charts": "^9.8.3",
     "@mantine/core": "^9.8.3",
     "@mantine/hooks": "^9.8.3",
     "date-fns": "^4.4.0",
@@ -19,6 +20,7 @@
     "react": "^19.3.1",
     "react-big-calendar": "^1.20.0",
     "react-dom": "^19.3.1",
+    "recharts": "^3.11.2",
     "temporal-polyfill": "^1.0.8"
   },
   "devDependencies": {

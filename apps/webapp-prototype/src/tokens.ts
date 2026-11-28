@@ -6,7 +6,7 @@
 export const palette = {
   salvia: ['#f2f5f1', '#e3ebe0', '#c7d6c3', '#a8bfa4', '#8aa787', '#72926f', '#5f7a61', '#4c634e', '#3b4f3c', '#2a392b'],
   terracota: ['#fdf3ec', '#fbe8d8', '#f5ccad', '#eeac7d', '#e48a50', '#d66a2e', '#c2541c', '#a04316', '#7f3514', '#5f2810'],
-  areia: ['#fffdf9', '#faf7f2', '#f3eee6', '#e8e1d6', '#d6ccbd', '#a8a29e', '#7a7268', '#57514a', '#3d3833', '#2d2a26'],
+  areia: ['#fffdf9', '#faf7f2', '#f3eee6', '#e8e1d6', '#d6ccbd', '#a8a29e', '#706960', '#57514a', '#3d3833', '#2d2a26'],
   ocre: { fg: '#7a5a12', bg: '#f6ecd0', solid: '#c99a2e' },
   verde: { fg: '#2f5a3a', bg: '#dcebdc', solid: '#3f7a4f' },
   tijolo: { fg: '#8a2a2a', bg: '#f6dcdc', solid: '#a63d3d' },

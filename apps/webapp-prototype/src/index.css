@@ -1,6 +1,7 @@
 @layer theme, base, mantine, components, utilities;
 @import "tailwindcss";
 @import "@mantine/core/styles.layer.css";
+@import "@mantine/charts/styles.layer.css";
 @import "@fullcalendar/react/skeleton.css";
 @import "@fullcalendar/react/themes/classic/theme.css";
 @import "@fullcalendar/react/themes/classic/palette.css";
@@ -16,3 +17,18 @@ html, body, #root { height: 100%; }
 .rbc-dark .rbc-toolbar button.rbc-active, .rbc-dark .rbc-toolbar button:hover { background: #4c6ef5; color: #fff; }
 .rbc-dark .rbc-time-header.rbc-overflowing { border-color: #2c2e33; }
 
+
+/* Browser surfaces themed from tokens (vars come from theme.ts cssVariablesResolver) */
+::selection { background: var(--ao-primarySoft); color: var(--ao-text); }
+:focus-visible { outline: 2px solid var(--ao-focus); outline-offset: 2px; }
+html { scrollbar-color: var(--ao-borderStrong) transparent; caret-color: var(--ao-primary); }
+.ao-num { font-variant-numeric: tabular-nums; }
+/* The page's one motion moment: the answers settle in when the period changes. */
+.ao-reanswer { animation: ao-reanswer 260ms cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes ao-reanswer { from { opacity: 0.35; transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) { .ao-reanswer { animation: none; } }
+/* Disabled controls use the sand tokens, not the library's default gray */
+.mantine-ActionIcon-root[data-disabled], .mantine-ActionIcon-root:disabled,
+.mantine-Button-root[data-disabled], .mantine-Button-root:disabled {
+  background: var(--ao-surfaceSunken); color: var(--ao-textFaint); border: 1px solid var(--ao-border);
+}

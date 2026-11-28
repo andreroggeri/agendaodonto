@@ -1,9 +1,8 @@
 // PROTOTYPE variant D: "Sálvia, foco no dia".
 // B's layout (top nav, today's list first, week calendar beside it) rebuilt with Mantine.
 // Phone (<=768px): bottom tab bar, week strip, day list or day timeline, floating + button.
-// Uses
-// the Sálvia theme and FullCalendar v7 (latest).
-import { useState } from 'react'
+// Uses the Sálvia tokens and FullCalendar v7. Estatísticas tab lives in ../stats.
+import { useLayoutEffect, useState } from 'react'
 import {
   ActionIcon, Badge, Box, Button, Group, MantineProvider, Paper, SegmentedControl, SimpleGrid, Stack, Switch, Text,
   TextInput, Textarea, Title, UnstyledButton,
@@ -14,33 +13,41 @@ import timeGridPlugin from '@fullcalendar/react/timegrid'
 import interactionPlugin from '@fullcalendar/react/interaction'
 import classicTheme from '@fullcalendar/react/themes/classic'
 import ptBr from '@fullcalendar/react/locales/pt-br'
-import { BellRing, Calendar, Check, ChevronLeft, ChevronRight, Clock, MessageCircle, Phone, Plus, Search, ShieldPlus, Users, X } from 'lucide-react'
+import { BarChart3, BellRing, Calendar, Check, ChevronLeft, ChevronRight, Clock, MessageCircle, Phone, Plus, Search, ShieldPlus, Users, X } from 'lucide-react'
 import {
   APPOINTMENTS, DENTAL_PLANS, NAV, PATIENTS, REMINDER_RULES, STATUS_LABEL, TODAY,
   end, hhmm, patientOf, type Appointment, type NavKey, type Status,
 } from '../data'
 import { STATUS, SURFACE, salviaTheme, cssVariablesResolver } from '../theme'
+import Estatisticas from '../stats/Estatisticas'
 
 const card = { background: SURFACE.card, border: `1px solid ${SURFACE.border}` }
 
-const NAV_ICON: Record<NavKey, React.ReactNode> = {
+type DNav = NavKey | 'stats'
+const D_NAV: { key: DNav; label: string }[] = [...NAV, { key: 'stats', label: 'Estatísticas' }]
+const NAV_ICON: Record<DNav, React.ReactNode> = {
   appointments: <Calendar size={22} />, patients: <Users size={22} />, plans: <ShieldPlus size={22} />,
-  settings: <BellRing size={22} />, whatsapp: <MessageCircle size={22} />,
+  settings: <BellRing size={22} />, whatsapp: <MessageCircle size={22} />, stats: <BarChart3 size={22} />,
 }
+// Phone tab bar: WhatsApp moves to the status dot in the header, so five tabs fit.
+const MOBILE_TABS = D_NAV.filter((n) => n.key !== 'whatsapp')
+// Dev-only review captures: ?capture=static puts the tab bar at the page end, ?capture=end scrolls to the bottom.
+const CAPTURE = new URLSearchParams(location.search).get('capture')
 const useMobile = () => useMediaQuery('(max-width: 768px)') ?? false
 
 export default function VariantD() {
-  const [nav, setNav] = useState<NavKey>('appointments')
+  const [nav, setNav] = useState<DNav>(() => (new URLSearchParams(location.search).get('tab') as DNav) ?? 'appointments')
   const mobile = useMobile()
+  useLayoutEffect(() => { if (CAPTURE === 'end') window.scrollTo(0, document.documentElement.scrollHeight) })
   return (
     <MantineProvider theme={salviaTheme} cssVariablesResolver={cssVariablesResolver} forceColorScheme="light">
-      <Box mih="100vh" bg={SURFACE.page} c={SURFACE.text} pb={mobile ? 80 : 0}>
+      <Box mih="100vh" bg={SURFACE.page} c={SURFACE.text} pb={mobile && CAPTURE !== 'static' ? 80 : 0}>
         <Box component="header" style={{ borderBottom: `1px solid ${SURFACE.border}`, position: 'sticky', top: 0, zIndex: 20, background: SURFACE.page }}>
           <Group maw={1400} mx="auto" px={mobile ? 'md' : 'lg'} h={mobile ? 52 : 64} gap="xl">
-            <Title order={3} fz={mobile ? 20 : undefined} c="salvia.7">Agenda Odonto</Title>
+            <Title order={3} fz={mobile ? 19 : 20} c="salvia.7">{mobile ? 'Dra. Luana Doretto' : 'Dra. Luana Elisa Doretto Campos'}</Title>
             {!mobile && (
               <Group gap={4}>
-                {NAV.map((n) => (
+                {D_NAV.filter((n) => n.key !== 'whatsapp').map((n) => (
                   <UnstyledButton key={n.key} onClick={() => setNav(n.key)} px="md" py={8}
                     style={{ borderRadius: 999, fontSize: 15, background: nav === n.key ? 'var(--mantine-color-salvia-6)' : undefined, color: nav === n.key ? '#fff' : undefined }}>
                     {n.label}
@@ -48,7 +55,9 @@ export default function VariantD() {
                 ))}
               </Group>
             )}
-            <Group ml="auto" gap={6}><Box w={8} h={8} bg={STATUS.confirmed.solid} style={{ borderRadius: 99 }} />{!mobile && <Text fz="sm" c={SURFACE.muted}>WhatsApp conectado</Text>}</Group>
+            <UnstyledButton ml="auto" onClick={() => setNav('whatsapp')} aria-label="WhatsApp conectado" px="sm" py={8} style={{ borderRadius: 999, background: nav === 'whatsapp' ? 'var(--mantine-color-salvia-1)' : undefined }}>
+              <Group gap={6} wrap="nowrap"><Box w={8} h={8} bg={STATUS.confirmed.solid} style={{ borderRadius: 99 }} /><Text fz="sm" c={SURFACE.muted}>{mobile ? 'WhatsApp' : 'WhatsApp conectado'}</Text></Group>
+            </UnstyledButton>
           </Group>
         </Box>
         <Box maw={1400} mx="auto" px={mobile ? 'sm' : 'lg'} py={mobile ? 'sm' : 'lg'}>
@@ -57,11 +66,12 @@ export default function VariantD() {
           {nav === 'plans' && <Plans />}
           {nav === 'settings' && <Settings />}
           {nav === 'whatsapp' && <WhatsApp />}
+          {nav === 'stats' && <Estatisticas />}
         </Box>
         {mobile && (
           <Group component="nav" grow gap={0} h={68} pb={6}
-            style={{ position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 30, background: SURFACE.card, borderTop: `1px solid ${SURFACE.border}` }}>
-            {NAV.map((n) => (
+            style={{ position: CAPTURE === 'static' ? 'static' : 'fixed', bottom: 0, left: 0, right: 0, zIndex: 30, background: SURFACE.card, borderTop: `1px solid ${SURFACE.border}` }}>
+            {MOBILE_TABS.map((n) => (
               <UnstyledButton key={n.key} onClick={() => setNav(n.key)} ta="center" c={nav === n.key ? 'salvia.7' : SURFACE.muted}>
                 <Stack gap={2} align="center">
                   <Box px={14} py={3} style={{ borderRadius: 99, background: nav === n.key ? 'var(--mantine-color-salvia-1)' : undefined }}>{NAV_ICON[n.key]}</Box>
