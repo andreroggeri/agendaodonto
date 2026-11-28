@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { apiFetch, ApiError } from './fetcher'
+
+// Fresh module per test: the fetcher remembers that a reload is under way.
+let apiFetch: typeof import('./fetcher').apiFetch
+let ApiError: typeof import('./fetcher').ApiError
 
 const reload = vi.fn()
 
@@ -14,7 +17,9 @@ const loggedOut = {
   '401': () => new Response('', { status: 401 }),
 }
 
-beforeEach(() => {
+beforeEach(async () => {
+  vi.resetModules()
+  ;({ apiFetch, ApiError } = await import('./fetcher'))
   sessionStorage.clear()
   vi.stubGlobal('location', { ...window.location, reload })
 })
@@ -49,11 +54,26 @@ describe('apiFetch', () => {
     },
   )
 
-  it('throws instead of reloading again within 10 seconds', async () => {
+  it('reloads once when several requests are logged out at the same time', async () => {
+    respondWith(loggedOut['401']())
+    const settled = vi.fn()
+    apiFetch('/api/me/').then(settled, settled)
+    apiFetch('/api/me/').then(settled, settled)
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce())
+    await new Promise((r) => setTimeout(r, 20))
+    expect(reload).toHaveBeenCalledOnce()
+    expect(settled).not.toHaveBeenCalled()
+  })
+
+  it('throws instead of reloading again within 10 seconds of the last reload', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     respondWith(loggedOut['401']())
     void apiFetch('/api/me/')
     await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce())
+
+    // The page reloaded: a fresh module, same sessionStorage.
+    vi.resetModules()
+    ;({ apiFetch } = await import('./fetcher'))
 
     vi.advanceTimersByTime(5_000)
     respondWith(loggedOut.redirect())
@@ -61,6 +81,8 @@ describe('apiFetch', () => {
     expect(reload).toHaveBeenCalledOnce()
 
     vi.advanceTimersByTime(10_000)
+    vi.resetModules()
+    ;({ apiFetch } = await import('./fetcher'))
     respondWith(loggedOut['401']())
     void apiFetch('/api/me/')
     await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(2))

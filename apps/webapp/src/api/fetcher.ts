@@ -6,6 +6,11 @@ const API_URL = import.meta.env.VITE_API_URL ?? ''
 const LAST_RELOAD_KEY = 'ao:last-login-reload'
 const RELOAD_GUARD_MS = 10_000
 
+// Set once a reload is under way, so parallel requests that also find the login gone wait for it.
+let reloading = false
+// Never settles: the page is going away, so no error should flash on screen.
+const pageGoingAway = new Promise<never>(() => {})
+
 // `data` is the parsed response body. For a DRF 400 it holds the field errors.
 export class ApiError<T = unknown> extends Error {
   readonly status: number
@@ -37,6 +42,7 @@ function reloadForLogin(): boolean {
   } catch {
     // No sessionStorage: reload without the guard.
   }
+  reloading = true
   window.location.reload()
   return true
 }
@@ -55,9 +61,8 @@ export async function apiFetch<T>(url: string, init: RequestInit = {}): Promise<
   const response = await fetch(`${API_URL}${url}`, { ...init, credentials: 'include', redirect: 'manual' })
 
   if (isLoggedOut(response)) {
-    if (!reloadForLogin()) throw new ApiError(response.status || 401, undefined)
-    // Never settle: the page is going away, so no error should flash on screen.
-    return new Promise<T>(() => {})
+    if (!reloading && !reloadForLogin()) throw new ApiError(response.status || 401, undefined)
+    return pageGoingAway
   }
 
   const data = await readBody(response)
