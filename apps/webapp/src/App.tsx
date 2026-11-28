@@ -17,7 +17,13 @@ export function App({ router }: { router: ReturnType<typeof createAppRouter> }) 
       }),
   )
   return (
-    <MantineProvider theme={theme} cssVariablesResolver={cssVariablesResolver} forceColorScheme="light">
+    <MantineProvider
+      theme={theme}
+      cssVariablesResolver={cssVariablesResolver}
+      forceColorScheme="light"
+      // Under Vitest: no transitions or portals, so jsdom sees dropdowns (Select options) open.
+      env={import.meta.env.MODE === 'test' ? 'test' : 'default'}
+    >
       <QueryClientProvider client={queryClient}>
         <RouterProvider router={router} />
       </QueryClientProvider>
