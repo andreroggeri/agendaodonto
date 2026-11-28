@@ -30,7 +30,8 @@ export const theme = createTheme({
     terracota: tuple(palette.terracota),
     areia: tuple(palette.areia),
     // Mantine's own gray defaults (hover, borders, disabled) become warm sand.
-    gray: tuple(palette.areia),
+    // gray-0 starts at Cream, not Paper, so hovers on Paper (= white) stay visible.
+    gray: tuple([palette.areia[1], ...palette.areia.slice(1)]),
   },
   primaryColor: 'salvia',
   primaryShade: 6,
@@ -118,10 +119,10 @@ export const cssVariablesResolver: CSSVariablesResolver = () => ({
   // Mantine sets these per color scheme, so they must be overridden in `light`.
   light: {
     '--mantine-color-text': color.text,
-    '--mantine-color-body': color.page,
     '--mantine-color-dimmed': color.textMuted,
     '--mantine-color-placeholder': color.textFaint,
     '--mantine-color-default-border': color.border,
+    '--mantine-color-default-hover': color.surfaceSunken,
     '--mantine-color-error': color.danger,
   },
   dark: {},
