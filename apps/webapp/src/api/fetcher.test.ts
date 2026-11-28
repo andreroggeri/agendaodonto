@@ -9,11 +9,18 @@ function respondWith(response: Response | Partial<Response>) {
   return fetchMock
 }
 
+const loggedOut = {
+  redirect: () => ({ type: 'opaqueredirect', status: 0, ok: false }) as Partial<Response>,
+  '401': () => new Response('', { status: 401 }),
+}
+
 beforeEach(() => {
+  sessionStorage.clear()
   vi.stubGlobal('location', { ...window.location, reload })
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
   reload.mockReset()
 })
@@ -28,31 +35,42 @@ describe('apiFetch', () => {
     )
   })
 
-  it('returns data, status and headers', async () => {
+  it('returns the parsed body', async () => {
     respondWith(new Response('{"email":"dentist@example.com"}', { status: 200 }))
-    await expect(apiFetch('/api/me/')).resolves.toMatchObject({
-      status: 200,
-      data: { email: 'dentist@example.com' },
-    })
+    await expect(apiFetch('/api/me/')).resolves.toEqual({ email: 'dentist@example.com' })
   })
 
-  it('reloads the page when the login gate redirects', async () => {
-    respondWith({ type: 'opaqueredirect', status: 0, ok: false })
+  it.each(Object.keys(loggedOut) as (keyof typeof loggedOut)[])(
+    'reloads the page when logged out (%s)',
+    async (kind) => {
+      respondWith(loggedOut[kind]())
+      void apiFetch('/api/me/')
+      await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce())
+    },
+  )
+
+  it('throws instead of reloading again within 10 seconds', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    respondWith(loggedOut['401']())
     void apiFetch('/api/me/')
     await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce())
-  })
 
-  it('reloads the page on 401', async () => {
-    respondWith(new Response('', { status: 401 }))
+    vi.advanceTimersByTime(5_000)
+    respondWith(loggedOut.redirect())
+    await expect(apiFetch('/api/me/')).rejects.toMatchObject({ status: 401 })
+    expect(reload).toHaveBeenCalledOnce()
+
+    vi.advanceTimersByTime(10_000)
+    respondWith(loggedOut['401']())
     void apiFetch('/api/me/')
-    await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce())
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(2))
   })
 
-  it('throws ApiError with the body on other errors', async () => {
-    respondWith(new Response('{"name":["Obrigatório."]}', { status: 400 }))
+  it.each([400, 403, 404, 500])('throws ApiError with the body on %i and does not reload', async (status) => {
+    respondWith(new Response('{"name":["Obrigatório."]}', { status }))
     const error = await apiFetch('/api/me/').catch((e: unknown) => e)
     expect(error).toBeInstanceOf(ApiError)
-    expect(error).toMatchObject({ status: 400, data: { name: ['Obrigatório.'] } })
+    expect(error).toMatchObject({ status, data: { name: ['Obrigatório.'] } })
     expect(reload).not.toHaveBeenCalled()
   })
 })

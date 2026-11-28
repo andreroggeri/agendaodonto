@@ -11,6 +11,7 @@ export default defineConfig({
       mode: 'split',
       clean: true,
       override: {
+        fetch: { includeHttpResponseReturnType: false },
         mutator: { path: './src/api/fetcher.ts', name: 'apiFetch' },
       },
     },

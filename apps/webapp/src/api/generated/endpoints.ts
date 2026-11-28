@@ -30,6 +30,7 @@ import type {
 } from './model';
 
 import { apiFetch } from '../fetcher';
+import type { ErrorType } from '../fetcher';
 
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
@@ -51,18 +52,6 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export type apiMeRetrieveResponse200 = {
-  data: Me
-  status: 200
-}
-
-export type apiMeRetrieveResponseSuccess = (apiMeRetrieveResponse200) & {
-  headers: Headers;
-};
-;
-
-export type apiMeRetrieveResponse = (apiMeRetrieveResponseSuccess)
-
 export const getApiMeRetrieveUrl = () => {
 
 
@@ -74,9 +63,9 @@ export const getApiMeRetrieveUrl = () => {
 /**
  * The signed-in Dentist.
  */
-export const apiMeRetrieve = async ( options?: Parameters<typeof apiFetch>[1]): Promise<apiMeRetrieveResponse> => {
+export const apiMeRetrieve = async ( options?: Parameters<typeof apiFetch>[1]): Promise<Me> => {
 
-  return apiFetch<apiMeRetrieveResponse>(getApiMeRetrieveUrl(),
+  return apiFetch<Me>(getApiMeRetrieveUrl(),
   {
     ...options,
     method: 'GET'
@@ -96,7 +85,7 @@ export const getApiMeRetrieveQueryKey = () => {
     }
 
 
-export const getApiMeRetrieveQueryOptions = <TData = Awaited<ReturnType<typeof apiMeRetrieve>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiMeRetrieve>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export const getApiMeRetrieveQueryOptions = <TData = Awaited<ReturnType<typeof apiMeRetrieve>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiMeRetrieve>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -115,11 +104,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ApiMeRetrieveQueryResult = NonNullable<Awaited<ReturnType<typeof apiMeRetrieve>>>
-export type ApiMeRetrieveQueryError = unknown
+export type ApiMeRetrieveQueryError = ErrorType<unknown>
 
 
 /** The signed-in Dentist. */
-export function useApiMeRetrieve<TData = Awaited<ReturnType<typeof apiMeRetrieve>>, TError = unknown>(
+export function useApiMeRetrieve<TData = Awaited<ReturnType<typeof apiMeRetrieve>>, TError = ErrorType<unknown>>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiMeRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof apiMeRetrieve>>,
@@ -130,7 +119,7 @@ export function useApiMeRetrieve<TData = Awaited<ReturnType<typeof apiMeRetrieve
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /** The signed-in Dentist. */
-export function useApiMeRetrieve<TData = Awaited<ReturnType<typeof apiMeRetrieve>>, TError = unknown>(
+export function useApiMeRetrieve<TData = Awaited<ReturnType<typeof apiMeRetrieve>>, TError = ErrorType<unknown>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiMeRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof apiMeRetrieve>>,
@@ -141,12 +130,12 @@ export function useApiMeRetrieve<TData = Awaited<ReturnType<typeof apiMeRetrieve
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /** The signed-in Dentist. */
-export function useApiMeRetrieve<TData = Awaited<ReturnType<typeof apiMeRetrieve>>, TError = unknown>(
+export function useApiMeRetrieve<TData = Awaited<ReturnType<typeof apiMeRetrieve>>, TError = ErrorType<unknown>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiMeRetrieve>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /** The signed-in Dentist. */
-export function useApiMeRetrieve<TData = Awaited<ReturnType<typeof apiMeRetrieve>>, TError = unknown>(
+export function useApiMeRetrieve<TData = Awaited<ReturnType<typeof apiMeRetrieve>>, TError = ErrorType<unknown>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiMeRetrieve>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -163,33 +152,6 @@ export function useApiMeRetrieve<TData = Awaited<ReturnType<typeof apiMeRetrieve
 
 
 
-
-export type apiSchemaRetrieveResponse200ApplicationVndOaiOpenapi = {
-  data: ApiSchemaRetrieve200One
-  status: 200
-}
-
-export type apiSchemaRetrieveResponse200ApplicationYaml = {
-  data: ApiSchemaRetrieve200Two
-  status: 200
-}
-
-export type apiSchemaRetrieveResponse200ApplicationVndOaiOpenapiJson = {
-  data: ApiSchemaRetrieve200Three
-  status: 200
-}
-
-export type apiSchemaRetrieveResponse200ApplicationJson = {
-  data: ApiSchemaRetrieve200Four
-  status: 200
-}
-
-export type apiSchemaRetrieveResponseSuccess = (apiSchemaRetrieveResponse200ApplicationVndOaiOpenapi | apiSchemaRetrieveResponse200ApplicationYaml | apiSchemaRetrieveResponse200ApplicationVndOaiOpenapiJson | apiSchemaRetrieveResponse200ApplicationJson) & {
-  headers: Headers;
-};
-;
-
-export type apiSchemaRetrieveResponse = (apiSchemaRetrieveResponseSuccess)
 
 export const getApiSchemaRetrieveUrl = (params?: ApiSchemaRetrieveParams,) => {
   const normalizedParams = new URLSearchParams();
@@ -212,9 +174,9 @@ export const getApiSchemaRetrieveUrl = (params?: ApiSchemaRetrieveParams,) => {
  * - YAML: application/vnd.oai.openapi
  * - JSON: application/vnd.oai.openapi+json
  */
-export const apiSchemaRetrieve = async (params?: ApiSchemaRetrieveParams, options?: Parameters<typeof apiFetch>[1]): Promise<apiSchemaRetrieveResponse> => {
+export const apiSchemaRetrieve = async (params?: ApiSchemaRetrieveParams, options?: Parameters<typeof apiFetch>[1]): Promise<ApiSchemaRetrieve200One | ApiSchemaRetrieve200Two | ApiSchemaRetrieve200Three | ApiSchemaRetrieve200Four> => {
 
-  return apiFetch<apiSchemaRetrieveResponse>(getApiSchemaRetrieveUrl(params),
+  return apiFetch<ApiSchemaRetrieve200One | ApiSchemaRetrieve200Two | ApiSchemaRetrieve200Three | ApiSchemaRetrieve200Four>(getApiSchemaRetrieveUrl(params),
   {
     ...options,
     method: 'GET'
@@ -234,7 +196,7 @@ export const getApiSchemaRetrieveQueryKey = (params?: ApiSchemaRetrieveParams,) 
     }
 
 
-export const getApiSchemaRetrieveQueryOptions = <TData = Awaited<ReturnType<typeof apiSchemaRetrieve>>, TError = unknown>(params?: ApiSchemaRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiSchemaRetrieve>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export const getApiSchemaRetrieveQueryOptions = <TData = Awaited<ReturnType<typeof apiSchemaRetrieve>>, TError = ErrorType<unknown>>(params?: ApiSchemaRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiSchemaRetrieve>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -253,7 +215,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ApiSchemaRetrieveQueryResult = NonNullable<Awaited<ReturnType<typeof apiSchemaRetrieve>>>
-export type ApiSchemaRetrieveQueryError = unknown
+export type ApiSchemaRetrieveQueryError = ErrorType<unknown>
 
 
 /**
@@ -262,7 +224,7 @@ export type ApiSchemaRetrieveQueryError = unknown
  * - YAML: application/vnd.oai.openapi
  * - JSON: application/vnd.oai.openapi+json
  */
-export function useApiSchemaRetrieve<TData = Awaited<ReturnType<typeof apiSchemaRetrieve>>, TError = unknown>(
+export function useApiSchemaRetrieve<TData = Awaited<ReturnType<typeof apiSchemaRetrieve>>, TError = ErrorType<unknown>>(
  params: undefined |  ApiSchemaRetrieveParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiSchemaRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof apiSchemaRetrieve>>,
@@ -278,7 +240,7 @@ export function useApiSchemaRetrieve<TData = Awaited<ReturnType<typeof apiSchema
  * - YAML: application/vnd.oai.openapi
  * - JSON: application/vnd.oai.openapi+json
  */
-export function useApiSchemaRetrieve<TData = Awaited<ReturnType<typeof apiSchemaRetrieve>>, TError = unknown>(
+export function useApiSchemaRetrieve<TData = Awaited<ReturnType<typeof apiSchemaRetrieve>>, TError = ErrorType<unknown>>(
  params?: ApiSchemaRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiSchemaRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof apiSchemaRetrieve>>,
@@ -294,7 +256,7 @@ export function useApiSchemaRetrieve<TData = Awaited<ReturnType<typeof apiSchema
  * - YAML: application/vnd.oai.openapi
  * - JSON: application/vnd.oai.openapi+json
  */
-export function useApiSchemaRetrieve<TData = Awaited<ReturnType<typeof apiSchemaRetrieve>>, TError = unknown>(
+export function useApiSchemaRetrieve<TData = Awaited<ReturnType<typeof apiSchemaRetrieve>>, TError = ErrorType<unknown>>(
  params?: ApiSchemaRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiSchemaRetrieve>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -304,7 +266,7 @@ export function useApiSchemaRetrieve<TData = Awaited<ReturnType<typeof apiSchema
  * - YAML: application/vnd.oai.openapi
  * - JSON: application/vnd.oai.openapi+json
  */
-export function useApiSchemaRetrieve<TData = Awaited<ReturnType<typeof apiSchemaRetrieve>>, TError = unknown>(
+export function useApiSchemaRetrieve<TData = Awaited<ReturnType<typeof apiSchemaRetrieve>>, TError = ErrorType<unknown>>(
  params?: ApiSchemaRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiSchemaRetrieve>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -322,18 +284,6 @@ export function useApiSchemaRetrieve<TData = Awaited<ReturnType<typeof apiSchema
 
 
 
-export type internalPingRetrieveResponse200 = {
-  data: Status
-  status: 200
-}
-
-export type internalPingRetrieveResponseSuccess = (internalPingRetrieveResponse200) & {
-  headers: Headers;
-};
-;
-
-export type internalPingRetrieveResponse = (internalPingRetrieveResponseSuccess)
-
 export const getInternalPingRetrieveUrl = () => {
 
 
@@ -345,9 +295,9 @@ export const getInternalPingRetrieveUrl = () => {
 /**
  * Base for /internal/ endpoints: service token only, never the Dentist header.
  */
-export const internalPingRetrieve = async ( options?: Parameters<typeof apiFetch>[1]): Promise<internalPingRetrieveResponse> => {
+export const internalPingRetrieve = async ( options?: Parameters<typeof apiFetch>[1]): Promise<Status> => {
 
-  return apiFetch<internalPingRetrieveResponse>(getInternalPingRetrieveUrl(),
+  return apiFetch<Status>(getInternalPingRetrieveUrl(),
   {
     ...options,
     method: 'GET'
@@ -367,7 +317,7 @@ export const getInternalPingRetrieveQueryKey = () => {
     }
 
 
-export const getInternalPingRetrieveQueryOptions = <TData = Awaited<ReturnType<typeof internalPingRetrieve>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof internalPingRetrieve>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export const getInternalPingRetrieveQueryOptions = <TData = Awaited<ReturnType<typeof internalPingRetrieve>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof internalPingRetrieve>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -386,11 +336,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type InternalPingRetrieveQueryResult = NonNullable<Awaited<ReturnType<typeof internalPingRetrieve>>>
-export type InternalPingRetrieveQueryError = unknown
+export type InternalPingRetrieveQueryError = ErrorType<unknown>
 
 
 /** Base for /internal/ endpoints: service token only, never the Dentist header. */
-export function useInternalPingRetrieve<TData = Awaited<ReturnType<typeof internalPingRetrieve>>, TError = unknown>(
+export function useInternalPingRetrieve<TData = Awaited<ReturnType<typeof internalPingRetrieve>>, TError = ErrorType<unknown>>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof internalPingRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof internalPingRetrieve>>,
@@ -401,7 +351,7 @@ export function useInternalPingRetrieve<TData = Awaited<ReturnType<typeof intern
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /** Base for /internal/ endpoints: service token only, never the Dentist header. */
-export function useInternalPingRetrieve<TData = Awaited<ReturnType<typeof internalPingRetrieve>>, TError = unknown>(
+export function useInternalPingRetrieve<TData = Awaited<ReturnType<typeof internalPingRetrieve>>, TError = ErrorType<unknown>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof internalPingRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof internalPingRetrieve>>,
@@ -412,12 +362,12 @@ export function useInternalPingRetrieve<TData = Awaited<ReturnType<typeof intern
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /** Base for /internal/ endpoints: service token only, never the Dentist header. */
-export function useInternalPingRetrieve<TData = Awaited<ReturnType<typeof internalPingRetrieve>>, TError = unknown>(
+export function useInternalPingRetrieve<TData = Awaited<ReturnType<typeof internalPingRetrieve>>, TError = ErrorType<unknown>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof internalPingRetrieve>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /** Base for /internal/ endpoints: service token only, never the Dentist header. */
-export function useInternalPingRetrieve<TData = Awaited<ReturnType<typeof internalPingRetrieve>>, TError = unknown>(
+export function useInternalPingRetrieve<TData = Awaited<ReturnType<typeof internalPingRetrieve>>, TError = ErrorType<unknown>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof internalPingRetrieve>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
