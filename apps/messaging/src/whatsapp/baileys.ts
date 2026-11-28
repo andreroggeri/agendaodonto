@@ -1,0 +1,147 @@
+import makeWASocket, {
+  Browsers,
+  ConnectionState,
+  DisconnectReason,
+  WASocket,
+  fetchLatestBaileysVersion,
+  useMultiFileAuthState,
+} from '@whiskeysockets/baileys';
+import { mkdir, readdir, rm } from 'fs/promises';
+import { join } from 'path';
+import pino from 'pino';
+import logger from '../logging';
+import { MessageSource, MessageStore } from '../store/message-store';
+import { MessengerCache } from './cache';
+import { SessionState, SessionStatus, WhatsApp } from './types';
+
+const RECONNECT_DELAY_MS = 3_000;
+
+interface Options {
+  authDir: string;
+  store: MessageStore;
+  baileysLogLevel: string;
+}
+
+export class BaileysWhatsApp implements WhatsApp {
+  private socket?: WASocket;
+  private state: SessionState = 'connecting';
+  private currentQr: string | null = null;
+  private reconnectTimer?: NodeJS.Timeout;
+
+  constructor(private readonly options: Options) {}
+
+  async start(): Promise<void> {
+    await mkdir(this.options.authDir, { recursive: true });
+    const { state, saveCreds } = await useMultiFileAuthState(this.options.authDir);
+    const { version } = await fetchLatestBaileysVersion();
+    this.state = 'connecting';
+    this.currentQr = null;
+
+    const socket = makeWASocket({
+      version,
+      auth: state,
+      // A desktop browser is needed for WhatsApp to send the full history.
+      browser: Browsers.macOS('Desktop'),
+      syncFullHistory: true,
+      markOnlineOnConnect: false,
+      logger: pino({ level: this.options.baileysLogLevel }),
+      msgRetryCounterCache: new MessengerCache(),
+    });
+    this.socket = socket;
+
+    socket.ev.process(async (events) => {
+      if (events['creds.update']) await saveCreds();
+      if (events['connection.update']) this.onConnectionUpdate(socket, events['connection.update']);
+      if (events['messaging-history.set']) await this.store(events['messaging-history.set'].messages, 'history');
+      if (events['messages.upsert']) await this.store(events['messages.upsert'].messages, 'live');
+    });
+  }
+
+  status = (): SessionStatus => {
+    const me = this.socket?.authState.creds.me?.id;
+    return {
+      state: this.state,
+      phone: this.state === 'connected' && me ? me.split(':')[0].split('@')[0] : null,
+    };
+  };
+
+  qr = (): string | null => this.currentQr;
+
+  lookup = async (phone: string): Promise<string | null> => {
+    const [result] = (await this.connectedSocket().onWhatsApp(phone)) ?? [];
+    return result?.exists ? result.jid : null;
+  };
+
+  sendText = async (jid: string, text: string): Promise<string> => {
+    const sent = await this.connectedSocket().sendMessage(jid, { text });
+    if (!sent?.key.id) throw new Error('WhatsApp returned no message id');
+    return sent.key.id;
+  };
+
+  logout = async (): Promise<void> => {
+    const socket = this.socket;
+    // Forget the socket first so its close event does not trigger a reconnect.
+    this.socket = undefined;
+    clearTimeout(this.reconnectTimer);
+    try {
+      await socket?.logout();
+    } catch (err) {
+      logger.warn('Logout call failed, clearing the session anyway', { error: String(err) });
+      socket?.end(undefined);
+    }
+    await this.clearSession();
+    await this.start();
+  };
+
+  private connectedSocket(): WASocket {
+    if (!this.socket || this.state !== 'connected') throw new Error('WhatsApp is not connected');
+    return this.socket;
+  }
+
+  private onConnectionUpdate(socket: WASocket, update: Partial<ConnectionState>): void {
+    if (socket !== this.socket) return;
+    if (update.qr) {
+      this.state = 'qr';
+      this.currentQr = update.qr;
+    }
+    if (update.connection === 'open') {
+      this.state = 'connected';
+      this.currentQr = null;
+      logger.info('WhatsApp connected');
+    }
+    if (update.connection === 'close') {
+      this.socket = undefined;
+      this.state = 'connecting';
+      this.currentQr = null;
+      const statusCode = (update.lastDisconnect?.error as { output?: { statusCode?: number } } | undefined)?.output
+        ?.statusCode;
+      const loggedOut = statusCode === DisconnectReason.loggedOut;
+      logger.warn('WhatsApp connection closed', { statusCode, loggedOut });
+      this.reconnectTimer = setTimeout(() => {
+        void (async () => {
+          if (loggedOut) await this.clearSession();
+          await this.start();
+        })().catch((err) => {
+          logger.error('Failed to reconnect, exiting', { error: String(err) });
+          process.exit(1);
+        });
+      }, RECONNECT_DELAY_MS);
+    }
+  }
+
+  private async store(messages: Parameters<MessageStore['save']>[0], source: MessageSource): Promise<void> {
+    try {
+      const created = await this.options.store.save(messages, source);
+      logger.info('Stored messages', { source, received: messages.length, created });
+    } catch (err) {
+      logger.error('Failed to store messages', { source, count: messages.length, error: String(err) });
+    }
+  }
+
+  /** Empties the auth folder. Keeps the folder itself, since it is usually a mounted volume. */
+  private async clearSession(): Promise<void> {
+    const entries = await readdir(this.options.authDir).catch(() => []);
+    await Promise.all(entries.map(async (e) => await rm(join(this.options.authDir, e), { recursive: true, force: true })));
+    logger.info('WhatsApp session cleared');
+  }
+}

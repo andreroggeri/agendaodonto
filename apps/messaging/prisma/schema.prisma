@@ -1,6 +1,3 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -10,11 +7,26 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum MessageSource {
+  history
+  live
+}
+
+/// One WhatsApp message, from the pairing history sync or a live event.
+/// WhatsApp message ids are unique per chat and direction, hence the composite key.
 model Message {
-  id              String   @id @default(uuid())
-  conversationKey String
-  isFromMe        Boolean
-  content         String
-  timestamp       DateTime
-  pushName        String
+  remoteJid   String
+  id          String
+  fromMe      Boolean
+  participant String?
+  pushName    String?
+  type        String?
+  text        String?
+  timestamp   DateTime
+  source      MessageSource
+  raw         Json
+  createdAt   DateTime      @default(now())
+
+  @@id([remoteJid, id, fromMe])
+  @@index([remoteJid, timestamp])
 }
