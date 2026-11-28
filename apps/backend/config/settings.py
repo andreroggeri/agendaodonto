@@ -53,6 +53,7 @@ INSTALLED_APPS = [
     "dental_plans",
     "patients",
     "appointments",
+    "reminders",
 ]
 
 MIDDLEWARE = [
@@ -133,7 +134,10 @@ SPECTACULAR_SETTINGS = {
     # Separate request/response components, so read-only fields stay out of request types.
     "COMPONENT_SPLIT_REQUEST": True,
     # Named by model, so Reminder's own status (#222) does not collide with it as "StatusEnum".
-    "ENUM_NAME_OVERRIDES": {"AppointmentStatusEnum": "appointments.models.Appointment.Status"},
+    "ENUM_NAME_OVERRIDES": {
+        "AppointmentStatusEnum": "appointments.models.Appointment.Status",
+        "ReminderStatusEnum": "reminders.planning.ReminderStatus",
+    },
 }
 
 CELERY_BROKER_URL = os.environ.get("CELERY_BROKER_URL", "redis://localhost:6379/0")
