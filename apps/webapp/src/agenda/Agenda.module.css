@@ -312,6 +312,10 @@
   gap: var(--ao-space-sm);
 }
 
+.segment {
+  background: var(--ao-surface-sunken);
+}
+
 .segmentLabel {
   display: flex;
   align-items: center;
@@ -357,4 +361,10 @@
 
 .fab:active {
   background: var(--ao-accent-text);
+}
+
+/* The Patient name opens the form: a full tap target on a phone without making the row taller. */
+.page[data-phone] .name {
+  min-height: var(--ao-touch-target);
+  margin-block: calc((var(--ao-touch-target) - 1lh) / -2);
 }

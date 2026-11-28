@@ -499,7 +499,7 @@ describe('Agenda, phone', () => {
     )
     expect(within(delta).queryByRole('link')).not.toBeInTheDocument()
     expect(within(delta).getByText('1234-5678')).toBeInTheDocument()
-    expect(within(delta).getByText(/Número fora do padrão/)).toBeInTheDocument()
+    expect(within(delta).getByText(/Telefone fora do padrão/)).toBeInTheDocument()
   })
 
   it('opens the new Appointment form full screen from "+"', async () => {

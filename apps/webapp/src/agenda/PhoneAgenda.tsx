@@ -68,7 +68,7 @@ export function PhoneAgenda({ now, onCreate, onEdit }: Props) {
           value={view}
           onChange={(value) => setView(value as View)}
           data={VIEWS}
-          classNames={{ label: classes.segmentLabel }}
+          classNames={{ root: classes.segment, label: classes.segmentLabel }}
         />
         {!isToday && (
           <Button variant="subtle" onClick={() => setDay(dayRange(now).start)}>
@@ -118,8 +118,8 @@ function ContactButtons(appointment: Appointment) {
     return (
       <Text size="sm" c="dimmed" className={classes.contact}>
         {appointment.patient_phone
-          ? 'Número fora do padrão: corrija no cadastro do paciente para ligar ou mandar WhatsApp.'
-          : 'Sem telefone no cadastro do paciente.'}
+          ? 'Telefone fora do padrão. Corrija no cadastro para ligar.'
+          : 'Sem telefone no cadastro.'}
       </Text>
     )
   }

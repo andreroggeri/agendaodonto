@@ -61,7 +61,7 @@ export function weekDays(day: Date) {
   return Array.from({ length: 7 }, (_, i) => addDays(sunday, i))
 }
 
-// How many Patients are coming on `day`: cancelled Appointments are left out.
+// How many Appointments `day` has, cancelled ones left out.
 export const countOn = (appointments: readonly Appointment[], day: Date) =>
   appointments.filter((a) => statusOf(a) !== 'cancelled' && sameDay(startOf(a), day)).length
 
