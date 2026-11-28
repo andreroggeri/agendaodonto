@@ -211,3 +211,21 @@ class TestAuth:
 
     def test_other_email_is_rejected(self, client):
         assert client.get(LIST_URL, headers={"Remote-Email": "someone@example.com"}).status_code == 403
+
+
+class TestAdmin:
+    def test_lists_appointments(self, client, as_dentist):
+        make_appointment()
+
+        assert client.get("/admin/appointments/appointment/", headers=as_dentist).status_code == 200
+
+    def test_cannot_add_or_change(self, client, as_dentist):
+        appointment = make_appointment()
+
+        assert client.get("/admin/appointments/appointment/add/", headers=as_dentist).status_code == 403
+        response = client.post(
+            f"/admin/appointments/appointment/{appointment.pk}/change/", {"status": "cancelled"}, headers=as_dentist
+        )
+        assert response.status_code == 403
+        appointment.refresh_from_db()
+        assert appointment.status == "pending"
