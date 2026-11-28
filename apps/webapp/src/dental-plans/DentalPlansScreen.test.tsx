@@ -177,6 +177,23 @@ describe('Convênios screen states', () => {
     expect(await screen.findByText('Nenhum convênio cadastrado.')).toBeInTheDocument()
   })
 
+  it('keeps a plan that still has Patients and says why', async () => {
+    mockScreen('laptop')
+    const detail = 'Este convênio tem 2 pacientes. Troque o convênio desses pacientes antes de excluir.'
+    fakeApi({
+      'GET /api/dental-plans/': () => [200, [{ id: 1, name: 'Plano Teste' }]],
+      'DELETE /api/dental-plans/:id/': () => [409, { detail }],
+    })
+    renderApp('/convenios')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Excluir Plano Teste' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Excluir convênio' })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Excluir' }))
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(detail)
+    expect(await shownPlans()).toEqual(['Plano Teste'])
+  })
+
   it('shows a form-level message for errors that belong to no field', async () => {
     mockScreen('laptop')
     fakeApi({
