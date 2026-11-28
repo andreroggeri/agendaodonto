@@ -1,38 +1,51 @@
 // Turns a failed API call into form errors.
 // DRF answers a 400 with `{ field: ["message", ...] }`, plus `non_field_errors` or `detail`
-// for errors that belong to no field. Field errors go under the matching input; everything
-// else becomes one form-level message.
+// for errors that belong to no field. Flat field errors go under the matching input; everything
+// else (other keys, nested errors, other statuses, network failures) becomes one form-level message.
 import { ApiError } from './fetcher'
 
-export const GENERIC_ERROR = 'Algo deu errado. Verifique a conexão e tente de novo.'
+export const NETWORK_ERROR = 'Não foi possível conectar. Verifique a conexão e tente de novo.'
+export const SERVER_ERROR = 'Algo deu errado no servidor. Tente de novo em instantes.'
+export const INVALID_ERROR = 'Não foi possível salvar. Revise os dados e tente de novo.'
 
 export type ApiFormErrors = {
   fieldErrors: Record<string, string>
   formError: string | null
 }
 
-function messageOf(value: unknown): string | null {
+// A flat DRF field error: a string or a list of strings.
+function flatMessage(value: unknown): string | null {
   if (typeof value === 'string') return value
-  if (Array.isArray(value)) return value.filter((v) => typeof v === 'string').join(' ') || null
+  if (Array.isArray(value) && value.length && value.every((v) => typeof v === 'string')) return value.join(' ')
   return null
 }
 
-// `fields` are the form's own field names; errors for any other key go to the form-level message.
+// Every string inside nested arrays and objects, e.g. `{ items: [{}, { name: ["..."] }] }`.
+function allMessages(value: unknown): string[] {
+  if (typeof value === 'string') return [value]
+  if (Array.isArray(value)) return value.flatMap(allMessages)
+  if (typeof value === 'object' && value !== null) return Object.values(value).flatMap(allMessages)
+  return []
+}
+
+// `fields` are the form's own field names.
 export function parseApiErrors(error: unknown, fields: readonly string[]): ApiFormErrors {
-  const data = error instanceof ApiError ? error.data : undefined
-  if (!(error instanceof ApiError) || error.status !== 400 || typeof data !== 'object' || data === null) {
-    return { fieldErrors: {}, formError: messageOf((data as { detail?: unknown } | undefined)?.detail) ?? GENERIC_ERROR }
+  if (!(error instanceof ApiError)) return { fieldErrors: {}, formError: NETWORK_ERROR }
+
+  const data = error.data
+  if (error.status !== 400) {
+    const detail = typeof data === 'object' && data !== null ? flatMessage((data as { detail?: unknown }).detail) : null
+    return { fieldErrors: {}, formError: detail ?? SERVER_ERROR }
   }
 
   const fieldErrors: Record<string, string> = {}
   const other: string[] = []
-  for (const [key, value] of Object.entries(data)) {
-    const message = messageOf(value)
-    if (!message) continue
-    if (fields.includes(key)) fieldErrors[key] = message
-    else other.push(message)
+  for (const [key, value] of Object.entries(typeof data === 'object' && data !== null ? data : {})) {
+    const message = flatMessage(value)
+    if (message && fields.includes(key)) fieldErrors[key] = message
+    else other.push(...allMessages(value))
   }
-  const formError = other.length ? other.join(' ') : Object.keys(fieldErrors).length ? null : GENERIC_ERROR
+  const formError = other.length ? other.join(' ') : Object.keys(fieldErrors).length ? null : INVALID_ERROR
   return { fieldErrors, formError }
 }
 
