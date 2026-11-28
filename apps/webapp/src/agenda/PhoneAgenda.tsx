@@ -28,12 +28,16 @@ type Props = {
 // The phone Agenda: week strip, then the chosen day as cards (Lista) or as a day calendar
 // (Horários), and a floating "+" for a new Appointment.
 export function PhoneAgenda({ now, onCreate, onEdit }: Props) {
-  const [day, setDay] = useState(() => dayRange(now).start)
+  // Only a day the Dentist picked is kept; otherwise the day follows the clock past midnight.
+  const [picked, setPicked] = useState<Date | null>(null)
+  const today = dayRange(now).start
+  const day = picked ?? today
+  const pick = (next: Date) => setPicked(sameDay(next, today) ? null : next)
   const [view, setView] = useState<View>('list')
   const days = weekDays(day)
   const week = useApiAppointmentsList({ start__gte: days[0].toISOString(), start__lt: addDays(days[0], 7).toISOString() })
   const isToday = sameDay(day, now)
-  const moveWeek = (weeks: number) => setDay(addDays(day, 7 * weeks))
+  const moveWeek = (weeks: number) => pick(addDays(day, 7 * weeks))
   const weekday = day.toLocaleDateString('pt-BR', { weekday: 'long' })
   const newStart = isToday ? nextSlot(now) : new Date(day.getFullYear(), day.getMonth(), day.getDate(), FIRST_HOUR)
 
@@ -58,7 +62,7 @@ export function PhoneAgenda({ now, onCreate, onEdit }: Props) {
         </div>
       </div>
 
-      <WeekStrip days={days} selected={day} today={now} appointments={week.data} onSelect={setDay} onWeek={moveWeek} />
+      <WeekStrip days={days} selected={day} today={now} appointments={week.data} onSelect={pick} onWeek={moveWeek} />
 
       <div className={classes.viewBar}>
         <SegmentedControl
@@ -71,7 +75,7 @@ export function PhoneAgenda({ now, onCreate, onEdit }: Props) {
           classNames={{ root: classes.segment, label: classes.segmentLabel }}
         />
         {!isToday && (
-          <Button variant="subtle" onClick={() => setDay(dayRange(now).start)}>
+          <Button variant="subtle" onClick={() => setPicked(null)}>
             Ir para hoje
           </Button>
         )}

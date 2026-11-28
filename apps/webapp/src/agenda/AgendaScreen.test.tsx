@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Appointment, AppointmentRequest, Patient } from '../api/generated/model'
@@ -500,6 +500,33 @@ describe('Agenda, phone', () => {
     expect(within(delta).queryByRole('link')).not.toBeInTheDocument()
     expect(within(delta).getByText('1234-5678')).toBeInTheDocument()
     expect(within(delta).getByText(/Telefone fora do padrão/)).toBeInTheDocument()
+  })
+
+  it('moves on to the new day after midnight', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+    vi.setSystemTime(at(23, 59))
+    mockScreen('phone')
+    fakeAgenda([appointment(1, 1, at(11)), appointment(2, 2, at(9, 0, 3))])
+    renderApp()
+
+    expect((await dayCards()).map((c) => c.getAttribute('aria-label'))).toEqual(['11:00, Paciente Alfa'])
+
+    // The tab stays open overnight: the next clock tick is Thursday 3 December.
+    act(() => {
+      vi.setSystemTime(at(0, 1, 3))
+      vi.advanceTimersByTime(60_000)
+    })
+
+    await waitFor(async () =>
+      expect((await dayCards()).map((c) => c.getAttribute('aria-label'))).toEqual(['09:00, Paciente Beta']),
+    )
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Hoje')
+    expect(screen.getByText('3 de dezembro')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ir para hoje' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Nova consulta' }))
+    expect(within(await screen.findByRole('dialog', { name: 'Nova consulta' })).getByLabelText('Data')).toHaveValue(
+      '2026-12-03',
+    )
   })
 
   it('opens the new Appointment form full screen from "+"', async () => {
