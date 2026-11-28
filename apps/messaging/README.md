@@ -40,7 +40,7 @@ A missing or wrong token returns `401 {"error": "unauthorized"}`.
 ### `POST /messages`
 
 Request: `{"phone": "+5511900000000", "message": "text"}`.
-`phone` is E.164 (country code required); spaces, dashes and parentheses are ignored.
+`phone` is E.164 and must start with `+`; spaces, dashes and parentheses are ignored.
 
 | Result | Status | Body |
 | --- | --- | --- |
@@ -48,9 +48,15 @@ Request: `{"phone": "+5511900000000", "message": "text"}`.
 | Number has no WhatsApp | `422` | `{"status": "no_whatsapp"}` |
 | Session not connected | `503` | `{"status": "failed", "reason": "not_connected"}` |
 | WhatsApp error | `502` | `{"status": "failed", "reason": "send_error"}` |
-| Bad request body | `400` | `{"error": "invalid_request", "detail": "..."}` |
+| Lookup + send took over 20s | `504` | `{"status": "failed", "reason": "timeout"}` |
+| Bad body or malformed JSON | `400` | `{"error": "invalid_request", "detail": "..."}` |
 
-`no_whatsapp` is final. `failed` is worth retrying.
+Retrying:
+
+- `400` and `422 no_whatsapp` are final.
+- `502` and `503` are safe to retry: nothing was sent.
+- `504 timeout`, a client-side timeout or a dropped connection mean **maybe sent**. Do not retry blindly,
+  or the Patient may get the message twice. Set the caller's timeout above 20s so messaging answers first.
 
 ### `GET /session/status`
 

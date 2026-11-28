@@ -8,11 +8,19 @@ const TOKEN = 'test-token';
 // Obviously fake numbers.
 const PHONE = '+55 11 90000-0000';
 const PHONE_DIGITS = '5511900000000';
-const JID = `${PHONE_DIGITS}@s.whatsapp.net`;
+// WhatsApp may return a different JID than the digits sent (e.g. Brazilian 9th digit dropped).
+const JID = '551190000000@s.whatsapp.net';
 
 let whatsapp: FakeWhatsApp;
 let server: Server;
 let baseUrl: string;
+
+async function callRaw(path: string, body: string, token: string | null) {
+  const headers: Record<string, string> = { 'content-type': 'application/json' };
+  if (token !== null) headers.authorization = `Bearer ${token}`;
+  const res = await fetch(`${baseUrl}${path}`, { method: 'POST', headers, body });
+  return { status: res.status, body: await res.json() };
+}
 
 async function call(method: string, path: string, opts: { token?: string | null; body?: unknown } = {}) {
   const headers: Record<string, string> = { 'content-type': 'application/json' };
@@ -29,7 +37,7 @@ async function call(method: string, path: string, opts: { token?: string | null;
 beforeEach(async () => {
   whatsapp = new FakeWhatsApp();
   whatsapp.accounts.set(PHONE_DIGITS, JID);
-  server = buildApp({ whatsapp, token: TOKEN }).listen(0);
+  server = buildApp({ whatsapp, token: TOKEN, sendTimeoutMs: 100 }).listen(0);
   await new Promise((resolve) => server.once('listening', resolve));
   baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
@@ -61,6 +69,11 @@ describe('auth', () => {
     expect(whatsapp.sent).toEqual([]);
   });
 
+  it('checks the token before parsing the body', async () => {
+    const res = await callRaw('/messages', '{not json', null);
+    expect(res).toEqual({ status: 401, body: { error: 'unauthorized' } });
+  });
+
   it('health needs no token', async () => {
     const res = await call('GET', '/health', { token: null });
     expect(res).toEqual({ status: 200, body: { ok: true } });
@@ -68,6 +81,17 @@ describe('auth', () => {
 });
 
 describe('POST /messages', () => {
+  it('returns JSON 400 for malformed JSON', async () => {
+    const res = await callRaw('/messages', '{not json', TOKEN);
+    expect(res).toEqual({ status: 400, body: { error: 'invalid_request', detail: 'body is not valid JSON' } });
+  });
+
+  it('returns failed/timeout when WhatsApp does not answer in time', async () => {
+    whatsapp.sendText = async () => await new Promise<string>(() => {});
+    const res = await call('POST', '/messages', { body: { phone: PHONE, message: 'Olá' } });
+    expect(res).toEqual({ status: 504, body: { status: 'failed', reason: 'timeout' } });
+  });
+
   it('sends to the JID WhatsApp returns', async () => {
     const res = await call('POST', '/messages', { body: { phone: PHONE, message: 'Olá' } });
     expect(res).toEqual({ status: 200, body: { status: 'sent', messageId: 'FAKE-1' } });
@@ -106,6 +130,8 @@ describe('POST /messages', () => {
     [{ phone: PHONE }],
     [{ phone: 'abc', message: 'Olá' }],
     [{ phone: '123', message: 'Olá' }],
+    [{ phone: '11 90000-0000', message: 'Olá' }],
+    [{ phone: '5511900000000', message: 'Olá' }],
     [{ phone: PHONE, message: '   ' }],
     [{ phone: 5511900000000, message: 'Olá' }],
   ])('rejects invalid body %j with 400', async (body) => {
