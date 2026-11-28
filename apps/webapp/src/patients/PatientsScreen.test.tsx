@@ -25,8 +25,9 @@ const patient = (id: number, name: string, extra: Partial<Patient> = {}): Patien
 
 // Fake /api/patients/ and /api/dental-plans/: search by name or phone digits, and a rough
 // E.164 normalization so saved phones look like the server's.
-function fakePatients(initial: Patient[], { pageSize = 50 } = {}) {
+function fakePatients(initial: Patient[]) {
   let patients = [...initial]
+  const listQueries: URLSearchParams[] = []
   let nextId = 100
   const withPlan = (data: PatientRequest) => ({
     dental_plan_name: PLANS.find((p) => p.id === data.dental_plan)?.name ?? null,
@@ -42,10 +43,14 @@ function fakePatients(initial: Patient[], { pageSize = 50 } = {}) {
   const calls = fakeApi({
     'GET /api/dental-plans/': () => [200, PLANS],
     'GET /api/patients/': ({ query }) => {
+      listQueries.push(query)
       const search = (query.get('search') ?? '').toLowerCase()
+      const digits = search.replace(/\D/g, '')
       const page = Number(query.get('page') ?? 1)
+      // Not the server's default of 50, so a screen that forgets page_size shows the wrong pages.
+      const pageSize = Number(query.get('page_size') ?? 10)
       const found = patients
-        .filter((p) => !search || p.name.toLowerCase().includes(search) || p.phone.includes(search.replace(/\D/g, '') || '§'))
+        .filter((p) => !search || p.name.toLowerCase().includes(search) || (digits.length >= 4 && p.phone.includes(digits)))
         .sort((a, b) => a.name.localeCompare(b.name))
       return [200, { count: found.length, next: null, previous: null, results: found.slice((page - 1) * pageSize, page * pageSize) }]
     },
@@ -64,7 +69,7 @@ function fakePatients(initial: Patient[], { pageSize = 50 } = {}) {
       return [200, patients.find((p) => p.id === id)]
     },
   })
-  return { calls }
+  return { calls, listQueries }
 }
 
 async function shownPatients() {
@@ -194,6 +199,20 @@ describe.each(['laptop', 'phone'] as const)('Pacientes screen (%s)', (kind) => {
     expect(screen.getByRole('dialog', { name: 'Novo paciente' })).toBeInTheDocument()
   })
 
+  it('shows a raw imported phone as stored and asks to fix it on save', async () => {
+    fakePatients([patient(1, 'Paciente Teste', { phone: '(11) 1234' })])
+    open()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Editar Paciente Teste' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Editar paciente' })
+    const phone = within(dialog).getByLabelText('Telefone')
+    expect(phone).toHaveValue('(11) 1234')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }))
+
+    await waitFor(() => expect(phone).toHaveAccessibleDescription(PHONE_ERROR.phone[0]))
+    expect(screen.getByRole('dialog', { name: 'Editar paciente' })).toBeInTheDocument()
+  })
+
   it('checks required fields before calling the API', async () => {
     const { calls } = fakePatients([])
     open()
@@ -213,7 +232,7 @@ describe('Pacientes screen states', () => {
   it('pages through many Patients', async () => {
     mockScreen('laptop')
     const many = Array.from({ length: PAGE_SIZE + 1 }, (_, i) => patient(i + 1, `Paciente ${String(i).padStart(3, '0')}`))
-    fakePatients(many)
+    const { listQueries } = fakePatients(many)
     renderApp('/pacientes')
 
     expect(await shownPatients()).toHaveLength(PAGE_SIZE)
@@ -221,6 +240,23 @@ describe('Pacientes screen states', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Próxima página' }))
 
     await waitFor(async () => expect(await shownPatients()).toEqual([`PAPaciente 0${PAGE_SIZE}(11) 90000-0000`]))
+    expect(listQueries.every((q) => q.get('page_size') === String(PAGE_SIZE))).toBe(true)
+  })
+
+  it('goes back to page 1 when the search changes', async () => {
+    mockScreen('laptop')
+    const many = Array.from({ length: PAGE_SIZE + 1 }, (_, i) => patient(i + 1, `Paciente ${String(i).padStart(3, '0')}`))
+    const { listQueries } = fakePatients(many)
+    renderApp('/pacientes')
+    await shownPatients()
+    await userEvent.click(screen.getByRole('button', { name: 'Próxima página' }))
+    await waitFor(async () => expect(await shownPatients()).toHaveLength(1))
+
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Buscar paciente' }), 'Paciente 001')
+
+    await waitFor(async () => expect(await shownPatients()).toEqual(['PAPaciente 001(11) 90000-0000']))
+    const last = listQueries[listQueries.length - 1]
+    expect([last.get('search'), last.get('page')]).toEqual(['Paciente 001', '1'])
   })
 
   it('shows a loading state', async () => {

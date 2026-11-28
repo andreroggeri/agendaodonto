@@ -10,7 +10,7 @@ import { PatientFormModal, type PatientFormTarget } from './PatientFormModal'
 import classes from './Patients.module.css'
 import { formatPhone } from './phone'
 
-// Must match PatientPagination.page_size in the backend.
+// Sent with every request, so the page count here always matches the server's pages.
 export const PAGE_SIZE = 50
 const SEARCH_DEBOUNCE_MS = 300
 
@@ -20,7 +20,7 @@ export function PatientsScreen() {
   const [page, setPage] = useState(1)
   const [formTarget, setFormTarget] = useState<PatientFormTarget>(null)
   const patients = useApiPatientsList(
-    { search: search || undefined, page },
+    { search: search || undefined, page, page_size: PAGE_SIZE },
     { query: { placeholderData: keepPreviousData } },
   )
   const pages = patients.data ? Math.ceil(patients.data.count / PAGE_SIZE) : 0
