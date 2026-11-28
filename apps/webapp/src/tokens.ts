@@ -10,11 +10,12 @@ export const palette = {
 } as const
 
 // Appointment status. Fixed across badges, calendar events and charts.
+// `onSolid` is the text on a solid fill (calendar events): white where it reads, Ink on the light ones.
 export const status = {
-  pending: { solid: '#c99a2e', bg: '#f6ecd0', fg: '#7a5a12' },
-  confirmed: { solid: '#3f7a4f', bg: '#dcebdc', fg: '#2f5a3a' },
-  noShow: { solid: '#a63d3d', bg: '#f6dcdc', fg: '#8a2a2a' },
-  cancelled: { solid: '#a8a29e', bg: '#ece8e1', fg: '#6b655d' },
+  pending: { solid: '#c99a2e', bg: '#f6ecd0', fg: '#7a5a12', onSolid: palette.areia[9] },
+  confirmed: { solid: '#3f7a4f', bg: '#dcebdc', fg: '#2f5a3a', onSolid: '#ffffff' },
+  noShow: { solid: '#a63d3d', bg: '#f6dcdc', fg: '#8a2a2a', onSolid: '#ffffff' },
+  cancelled: { solid: '#a8a29e', bg: '#ece8e1', fg: '#6b655d', onSolid: palette.areia[9] },
 } as const
 
 export const color = {
@@ -87,6 +88,8 @@ export const layout = {
   avatar: 44, // Patient initials in the Patient list
   // Reading width of narrow screens (see DESIGN.md, Layout).
   pageWidth: { dentalPlans: 560, patients: 760 },
+  agendaList: 420, // today's Appointments beside the week calendar
+  agendaTime: 56, // time column of an Appointment card
 } as const
 
 export const media = {

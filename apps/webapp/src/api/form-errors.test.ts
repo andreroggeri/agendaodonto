@@ -60,4 +60,11 @@ describe('applyApiErrors', () => {
     expect(form.setErrors).toHaveBeenCalledWith({ name: 'Obrigatório.' })
     expect(message).toBe('Revise.')
   })
+
+  it('puts a renamed API field on its form field', () => {
+    const form = { getValues: () => ({ date: '', time: '' }), setErrors: vi.fn() }
+    const message = applyApiErrors(form, new ApiError(400, { start: ['Data inválida.'] }), { start: 'date' })
+    expect(form.setErrors).toHaveBeenCalledWith({ date: 'Data inválida.' })
+    expect(message).toBeNull()
+  })
 })

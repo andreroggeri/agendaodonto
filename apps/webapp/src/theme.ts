@@ -113,6 +113,8 @@ export const aoVariables: Record<string, string> = {
   '--ao-touch-target': px(layout.touchTarget),
   '--ao-avatar': px(layout.avatar),
   ...prefixed('page-width-', layout.pageWidth),
+  '--ao-agenda-list': px(layout.agendaList),
+  '--ao-agenda-time': px(layout.agendaTime),
 }
 
 export const cssVariablesResolver: CSSVariablesResolver = () => ({
