@@ -84,8 +84,9 @@ export const layout = {
   tabBarHeight: 68,
   tabIndicatorPadX: 14,
   touchTarget: 44,
+  avatar: 44, // Patient initials in the Patient list
   // Reading width of narrow screens (see DESIGN.md, Layout).
-  pageWidth: { dentalPlans: 560 },
+  pageWidth: { dentalPlans: 560, patients: 760 },
 } as const
 
 export const media = {

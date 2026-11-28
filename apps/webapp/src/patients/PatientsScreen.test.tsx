@@ -1,0 +1,246 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+import type { Patient, PatientRequest } from '../api/generated/model'
+import { fakeApi } from '../test/fake-api'
+import { mockScreen, renderApp } from '../test/render'
+import { PAGE_SIZE } from './PatientsScreen'
+
+const PHONE_ERROR = { phone: ['Telefone inválido. Use DDD e número, ex.: (11) 91234-5678.'] }
+const PLANS = [
+  { id: 1, name: 'Plano Alfa' },
+  { id: 2, name: 'Plano Beta' },
+]
+
+const patient = (id: number, name: string, extra: Partial<Patient> = {}): Patient => ({
+  id,
+  name,
+  phone: '+5511900000000',
+  sex: 'F',
+  dental_plan: null,
+  dental_plan_name: null,
+  card_number: '',
+  ...extra,
+})
+
+// Fake /api/patients/ and /api/dental-plans/: search by name or phone digits, and a rough
+// E.164 normalization so saved phones look like the server's.
+function fakePatients(initial: Patient[], { pageSize = 50 } = {}) {
+  let patients = [...initial]
+  let nextId = 100
+  const withPlan = (data: PatientRequest) => ({
+    dental_plan_name: PLANS.find((p) => p.id === data.dental_plan)?.name ?? null,
+  })
+  // The saved fields, or a 400 for a bad phone.
+  const save = (body: unknown): Patient | [number, unknown] => {
+    const data = body as PatientRequest
+    const digits = data.phone.replace(/\D/g, '')
+    if (digits.length < 10) return [400, PHONE_ERROR]
+    return { ...data, phone: `+55${digits.slice(-11)}`, ...withPlan(data) } as Patient
+  }
+
+  const calls = fakeApi({
+    'GET /api/dental-plans/': () => [200, PLANS],
+    'GET /api/patients/': ({ query }) => {
+      const search = (query.get('search') ?? '').toLowerCase()
+      const page = Number(query.get('page') ?? 1)
+      const found = patients
+        .filter((p) => !search || p.name.toLowerCase().includes(search) || p.phone.includes(search.replace(/\D/g, '') || '§'))
+        .sort((a, b) => a.name.localeCompare(b.name))
+      return [200, { count: found.length, next: null, previous: null, results: found.slice((page - 1) * pageSize, page * pageSize) }]
+    },
+    'POST /api/patients/': ({ body }) => {
+      const saved = save(body)
+      if (Array.isArray(saved)) return saved
+      const created = { ...saved, id: nextId++ }
+      patients.push(created)
+      return [201, created]
+    },
+    'PATCH /api/patients/:id/': ({ body, params }) => {
+      const saved = save(body)
+      if (Array.isArray(saved)) return saved
+      const id = Number(params[0])
+      patients = patients.map((p) => (p.id === id ? { ...p, ...saved, id } : p))
+      return [200, patients.find((p) => p.id === id)]
+    },
+  })
+  return { calls }
+}
+
+async function shownPatients() {
+  const list = await screen.findByRole('list', { name: 'Pacientes' })
+  return within(list)
+    .getAllByRole('button')
+    .map((row) => row.textContent)
+}
+
+async function chooseOption(label: string, option: string) {
+  await userEvent.click(screen.getByRole('combobox', { name: label }))
+  await userEvent.click(await screen.findByRole('option', { name: option }))
+}
+
+describe.each(['laptop', 'phone'] as const)('Pacientes screen (%s)', (kind) => {
+  function open() {
+    mockScreen(kind)
+    renderApp('/pacientes')
+  }
+
+  it('lists Patients with phone in national format and plan', async () => {
+    fakePatients([
+      patient(1, 'Paciente Teste', { phone: '+5511912345678', dental_plan: 1, dental_plan_name: 'Plano Alfa' }),
+      patient(2, 'Ana Exemplo'),
+    ])
+    open()
+    expect(await shownPatients()).toEqual(['AEAna Exemplo(11) 90000-0000', 'PTPaciente Teste(11) 91234-5678 · Plano Alfa'])
+  })
+
+  it('searches as the Dentist types', async () => {
+    const { calls } = fakePatients([patient(1, 'Paciente Teste'), patient(2, 'Ana Exemplo')])
+    open()
+    await shownPatients()
+
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Buscar paciente' }), 'ana')
+
+    await waitFor(async () => expect(await shownPatients()).toEqual(['AEAna Exemplo(11) 90000-0000']))
+    // Debounced: one request for the whole word, not one per letter.
+    const searches = calls.filter((c) => c.method === 'GET' && c.path === '/api/patients/')
+    expect(searches).toHaveLength(2)
+  })
+
+  it('says when a search finds nothing', async () => {
+    fakePatients([patient(1, 'Paciente Teste')])
+    open()
+    await shownPatients()
+
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Buscar paciente' }), 'zzz')
+
+    expect(await screen.findByText('Nenhum paciente encontrado para “zzz”.')).toBeInTheDocument()
+  })
+
+  it('adds a Patient with a Dental plan', async () => {
+    const { calls } = fakePatients([])
+    open()
+    await screen.findByText('Nenhum paciente cadastrado.')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Novo paciente' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Novo paciente' })
+    await userEvent.type(within(dialog).getByLabelText('Nome'), ' Paciente Teste ')
+    await userEvent.type(within(dialog).getByLabelText('Telefone'), '(11) 91234-5678')
+    await userEvent.click(within(dialog).getByLabelText('Masculino'))
+    await chooseOption('Convênio', 'Plano Beta')
+    await userEvent.type(within(dialog).getByLabelText('Carteirinha'), '000123')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }))
+
+    await waitFor(async () => expect(await shownPatients()).toEqual(['PTPaciente Teste(11) 91234-5678 · Plano Beta']))
+    expect(calls).toContainEqual({
+      method: 'POST',
+      path: '/api/patients/',
+      body: { name: 'Paciente Teste', phone: '(11) 91234-5678', sex: 'M', dental_plan: 2, card_number: '000123' },
+    })
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('offers the Dental plans from the Convênios screen', async () => {
+    fakePatients([])
+    open()
+    await userEvent.click(await screen.findByRole('button', { name: 'Novo paciente' }))
+    await screen.findByRole('dialog', { name: 'Novo paciente' })
+
+    await userEvent.click(screen.getByRole('combobox', { name: 'Convênio' }))
+
+    const options = await screen.findAllByRole('option')
+    expect(options.map((o) => o.textContent)).toEqual(['Plano Alfa', 'Plano Beta'])
+  })
+
+  it('edits a Patient, starting from the saved values', async () => {
+    const { calls } = fakePatients([
+      patient(1, 'Paciente Teste', { phone: '+5511912345678', dental_plan: 1, dental_plan_name: 'Plano Alfa', card_number: '42' }),
+    ])
+    open()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Editar Paciente Teste' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Editar paciente' })
+    expect(within(dialog).getByLabelText('Telefone')).toHaveValue('(11) 91234-5678')
+    expect(within(dialog).getByLabelText('Feminino')).toBeChecked()
+    await waitFor(() => expect(within(dialog).getByRole('combobox', { name: 'Convênio' })).toHaveValue('Plano Alfa'))
+
+    const name = within(dialog).getByLabelText('Nome')
+    await userEvent.clear(name)
+    await userEvent.type(name, 'Paciente Editado')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }))
+
+    await waitFor(async () => expect(await shownPatients()).toEqual(['PEPaciente Editado(11) 91234-5678 · Plano Alfa']))
+    expect(calls).toContainEqual({
+      method: 'PATCH',
+      path: '/api/patients/1/',
+      body: { name: 'Paciente Editado', phone: '(11) 91234-5678', sex: 'F', dental_plan: 1, card_number: '42' },
+    })
+  })
+
+  it('shows the server phone error under the phone field', async () => {
+    fakePatients([])
+    open()
+    await userEvent.click(await screen.findByRole('button', { name: 'Novo paciente' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Novo paciente' })
+
+    await userEvent.type(within(dialog).getByLabelText('Nome'), 'Paciente Teste')
+    const phone = within(dialog).getByLabelText('Telefone')
+    await userEvent.type(phone, '1234')
+    await userEvent.click(within(dialog).getByLabelText('Feminino'))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }))
+
+    await waitFor(() => expect(phone).toHaveAccessibleDescription(PHONE_ERROR.phone[0]))
+    expect(phone).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByRole('dialog', { name: 'Novo paciente' })).toBeInTheDocument()
+  })
+
+  it('checks required fields before calling the API', async () => {
+    const { calls } = fakePatients([])
+    open()
+    await userEvent.click(await screen.findByRole('button', { name: 'Novo paciente' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Novo paciente' })
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }))
+
+    expect(within(dialog).getByLabelText('Nome')).toHaveAccessibleDescription('Informe o nome do paciente.')
+    expect(within(dialog).getByLabelText('Telefone')).toHaveAccessibleDescription('Informe o telefone.')
+    expect(within(dialog).getByText('Informe o sexo.')).toBeInTheDocument()
+    expect(calls.some((c) => c.method === 'POST')).toBe(false)
+  })
+})
+
+describe('Pacientes screen states', () => {
+  it('pages through many Patients', async () => {
+    mockScreen('laptop')
+    const many = Array.from({ length: PAGE_SIZE + 1 }, (_, i) => patient(i + 1, `Paciente ${String(i).padStart(3, '0')}`))
+    fakePatients(many)
+    renderApp('/pacientes')
+
+    expect(await shownPatients()).toHaveLength(PAGE_SIZE)
+    expect(screen.getByText(`${PAGE_SIZE + 1} pacientes`)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Próxima página' }))
+
+    await waitFor(async () => expect(await shownPatients()).toEqual([`PAPaciente 0${PAGE_SIZE}(11) 90000-0000`]))
+  })
+
+  it('shows a loading state', async () => {
+    mockScreen('laptop')
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
+    renderApp('/pacientes')
+    expect(await screen.findByLabelText('Carregando pacientes')).toBeInTheDocument()
+  })
+
+  it('shows an error with a retry when the list fails', async () => {
+    mockScreen('laptop')
+    let fail = true
+    fakeApi({
+      'GET /api/patients/': () => (fail ? [403, { detail: 'Proibido.' }] : [200, { count: 0, next: null, previous: null, results: [] }]),
+    })
+    renderApp('/pacientes')
+
+    expect(await screen.findByText('Não foi possível carregar os pacientes.')).toBeInTheDocument()
+    fail = false
+    await userEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+    expect(await screen.findByText('Nenhum paciente cadastrado.')).toBeInTheDocument()
+  })
+})

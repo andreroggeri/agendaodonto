@@ -47,3 +47,12 @@ html {
   align-items: center;
   min-height: var(--ao-touch-target);
 }
+
+[data-phone] .mantine-Radio-body {
+  align-items: center;
+  min-height: var(--ao-touch-target);
+}
+
+[data-phone] .mantine-Pagination-control {
+  --pagination-control-size: var(--ao-touch-target);
+}

@@ -1,0 +1,125 @@
+.page {
+  max-width: var(--ao-page-width-patients);
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ao-space-lg);
+}
+
+.search {
+  margin-top: var(--ao-space-xl);
+}
+
+.searchInput {
+  border-radius: var(--ao-radius-lg);
+}
+
+.list {
+  margin-top: var(--ao-space-lg);
+  overflow: hidden;
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rows > li + li,
+.rows > .row + .row {
+  border-top: var(--ao-border-hairline) solid var(--ao-border);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--ao-space-md);
+  width: 100%;
+  padding: var(--ao-space-sm) var(--ao-space-lg);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.row:hover {
+  background: var(--ao-page);
+}
+
+.row:focus-visible {
+  outline-offset: calc(var(--ao-border-focus) * -1);
+}
+
+.avatar {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--ao-avatar);
+  height: var(--ao-avatar);
+  border-radius: 50%;
+  background: var(--ao-primary-soft);
+  color: var(--ao-primary-text);
+  font-size: var(--ao-fs-sm);
+  font-weight: var(--ao-fw-bold);
+}
+
+.rowText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.name {
+  font-weight: var(--ao-fw-medium);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.details {
+  color: var(--ao-text-muted);
+  font-size: var(--ao-fs-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.message {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ao-space-sm);
+  padding: var(--ao-space-xl) var(--ao-space-lg);
+}
+
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ao-space-md);
+  margin-top: var(--ao-space-lg);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ao-space-lg);
+}
+
+.formActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--ao-space-sm);
+  margin-top: var(--ao-space-sm);
+}
+
+:global([data-phone]) .formActions > * {
+  flex: 1;
+}
+
