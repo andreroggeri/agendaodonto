@@ -45,10 +45,30 @@ export function dayRange(date: Date) {
   return { start, end }
 }
 
+export const byStart = (appointments: readonly Appointment[]) =>
+  [...appointments].sort((a, b) => startOf(a).getTime() - startOf(b).getTime() || a.id - b.id)
+
+export const sameDay = (a: Date, b: Date) =>
+  a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
+
+// Local midnight `days` days after `date`'s day.
+export const addDays = (date: Date, days: number) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days)
+
+// Sunday to Saturday of the week holding `day`, at local midnight (a pt-BR week starts on Sunday,
+// like the laptop calendar).
+export function weekDays(day: Date) {
+  const sunday = addDays(day, -day.getDay())
+  return Array.from({ length: 7 }, (_, i) => addDays(sunday, i))
+}
+
+// How many Patients are coming on `day`: cancelled Appointments are left out.
+export const countOn = (appointments: readonly Appointment[], day: Date) =>
+  appointments.filter((a) => statusOf(a) !== 'cancelled' && sameDay(startOf(a), day)).length
+
 // Today's Appointments by start time. `next` is the first one still to happen or in progress
 // (cancelled and no-show ones are skipped); `rest` is every other one, in order.
 export function todaySchedule(appointments: readonly Appointment[], now: Date) {
-  const sorted = [...appointments].sort((a, b) => startOf(a).getTime() - startOf(b).getTime() || a.id - b.id)
+  const sorted = byStart(appointments)
   const next =
     sorted.find((a) => ['pending', 'confirmed'].includes(statusOf(a)) && endOf(a).getTime() > now.getTime()) ?? null
   return { next, rest: sorted.filter((a) => a !== next) }
