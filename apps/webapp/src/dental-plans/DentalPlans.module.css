@@ -27,7 +27,6 @@
 .list {
   margin-top: var(--ao-space-xl);
   overflow: hidden;
-  background: var(--ao-surface);
 }
 
 .rows {
