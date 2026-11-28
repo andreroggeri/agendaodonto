@@ -3,6 +3,128 @@ info:
   title: Agenda Odonto API
   version: 1.0.0
 paths:
+  /api/appointments/:
+    get:
+      operationId: api_appointments_list
+      parameters:
+      - in: query
+        name: patient
+        schema:
+          type: integer
+      - in: query
+        name: start__gte
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: start__lt
+        schema:
+          type: string
+          format: date-time
+      tags:
+      - api
+      security:
+      - remoteEmail: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Appointment'
+          description: ''
+    post:
+      operationId: api_appointments_create
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AppointmentRequest'
+        required: true
+      security:
+      - remoteEmail: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+          description: ''
+  /api/appointments/{id}/:
+    get:
+      operationId: api_appointments_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este appointment.
+        required: true
+      tags:
+      - api
+      security:
+      - remoteEmail: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+          description: ''
+    put:
+      operationId: api_appointments_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este appointment.
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AppointmentRequest'
+        required: true
+      security:
+      - remoteEmail: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+          description: ''
+    patch:
+      operationId: api_appointments_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este appointment.
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedAppointmentRequest'
+      security:
+      - remoteEmail: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+          description: ''
   /api/dental-plans/:
     get:
       operationId: api_dental_plans_list
@@ -270,6 +392,66 @@ paths:
           description: ''
 components:
   schemas:
+    Appointment:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        patient:
+          type: integer
+        patient_name:
+          type: string
+          readOnly: true
+        patient_phone:
+          type: string
+          readOnly: true
+        start:
+          type: string
+          format: date-time
+        duration:
+          type: integer
+          maximum: 480
+          minimum: 5
+          description: Minutes.
+        status:
+          $ref: '#/components/schemas/AppointmentStatusEnum'
+      required:
+      - id
+      - patient
+      - patient_name
+      - patient_phone
+      - start
+    AppointmentRequest:
+      type: object
+      properties:
+        patient:
+          type: integer
+        start:
+          type: string
+          format: date-time
+        duration:
+          type: integer
+          maximum: 480
+          minimum: 5
+          description: Minutes.
+        status:
+          $ref: '#/components/schemas/AppointmentStatusEnum'
+      required:
+      - patient
+      - start
+    AppointmentStatusEnum:
+      enum:
+      - pending
+      - confirmed
+      - no_show
+      - cancelled
+      type: string
+      description: |-
+        * `pending` - Pendente
+        * `confirmed` - Confirmada
+        * `no_show` - Faltou
+        * `cancelled` - Cancelada
     DentalPlan:
       type: object
       properties:
@@ -322,6 +504,21 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Patient'
+    PatchedAppointmentRequest:
+      type: object
+      properties:
+        patient:
+          type: integer
+        start:
+          type: string
+          format: date-time
+        duration:
+          type: integer
+          maximum: 480
+          minimum: 5
+          description: Minutes.
+        status:
+          $ref: '#/components/schemas/AppointmentStatusEnum'
     PatchedDentalPlanRequest:
       type: object
       properties:
