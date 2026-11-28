@@ -5,12 +5,4 @@
  * OpenAPI spec version: 1.0.0
  */
 
-export * from './apiSchemaRetrieve200Four';
-export * from './apiSchemaRetrieve200One';
-export * from './apiSchemaRetrieve200Three';
-export * from './apiSchemaRetrieve200Two';
-export * from './apiSchemaRetrieveFormat';
-export * from './apiSchemaRetrieveLang';
-export * from './apiSchemaRetrieveParams';
 export * from './me';
-export * from './status';
