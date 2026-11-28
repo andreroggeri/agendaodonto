@@ -8,7 +8,8 @@ import type { DentalPlan } from '../api/generated/model'
 import { iconSize } from '../tokens'
 import { FormError } from '../components/FormError'
 import classes from './DentalPlans.module.css'
-import { NAME_MAX_LENGTH, useRefreshDentalPlans, validateName } from './shared'
+import { NAME_MAX_LENGTH, validateName } from './name'
+import { useRefreshDentalPlans } from './queries'
 
 type Props = {
   plan: DentalPlan

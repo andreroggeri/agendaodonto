@@ -5,7 +5,7 @@ import { useApiDentalPlansDestroy } from '../api/generated/endpoints'
 import type { DentalPlan } from '../api/generated/model'
 import { FormError } from '../components/FormError'
 import classes from './DentalPlans.module.css'
-import { useRefreshDentalPlans } from './shared'
+import { useRefreshDentalPlans } from './queries'
 
 export function DeleteDentalPlanModal({ plan, onClose }: { plan: DentalPlan | null; onClose: () => void }) {
   const refresh = useRefreshDentalPlans()

@@ -10,7 +10,8 @@ import { iconSize } from '../tokens'
 import { DeleteDentalPlanModal } from './DeleteDentalPlanModal'
 import { DentalPlanRow } from './DentalPlanRow'
 import classes from './DentalPlans.module.css'
-import { NAME_MAX_LENGTH, useRefreshDentalPlans, validateName } from './shared'
+import { NAME_MAX_LENGTH, validateName } from './name'
+import { useRefreshDentalPlans } from './queries'
 
 export function DentalPlansScreen() {
   const plans = useApiDentalPlansList()
