@@ -3,6 +3,8 @@
 import os
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
@@ -10,18 +12,25 @@ def env_bool(name, default=False):
     return os.environ.get(name, str(default)).lower() in ("1", "true", "yes")
 
 
+def required_env(name):
+    value = os.environ.get(name, "").strip()
+    if not value:
+        raise ImproperlyConfigured(f"Environment variable {name} is required.")
+    return value
+
+
 def env_list(name, default=""):
     return [item.strip() for item in os.environ.get(name, default).split(",") if item.strip()]
 
 
-SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
+SECRET_KEY = required_env("DJANGO_SECRET_KEY")
 DEBUG = env_bool("DJANGO_DEBUG")
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS")
 
 # The one Dentist. tinyauth sends her email in the Remote-Email header.
-DENTIST_EMAIL = os.environ.get("DENTIST_EMAIL", "")
+DENTIST_EMAIL = required_env("DENTIST_EMAIL")
 # Shared token for messaging -> Django calls on /internal/ endpoints.
-SERVICE_TOKEN = os.environ.get("SERVICE_TOKEN", "")
+SERVICE_TOKEN = required_env("SERVICE_TOKEN")
 
 WEBAPP_ORIGIN = os.environ.get("WEBAPP_ORIGIN", "")
 CORS_ALLOWED_ORIGINS = [WEBAPP_ORIGIN] if WEBAPP_ORIGIN else []
@@ -105,6 +114,9 @@ STORAGES = {
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["core.auth.RemoteEmailAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    # JSON only: the header auth rides on a cookie, so form posts from other sites would be
+    # CSRF. JSON from another origin needs a CORS preflight, which we refuse.
+    "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
     "DEFAULT_FILTER_BACKENDS": ["django_filters.rest_framework.DjangoFilterBackend"],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }
@@ -113,6 +125,9 @@ SPECTACULAR_SETTINGS = {
     "TITLE": "Agenda Odonto API",
     "VERSION": "1.0.0",
     "SERVE_PERMISSIONS": ["rest_framework.permissions.IsAuthenticated"],
+    "SERVE_INCLUDE_SCHEMA": False,
+    # Separate request/response components, so read-only fields stay out of request types.
+    "COMPONENT_SPLIT_REQUEST": True,
 }
 
 CELERY_BROKER_URL = os.environ.get("CELERY_BROKER_URL", "redis://localhost:6379/0")

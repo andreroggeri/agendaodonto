@@ -1,5 +1,7 @@
 import pytest
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
+from django.test import Client
 
 from .conftest import DENTIST_EMAIL
 
@@ -45,13 +47,6 @@ class TestRemoteEmailHeader:
 
         assert response.status_code == 401
 
-    def test_rejected_when_no_dentist_email_is_configured(self, client, settings):
-        settings.DENTIST_EMAIL = ""
-
-        response = client.get(ME_URL, headers={"Remote-Email": ""})
-
-        assert response.status_code == 401
-
 
 class TestServiceToken:
     def test_token_works_on_internal_endpoint(self, client, with_service_token):
@@ -67,13 +62,6 @@ class TestServiceToken:
 
     def test_missing_token_is_rejected_on_internal_endpoint(self, client):
         response = client.get(INTERNAL_PING_URL)
-
-        assert response.status_code == 401
-
-    def test_empty_configured_token_never_matches(self, client, settings):
-        settings.SERVICE_TOKEN = ""
-
-        response = client.get(INTERNAL_PING_URL, headers={"Authorization": "Bearer "})
 
         assert response.status_code == 401
 
@@ -110,3 +98,40 @@ class TestAdmin:
         response = client.get("/admin/")
 
         assert response.status_code == 302
+
+    def test_admin_session_ends_when_header_switches_to_another_email(self, client, as_dentist):
+        client.get("/admin/", headers=as_dentist)
+
+        response = client.get("/admin/", headers={"Remote-Email": "someone@example.com"})
+
+        assert response.status_code == 302
+        assert "/admin/login/" in response["Location"]
+
+
+class TestAdminWithCsrf:
+    ADD_GROUP_URL = "/admin/auth/group/add/"
+
+    @pytest.fixture
+    def csrf_client(self):
+        return Client(enforce_csrf_checks=True)
+
+    def test_admin_post_with_csrf_token_works(self, csrf_client, as_dentist):
+        csrf_client.get(self.ADD_GROUP_URL, headers=as_dentist)
+        token = csrf_client.cookies["csrftoken"].value
+
+        response = csrf_client.post(
+            self.ADD_GROUP_URL,
+            {"name": "Front desk", "csrfmiddlewaretoken": token},
+            headers=as_dentist,
+        )
+
+        assert response.status_code == 302
+        assert Group.objects.filter(name="Front desk").exists()
+
+    def test_admin_post_without_csrf_token_is_rejected(self, csrf_client, as_dentist):
+        csrf_client.get(self.ADD_GROUP_URL, headers=as_dentist)
+
+        response = csrf_client.post(self.ADD_GROUP_URL, {"name": "Front desk"}, headers=as_dentist)
+
+        assert response.status_code == 403
+        assert not Group.objects.exists()

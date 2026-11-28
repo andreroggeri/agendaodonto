@@ -20,7 +20,8 @@ RUN useradd --create-home --uid 1000 app
 COPY --from=build /opt/venv /opt/venv
 WORKDIR /app
 COPY --chown=app:app . .
-RUN DJANGO_SECRET_KEY=collectstatic-only python manage.py collectstatic --noinput
+RUN DJANGO_SECRET_KEY=collectstatic-only DENTIST_EMAIL=collectstatic-only SERVICE_TOKEN=collectstatic-only \
+    python manage.py collectstatic --noinput
 
 USER app
 EXPOSE 8000
