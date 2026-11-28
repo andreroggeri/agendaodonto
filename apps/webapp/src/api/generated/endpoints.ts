@@ -5,30 +5,57 @@
  * OpenAPI spec version: 1.0.0
  */
 import {
+  useMutation,
   useQuery
 } from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
   DefinedUseQueryResult,
+  MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult
 } from '@tanstack/react-query';
 
 import type {
-  Me
+  DentalPlan,
+  DentalPlanRequest,
+  Me,
+  PatchedDentalPlanRequest
 } from './model';
 
 import { apiFetch } from '../fetcher';
-import type { ErrorType } from '../fetcher';
+import type { ErrorType , BodyType } from '../fetcher';
 
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
+
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
 
 
 const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
@@ -45,6 +72,468 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getApiDentalPlansListUrl = () => {
+
+
+
+
+  return `/api/dental-plans/`
+}
+
+export const apiDentalPlansList = async ( options?: Parameters<typeof apiFetch>[1]): Promise<DentalPlan[]> => {
+
+  return apiFetch<DentalPlan[]>(getApiDentalPlansListUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getApiDentalPlansListQueryKey = () => {
+    return [
+    `/api/dental-plans/`
+    ] as const;
+    }
+
+
+export const getApiDentalPlansListQueryOptions = <TData = Awaited<ReturnType<typeof apiDentalPlansList>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiDentalPlansList>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getApiDentalPlansListQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof apiDentalPlansList>>> = ({ signal }) => apiDentalPlansList({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof apiDentalPlansList>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ApiDentalPlansListQueryResult = NonNullable<Awaited<ReturnType<typeof apiDentalPlansList>>>
+export type ApiDentalPlansListQueryError = ErrorType<unknown>
+
+
+export function useApiDentalPlansList<TData = Awaited<ReturnType<typeof apiDentalPlansList>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiDentalPlansList>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof apiDentalPlansList>>,
+          TError,
+          Awaited<ReturnType<typeof apiDentalPlansList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useApiDentalPlansList<TData = Awaited<ReturnType<typeof apiDentalPlansList>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiDentalPlansList>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof apiDentalPlansList>>,
+          TError,
+          Awaited<ReturnType<typeof apiDentalPlansList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useApiDentalPlansList<TData = Awaited<ReturnType<typeof apiDentalPlansList>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiDentalPlansList>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useApiDentalPlansList<TData = Awaited<ReturnType<typeof apiDentalPlansList>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiDentalPlansList>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getApiDentalPlansListQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getApiDentalPlansCreateUrl = () => {
+
+
+
+
+  return `/api/dental-plans/`
+}
+
+export const apiDentalPlansCreate = async (dentalPlanRequest: DentalPlanRequest, options?: Parameters<typeof apiFetch>[1]): Promise<DentalPlan> => {
+
+  return apiFetch<DentalPlan>(getApiDentalPlansCreateUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(dentalPlanRequest)
+  }
+);}
+
+
+
+
+
+export const getApiDentalPlansCreateMutationKey = () => ['apiDentalPlansCreate'] as const;
+
+export const getApiDentalPlansCreateMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiDentalPlansCreate>>, TError,ApiDentalPlansCreateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof apiDentalPlansCreate>>, TError,ApiDentalPlansCreateMutationVariables, TContext> => {
+
+const mutationKey = getApiDentalPlansCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof apiDentalPlansCreate>>, ApiDentalPlansCreateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  apiDentalPlansCreate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApiDentalPlansCreateMutationResult = NonNullable<Awaited<ReturnType<typeof apiDentalPlansCreate>>>
+    export type ApiDentalPlansCreateMutationBody = BodyType<DentalPlanRequest>
+    export type ApiDentalPlansCreateMutationError = ErrorType<unknown>
+    export type ApiDentalPlansCreateMutationVariables = {data: BodyType<DentalPlanRequest>}
+
+    export const useApiDentalPlansCreate = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiDentalPlansCreate>>, TError,ApiDentalPlansCreateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof apiDentalPlansCreate>>,
+        TError,
+        ApiDentalPlansCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApiDentalPlansCreateMutationOptions(options), queryClient);
+    }
+
+export const getApiDentalPlansRetrieveUrl = (id: number,) => {
+
+
+
+
+  return `/api/dental-plans/${id}/`
+}
+
+export const apiDentalPlansRetrieve = async (id: number, options?: Parameters<typeof apiFetch>[1]): Promise<DentalPlan> => {
+
+  return apiFetch<DentalPlan>(getApiDentalPlansRetrieveUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getApiDentalPlansRetrieveQueryKey = (id: number,) => {
+    return [
+    `/api/dental-plans/${id}/`
+    ] as const;
+    }
+
+
+export const getApiDentalPlansRetrieveQueryOptions = <TData = Awaited<ReturnType<typeof apiDentalPlansRetrieve>>, TError = ErrorType<unknown>>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiDentalPlansRetrieve>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getApiDentalPlansRetrieveQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof apiDentalPlansRetrieve>>> = ({ signal }) => apiDentalPlansRetrieve(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof apiDentalPlansRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ApiDentalPlansRetrieveQueryResult = NonNullable<Awaited<ReturnType<typeof apiDentalPlansRetrieve>>>
+export type ApiDentalPlansRetrieveQueryError = ErrorType<unknown>
+
+
+export function useApiDentalPlansRetrieve<TData = Awaited<ReturnType<typeof apiDentalPlansRetrieve>>, TError = ErrorType<unknown>>(
+ id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiDentalPlansRetrieve>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof apiDentalPlansRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof apiDentalPlansRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useApiDentalPlansRetrieve<TData = Awaited<ReturnType<typeof apiDentalPlansRetrieve>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiDentalPlansRetrieve>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof apiDentalPlansRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof apiDentalPlansRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useApiDentalPlansRetrieve<TData = Awaited<ReturnType<typeof apiDentalPlansRetrieve>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiDentalPlansRetrieve>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useApiDentalPlansRetrieve<TData = Awaited<ReturnType<typeof apiDentalPlansRetrieve>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiDentalPlansRetrieve>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getApiDentalPlansRetrieveQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getApiDentalPlansUpdateUrl = (id: number,) => {
+
+
+
+
+  return `/api/dental-plans/${id}/`
+}
+
+export const apiDentalPlansUpdate = async (id: number,
+    dentalPlanRequest: DentalPlanRequest, options?: Parameters<typeof apiFetch>[1]): Promise<DentalPlan> => {
+
+  return apiFetch<DentalPlan>(getApiDentalPlansUpdateUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(dentalPlanRequest)
+  }
+);}
+
+
+
+
+
+export const getApiDentalPlansUpdateMutationKey = () => ['apiDentalPlansUpdate'] as const;
+
+export const getApiDentalPlansUpdateMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiDentalPlansUpdate>>, TError,ApiDentalPlansUpdateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof apiDentalPlansUpdate>>, TError,ApiDentalPlansUpdateMutationVariables, TContext> => {
+
+const mutationKey = getApiDentalPlansUpdateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof apiDentalPlansUpdate>>, ApiDentalPlansUpdateMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  apiDentalPlansUpdate(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApiDentalPlansUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof apiDentalPlansUpdate>>>
+    export type ApiDentalPlansUpdateMutationBody = BodyType<DentalPlanRequest>
+    export type ApiDentalPlansUpdateMutationError = ErrorType<unknown>
+    export type ApiDentalPlansUpdateMutationVariables = {id: number;data: BodyType<DentalPlanRequest>}
+
+    export const useApiDentalPlansUpdate = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiDentalPlansUpdate>>, TError,ApiDentalPlansUpdateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof apiDentalPlansUpdate>>,
+        TError,
+        ApiDentalPlansUpdateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApiDentalPlansUpdateMutationOptions(options), queryClient);
+    }
+
+export const getApiDentalPlansPartialUpdateUrl = (id: number,) => {
+
+
+
+
+  return `/api/dental-plans/${id}/`
+}
+
+export const apiDentalPlansPartialUpdate = async (id: number,
+    patchedDentalPlanRequest?: PatchedDentalPlanRequest, options?: Parameters<typeof apiFetch>[1]): Promise<DentalPlan> => {
+
+  return apiFetch<DentalPlan>(getApiDentalPlansPartialUpdateUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(patchedDentalPlanRequest)
+  }
+);}
+
+
+
+
+
+export const getApiDentalPlansPartialUpdateMutationKey = () => ['apiDentalPlansPartialUpdate'] as const;
+
+export const getApiDentalPlansPartialUpdateMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiDentalPlansPartialUpdate>>, TError,ApiDentalPlansPartialUpdateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof apiDentalPlansPartialUpdate>>, TError,ApiDentalPlansPartialUpdateMutationVariables, TContext> => {
+
+const mutationKey = getApiDentalPlansPartialUpdateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof apiDentalPlansPartialUpdate>>, ApiDentalPlansPartialUpdateMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  apiDentalPlansPartialUpdate(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApiDentalPlansPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof apiDentalPlansPartialUpdate>>>
+    export type ApiDentalPlansPartialUpdateMutationBody = BodyType<PatchedDentalPlanRequest> | undefined
+    export type ApiDentalPlansPartialUpdateMutationError = ErrorType<unknown>
+    export type ApiDentalPlansPartialUpdateMutationVariables = {id: number;data?: BodyType<PatchedDentalPlanRequest>}
+
+    export const useApiDentalPlansPartialUpdate = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiDentalPlansPartialUpdate>>, TError,ApiDentalPlansPartialUpdateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof apiDentalPlansPartialUpdate>>,
+        TError,
+        ApiDentalPlansPartialUpdateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApiDentalPlansPartialUpdateMutationOptions(options), queryClient);
+    }
+
+export const getApiDentalPlansDestroyUrl = (id: number,) => {
+
+
+
+
+  return `/api/dental-plans/${id}/`
+}
+
+export const apiDentalPlansDestroy = async (id: number, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getApiDentalPlansDestroyUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getApiDentalPlansDestroyMutationKey = () => ['apiDentalPlansDestroy'] as const;
+
+export const getApiDentalPlansDestroyMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiDentalPlansDestroy>>, TError,ApiDentalPlansDestroyMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof apiDentalPlansDestroy>>, TError,ApiDentalPlansDestroyMutationVariables, TContext> => {
+
+const mutationKey = getApiDentalPlansDestroyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof apiDentalPlansDestroy>>, ApiDentalPlansDestroyMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  apiDentalPlansDestroy(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApiDentalPlansDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof apiDentalPlansDestroy>>>
+
+    export type ApiDentalPlansDestroyMutationError = ErrorType<unknown>
+    export type ApiDentalPlansDestroyMutationVariables = {id: number}
+
+    export const useApiDentalPlansDestroy = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiDentalPlansDestroy>>, TError,ApiDentalPlansDestroyMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof apiDentalPlansDestroy>>,
+        TError,
+        ApiDentalPlansDestroyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApiDentalPlansDestroyMutationOptions(options), queryClient);
+    }
 
 export const getApiMeRetrieveUrl = () => {
 
