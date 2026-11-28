@@ -47,7 +47,9 @@ export function AppointmentCard({ appointment, next = false, saving, onStatus, o
           </div>
           {next ? (
             <p className={`${classes.details} ao-num`}>
-              <span className={classes.nextWhen}>Próximo, às {time}</span> · {duration} · {formatPhone(appointment.patient_phone)}
+              {/* Time · duration · plan, as DESIGN.md's Próximo card. */}
+              <span className={classes.nextWhen}>Próximo, às {time}</span>
+              {[duration, appointment.patient_dental_plan_name].filter(Boolean).map((part) => ` · ${part}`)}
             </p>
           ) : (
             <p className={`${classes.details} ao-num`}>

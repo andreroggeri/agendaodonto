@@ -11,6 +11,7 @@ const appointment = (id: number, start: Date, extra: Partial<Appointment> = {}):
   patient: 1,
   patient_name: `Paciente ${id}`,
   patient_phone: '+5511900000000',
+  patient_dental_plan_name: null,
   start: start.toISOString(),
   duration: 30,
   status: 'pending',

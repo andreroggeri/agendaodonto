@@ -12,7 +12,7 @@ const NOW = at(10)
 const PATIENTS: Patient[] = [
   { id: 1, name: 'Paciente Alfa', phone: '+5511911110001', sex: 'F', dental_plan: null, dental_plan_name: null, card_number: '' },
   { id: 2, name: 'Paciente Beta', phone: '+5511911110002', sex: 'M', dental_plan: null, dental_plan_name: null, card_number: '' },
-  { id: 3, name: 'Paciente Gama', phone: '+5511911110003', sex: 'F', dental_plan: null, dental_plan_name: null, card_number: '' },
+  { id: 3, name: 'Paciente Gama', phone: '+5511911110003', sex: 'F', dental_plan: 1, dental_plan_name: 'Plano Teste', card_number: '' },
 ]
 
 const appointment = (id: number, patientId: number, start: Date, extra: Partial<Appointment> = {}): Appointment => {
@@ -22,6 +22,7 @@ const appointment = (id: number, patientId: number, start: Date, extra: Partial<
     patient: patient.id,
     patient_name: patient.name,
     patient_phone: patient.phone,
+    patient_dental_plan_name: patient.dental_plan_name,
     start: start.toISOString(),
     duration: 30,
     status: 'pending',
@@ -36,7 +37,12 @@ function fakeAgenda(initial: Appointment[], { failSave }: { failSave?: [number, 
   const withPatient = (data: Partial<AppointmentRequest>, base: Partial<Appointment> = {}): Appointment => {
     const merged = { ...base, ...data } as Appointment
     const patient = PATIENTS.find((p) => p.id === merged.patient)!
-    return { ...merged, patient_name: patient.name, patient_phone: patient.phone }
+    return {
+      ...merged,
+      patient_name: patient.name,
+      patient_phone: patient.phone,
+      patient_dental_plan_name: patient.dental_plan_name,
+    }
   }
   const calls = fakeApi({
     'GET /api/appointments/': ({ query }) => {
@@ -101,7 +107,9 @@ describe('Agenda, today cards', () => {
       '10:30, Paciente Alfa',
       '15:00, Paciente Alfa',
     ])
-    expect(within(cards[0]).getByText('Próximo, às 11:00')).toBeInTheDocument()
+    expect(within(cards[0]).getByText('Próximo, às 11:00').parentElement).toHaveTextContent(
+      'Próximo, às 11:00 · 30 min · Plano Teste',
+    )
     expect(within(cards[0]).getByText('Confirmada')).toBeInTheDocument()
     expect(within(cards[2]).getByText('Cancelada')).toBeInTheDocument()
   })

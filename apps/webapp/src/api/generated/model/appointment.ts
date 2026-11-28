@@ -11,6 +11,8 @@ export interface Appointment {
   patient: number;
   readonly patient_name: string;
   readonly patient_phone: string;
+  /** @nullable */
+  readonly patient_dental_plan_name: string | null;
   start: string;
   /**
      * Minutes.
