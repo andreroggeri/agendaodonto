@@ -67,4 +67,26 @@ describe.skipIf(!process.env.DATABASE_URL)('PrismaMessageStore (needs DATABASE_U
     expect(await store.save([textMessage('B', 'two'), textMessage('C', 'three')], 'live')).toBe(1);
     expect(await db.message.count({ where: { remoteJid: JID } })).toBe(3);
   });
+
+  it('fills in a message first stored without content (decryption retry)', async () => {
+    const stub: WAMessage = { ...textMessage('D', 'unused'), message: undefined, messageStubType: 1 };
+    await store.save([stub], 'live');
+    await store.save([textMessage('D', 'decrypted')], 'live');
+    const row = await db.message.findUniqueOrThrow({ where: { remoteJid_id_fromMe: { remoteJid: JID, id: 'D', fromMe: false } } });
+    expect(row).toMatchObject({ type: 'conversation', text: 'decrypted' });
+  });
+
+  it('does not overwrite stored content with a content-less copy', async () => {
+    await store.save([textMessage('E', 'kept')], 'live');
+    await store.save([{ ...textMessage('E', 'unused'), message: undefined }], 'history');
+    const row = await db.message.findUniqueOrThrow({ where: { remoteJid_id_fromMe: { remoteJid: JID, id: 'E', fromMe: false } } });
+    expect(row).toMatchObject({ text: 'kept', source: 'live' });
+  });
+
+  it('keeps going when one row in a batch fails', async () => {
+    const bad = textMessage('BAD', 'nul \u0000 byte');
+    const saved = await store.save([textMessage('F', 'one'), bad, textMessage('G', 'two')], 'history');
+    expect(saved).toBe(2);
+    expect(await db.message.count({ where: { remoteJid: JID } })).toBe(2);
+  });
 });
