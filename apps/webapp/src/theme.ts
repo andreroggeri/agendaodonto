@@ -110,6 +110,7 @@ export const aoVariables: Record<string, string> = {
   '--ao-tab-bar-height': px(layout.tabBarHeight),
   '--ao-tab-indicator-pad-x': px(layout.tabIndicatorPadX),
   '--ao-touch-target': px(layout.touchTarget),
+  ...prefixed('page-width-', layout.pageWidth),
 }
 
 export const cssVariablesResolver: CSSVariablesResolver = () => ({

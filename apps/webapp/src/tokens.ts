@@ -84,6 +84,8 @@ export const layout = {
   tabBarHeight: 68,
   tabIndicatorPadX: 14,
   touchTarget: 44,
+  // Reading width of narrow screens (see DESIGN.md, Layout).
+  pageWidth: { dentalPlans: 560 },
 } as const
 
 export const media = {
