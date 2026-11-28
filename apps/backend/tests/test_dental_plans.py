@@ -11,29 +11,6 @@ def detail_url(plan):
     return f"{LIST_URL}{plan.pk}/"
 
 
-@pytest.fixture
-def api(client, as_dentist):
-    """JSON requests as the Dentist."""
-
-    class Api:
-        def get(self, url):
-            return client.get(url, headers=as_dentist)
-
-        def post(self, url, data):
-            return client.post(url, data, content_type="application/json", headers=as_dentist)
-
-        def put(self, url, data):
-            return client.put(url, data, content_type="application/json", headers=as_dentist)
-
-        def patch(self, url, data):
-            return client.patch(url, data, content_type="application/json", headers=as_dentist)
-
-        def delete(self, url):
-            return client.delete(url, headers=as_dentist)
-
-    return Api()
-
-
 class TestList:
     def test_lists_plans_ordered_by_name(self, api):
         DentalPlan.objects.create(name="Plano Zeta")
