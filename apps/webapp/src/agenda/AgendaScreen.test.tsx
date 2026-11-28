@@ -114,6 +114,21 @@ describe('Agenda, today cards', () => {
     expect(within(cards[2]).getByText('Cancelada')).toBeInTheDocument()
   })
 
+  it('runs in the practice timezone', () => {
+    expect(NOW.getTimezoneOffset()).toBe(180)
+  })
+
+  it('uses local midnight for today: late tonight is in, late last night is out', async () => {
+    mockScreen('laptop')
+    // 22:30 tonight is 01:30 UTC tomorrow; 23:30 last night is 02:30 UTC today.
+    fakeAgenda([appointment(1, 1, at(22, 30)), appointment(2, 2, at(23, 30, 1))])
+    renderApp()
+
+    const cards = await todayCards()
+
+    expect(cards.map((card) => card.getAttribute('aria-label'))).toEqual(['22:30, Paciente Alfa'])
+  })
+
   it('says so when there is nothing today', async () => {
     mockScreen('laptop')
     fakeAgenda([])
