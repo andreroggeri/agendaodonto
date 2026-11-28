@@ -50,3 +50,13 @@
   background: var(--ao-status-cancelled-bg);
   color: var(--ao-status-cancelled-fg);
 }
+
+.count[data-attention='failed'] {
+  color: var(--ao-status-no-show-fg);
+  font-weight: var(--ao-fw-medium);
+}
+
+.count[data-attention='no_whatsapp'] {
+  color: var(--ao-status-pending-fg);
+  font-weight: var(--ao-fw-medium);
+}

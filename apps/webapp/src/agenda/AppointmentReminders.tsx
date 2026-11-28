@@ -43,3 +43,25 @@ export function AppointmentReminders({ reminders }: { reminders: readonly Remind
     </section>
   )
 }
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+// "· 2 lembretes" for an Appointment card. Tinted, with the problem spelled out, when a Reminder
+// failed or the Patient has no WhatsApp, so the Dentist sees it without opening the Appointment.
+export function ReminderCount({ reminders }: { reminders: readonly Reminder[] }) {
+  if (reminders.length === 0) return null
+  const failed = reminders.filter((r) => r.status === 'failed').length
+  const noWhatsapp = reminders.filter((r) => r.status === 'no_whatsapp').length
+  const problems = [
+    failed > 0 && `${failed} ${failed === 1 ? 'falhou' : 'falharam'}`,
+    noWhatsapp > 0 && `${noWhatsapp} sem WhatsApp`,
+  ].filter(Boolean)
+  const attention = failed > 0 ? 'failed' : noWhatsapp > 0 ? 'no_whatsapp' : undefined
+  return (
+    <span className={classes.count} data-attention={attention}>
+      {' · '}
+      {plural(reminders.length, 'lembrete', 'lembretes')}
+      {problems.length > 0 && ` (${problems.join(', ')})`}
+    </span>
+  )
+}

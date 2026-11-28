@@ -36,7 +36,7 @@ function fakeAgenda(initial: Appointment[], { failSave }: { failSave?: [number, 
   let appointments = [...initial]
   let nextId = 100
   const withPatient = (data: Partial<AppointmentRequest>, base: Partial<Appointment> = {}): Appointment => {
-    const merged = { ...base, ...data } as Appointment
+    const merged = { reminders: [], ...base, ...data } as Appointment
     const patient = PATIENTS.find((p) => p.id === merged.patient)!
     return {
       ...merged,

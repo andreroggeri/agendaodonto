@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import type { Reminder } from '../api/generated/model'
 import { mockScreen } from '../test/render'
 import { theme } from '../theme'
+import { AppointmentCard } from './AppointmentCard'
 import { AppointmentReminders } from './AppointmentReminders'
 
 const reminder = (id: number, status: Reminder['status'], lead_minutes = 1440): Reminder => ({
@@ -49,5 +50,55 @@ describe('AppointmentReminders', () => {
   it('says when there are none', () => {
     shown([])
     expect(screen.getByText('Nenhum lembrete. Cadastre regras em Lembretes.')).toBeInTheDocument()
+  })
+})
+
+describe('Reminder count on the Appointment card', () => {
+  const card = (reminders: Reminder[], next = false) => {
+    mockScreen('laptop')
+    render(
+      <MantineProvider theme={theme} env="test">
+        <AppointmentCard
+          appointment={{
+            id: 1,
+            patient: 1,
+            patient_name: 'Paciente Alfa',
+            patient_phone: '+5511911110001',
+            patient_dental_plan_name: null,
+            start: new Date(2026, 11, 2, 9).toISOString(),
+            duration: 30,
+            status: 'confirmed',
+            reminders,
+          }}
+          next={next}
+          onStatus={() => {}}
+          onEdit={() => {}}
+        />
+      </MantineProvider>,
+    )
+    return screen.getByRole('article')
+  }
+
+  it('counts the Reminders in the muted line', () => {
+    expect(card([reminder(1, 'sent'), reminder(2, 'planned', 60)])).toHaveTextContent('· 2 lembretes')
+    expect(screen.getByText('· 2 lembretes')).not.toHaveAttribute('data-attention')
+  })
+
+  it('shows it on the Próximo card too', () => {
+    expect(card([reminder(1, 'planned')], true)).toHaveTextContent('· 1 lembrete')
+  })
+
+  it('flags failed Reminders', () => {
+    card([reminder(1, 'failed'), reminder(2, 'sent', 60)])
+    expect(screen.getByText('· 2 lembretes (1 falhou)')).toHaveAttribute('data-attention', 'failed')
+  })
+
+  it('flags a Patient without WhatsApp', () => {
+    card([reminder(1, 'no_whatsapp'), reminder(2, 'no_whatsapp', 60)])
+    expect(screen.getByText('· 2 lembretes (2 sem WhatsApp)')).toHaveAttribute('data-attention', 'no_whatsapp')
+  })
+
+  it('shows nothing without Reminders', () => {
+    expect(card([])).not.toHaveTextContent('lembrete')
   })
 })
