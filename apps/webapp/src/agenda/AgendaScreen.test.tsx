@@ -183,20 +183,31 @@ describe('Agenda, today cards', () => {
 })
 
 describe('Agenda, week calendar', () => {
-  it('asks the API for the visible week only', async () => {
-    mockScreen('laptop')
-    const calls = fakeAgenda([])
-    renderApp()
-
-    await waitFor(() => expect(calls.filter((c) => c.path === '/api/appointments/')).toHaveLength(2))
-    // fakeApi does not record the query string, so read it back from the fetch mock.
-    const urls = vi.mocked(fetch).mock.calls.map(([url]) => new URL(String(url), 'http://localhost'))
-    const ranges = urls
+  // The [from, to) the calendar asked for: the longest range requested (today's cards ask for one day).
+  const requestedWeek = () =>
+    vi
+      .mocked(fetch)
+      .mock.calls.map(([url]) => new URL(String(url), 'http://localhost'))
       .filter((u) => u.pathname === '/api/appointments/')
       .map((u) => [new Date(u.searchParams.get('start__gte')!), new Date(u.searchParams.get('start__lt')!)])
-    const week = ranges.find(([from, to]) => to.getTime() - from.getTime() > 2 * 86_400_000)!
-    // Monday 30 November to Monday 7 December: the whole week, hidden Sunday included.
-    expect(week).toEqual([new Date(2026, 10, 30), new Date(2026, 11, 7)])
+      .find(([from, to]) => to.getTime() - from.getTime() > 2 * 86_400_000)
+
+  it('asks the API for the visible week only', async () => {
+    mockScreen('laptop')
+    fakeAgenda([])
+    renderApp()
+
+    // Sunday 29 November to Sunday 6 December: the whole pt-BR week, hidden Sunday included.
+    await waitFor(() => expect(requestedWeek()).toEqual([new Date(2026, 10, 29), new Date(2026, 11, 6)]))
+  })
+
+  it('opens on the coming week on a Sunday', async () => {
+    vi.setSystemTime(at(18, 0, 6)) // Sunday 6 December, 18:00
+    mockScreen('laptop')
+    fakeAgenda([])
+    renderApp()
+
+    await waitFor(() => expect(requestedWeek()).toEqual([new Date(2026, 11, 6), new Date(2026, 11, 13)]))
   })
 
   it('shows the week as events and opens one to edit', async () => {
@@ -219,7 +230,7 @@ describe('Agenda, week calendar', () => {
     fakeAgenda([
       appointment(1, 1, at(20, 30, 3)),
       appointment(2, 2, at(6, 30, 4)),
-      appointment(3, 3, at(10, 0, 6)), // Sunday
+      appointment(3, 3, new Date(2026, 10, 29, 10)), // Sunday 29 November, this week
     ])
     renderApp()
 
