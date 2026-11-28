@@ -7,7 +7,9 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from reminders.planning import UNSENT, ReminderChange, ReminderStatus, plan_reminders
+import pytest
+
+from reminders.planning import UNSENT, ReminderChange, ReminderStatus, count_changes, plan_reminders, preview_bucket
 
 SP = ZoneInfo("America/Sao_Paulo")
 NOW = datetime(2026, 12, 1, 8, 0, tzinfo=SP)
@@ -183,3 +185,40 @@ class TestRuleLeadTimeChanged:
 def test_unsent_and_final_statuses():
     assert UNSENT == {"planned", "skipped", "cancelled"}
     assert set(ReminderStatus.values) - UNSENT == {"sent", "no_whatsapp", "failed"}
+
+
+class TestPreviewBuckets:
+    """How a change is counted in the rule-change preview."""
+
+    @pytest.mark.parametrize(
+        ("before", "after", "bucket"),
+        [
+            (None, "planned", "planned"),
+            ("skipped", "planned", "planned"),
+            ("cancelled", "planned", "planned"),
+            ("planned", "planned", "rescheduled"),
+            (None, "skipped", "skipped"),
+            ("planned", "skipped", "skipped"),
+            ("planned", "cancelled", "cancelled"),
+            # Stays unsent: written, not counted.
+            ("skipped", "skipped", None),
+            ("skipped", "cancelled", None),
+            ("cancelled", "skipped", None),
+            ("cancelled", "cancelled", None),
+            (None, "cancelled", None),
+        ],
+    )
+    def test_bucket(self, before, after, bucket):
+        change = ReminderChange(1, at(9, 14), after, before and Reminder(1, at(9, 10), before))
+
+        assert preview_bucket(change) == bucket
+
+    def test_counts_every_bucket(self):
+        changes = [
+            ReminderChange(1, at(9, 14), "planned", Reminder(1, at(9, 10), "planned")),
+            ReminderChange(1, at(9, 14), "planned", Reminder(1, at(9, 10), "planned")),
+            ReminderChange(1, at(9, 14), "skipped", None),
+            ReminderChange(1, at(9, 14), "skipped", Reminder(1, at(9, 10), "skipped")),
+        ]
+
+        assert count_changes(changes) == {"planned": 0, "rescheduled": 2, "skipped": 1, "cancelled": 0}
