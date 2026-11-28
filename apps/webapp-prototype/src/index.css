@@ -1,0 +1,15 @@
+@layer theme, base, mantine, components, utilities;
+@import "tailwindcss";
+@import "@mantine/core/styles.layer.css";
+@import "@schedule-x/theme-default/dist/index.css";
+@import "react-big-calendar/lib/css/react-big-calendar.css";
+
+html, body, #root { height: 100%; }
+
+/* PROTOTYPE: minimal dark overrides for react-big-calendar in variant C */
+.rbc-dark .rbc-time-view, .rbc-dark .rbc-header, .rbc-dark .rbc-time-content, .rbc-dark .rbc-timeslot-group,
+.rbc-dark .rbc-day-slot .rbc-time-slot, .rbc-dark .rbc-time-header-content, .rbc-dark .rbc-day-bg { border-color: #2c2e33 !important; }
+.rbc-dark .rbc-today { background: #25262b; }
+.rbc-dark .rbc-toolbar button { color: #c1c2c5; border-color: #373a40; }
+.rbc-dark .rbc-toolbar button.rbc-active, .rbc-dark .rbc-toolbar button:hover { background: #4c6ef5; color: #fff; }
+.rbc-dark .rbc-time-header.rbc-overflowing { border-color: #2c2e33; }

@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "ui-prototype", "runtimeExecutable": "npm", "runtimeArgs": ["--prefix", "apps/webapp-prototype", "run", "prototype"], "port": 5179 }
+  ]
+}
