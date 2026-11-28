@@ -4,7 +4,7 @@ export function Placeholder({ title }: { title: string }) {
   return (
     <>
       <Title order={1}>{title}</Title>
-      <Text c="var(--ao-text-muted)" mt="sm">
+      <Text c="dimmed" mt="sm">
         Esta tela ainda está em construção.
       </Text>
     </>

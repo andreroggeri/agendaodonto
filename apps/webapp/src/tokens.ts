@@ -9,6 +9,14 @@ export const palette = {
   areia: ['#fffdf9', '#faf7f2', '#f3eee6', '#e8e1d6', '#d6ccbd', '#a8a29e', '#706960', '#57514a', '#3d3833', '#2d2a26'],
 } as const
 
+// Appointment status. Fixed across badges, calendar events and charts.
+export const status = {
+  pending: { solid: '#c99a2e', bg: '#f6ecd0', fg: '#7a5a12' },
+  confirmed: { solid: '#3f7a4f', bg: '#dcebdc', fg: '#2f5a3a' },
+  noShow: { solid: '#a63d3d', bg: '#f6dcdc', fg: '#8a2a2a' },
+  cancelled: { solid: '#a8a29e', bg: '#ece8e1', fg: '#6b655d' },
+} as const
+
 export const color = {
   page: palette.areia[1],
   surface: palette.areia[0],
@@ -28,14 +36,8 @@ export const color = {
   accentText: palette.terracota[7],
   accentSoft: palette.terracota[0],
   accentBorder: palette.terracota[2],
-} as const
-
-// Appointment status. Fixed across badges, calendar events and charts.
-export const status = {
-  pending: { solid: '#c99a2e', bg: '#f6ecd0', fg: '#7a5a12' },
-  confirmed: { solid: '#3f7a4f', bg: '#dcebdc', fg: '#2f5a3a' },
-  noShow: { solid: '#a63d3d', bg: '#f6dcdc', fg: '#8a2a2a' },
-  cancelled: { solid: '#a8a29e', bg: '#ece8e1', fg: '#6b655d' },
+  // Errors (form fields, failed requests). Same ink as no-show / failed Reminders.
+  danger: status.noShow.fg,
 } as const
 
 // Fonts are self-hosted through @fontsource-variable (see main.tsx).

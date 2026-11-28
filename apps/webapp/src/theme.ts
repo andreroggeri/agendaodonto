@@ -25,7 +25,13 @@ const prefixed = (prefix: string, values: Record<string, string | number>, unit 
   )
 
 export const theme = createTheme({
-  colors: { salvia: tuple(palette.salvia), terracota: tuple(palette.terracota), areia: tuple(palette.areia) },
+  colors: {
+    salvia: tuple(palette.salvia),
+    terracota: tuple(palette.terracota),
+    areia: tuple(palette.areia),
+    // Mantine's own gray defaults (hover, borders, disabled) become warm sand.
+    gray: tuple(palette.areia),
+  },
   primaryColor: 'salvia',
   primaryShade: 6,
   black: color.text,
@@ -52,7 +58,8 @@ export const theme = createTheme({
   radius: { sm: px(radius.sm), md: px(radius.md), lg: px(radius.lg), xl: px(radius.pill) },
   defaultRadius: 'md',
   shadows: { md: shadow.float },
-  breakpoints: { sm: em(layout.mobileBreakpoint) },
+  // Mantine's `sm` is a min-width; +1 so the breakpoint width itself is phone, like media.phone.
+  breakpoints: { sm: em(layout.mobileBreakpoint + 1) },
   focusRing: 'auto',
   components: {
     Button: { defaultProps: { radius: 'xl' } },
@@ -107,6 +114,14 @@ export const aoVariables: Record<string, string> = {
 
 export const cssVariablesResolver: CSSVariablesResolver = () => ({
   variables: { ...aoVariables, ...fullCalendarVariables },
-  light: {},
+  // Mantine sets these per color scheme, so they must be overridden in `light`.
+  light: {
+    '--mantine-color-text': color.text,
+    '--mantine-color-body': color.page,
+    '--mantine-color-dimmed': color.textMuted,
+    '--mantine-color-placeholder': color.textFaint,
+    '--mantine-color-default-border': color.border,
+    '--mantine-color-error': color.danger,
+  },
   dark: {},
 })
