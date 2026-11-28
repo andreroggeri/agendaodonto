@@ -10,7 +10,7 @@ import timeGridPlugin from '@fullcalendar/react/timegrid'
 import interactionPlugin from '@fullcalendar/react/interaction'
 import classicTheme from '@fullcalendar/react/themes/classic'
 import ptBr from '@fullcalendar/react/locales/pt-br'
-import { SURFACE, STATUS, salviaTheme } from '../theme'
+import { SURFACE, STATUS, salviaTheme, cssVariablesResolver } from '../theme'
 import { Calendar, CalendarCog, MessageCircle, Search, ShieldPlus, Users } from 'lucide-react'
 import {
   APPOINTMENTS, DENTAL_PLANS, NAV, PATIENTS, REMINDER_RULES, STATUS_LABEL, TODAY,
@@ -25,7 +25,7 @@ const ICONS: Record<NavKey, React.ReactNode> = {
 export default function VariantA() {
   const [nav, setNav] = useState<NavKey>('appointments')
   return (
-    <MantineProvider theme={salviaTheme} forceColorScheme="light">
+    <MantineProvider theme={salviaTheme} cssVariablesResolver={cssVariablesResolver} forceColorScheme="light">
       <AppShell navbar={{ width: 240, breakpoint: 'sm' }} padding="lg">
         <AppShell.Navbar p="md" bg={SURFACE.page}>
           <Group gap="xs" mb="lg">
@@ -57,7 +57,7 @@ function Appointments() {
         <Title order={2}>Agenda</Title>
         <Button>+ Nova consulta</Button>
       </Group>
-      <Card withBorder p="sm" className="fc-salvia" bg={SURFACE.card}>
+      <Card withBorder p="sm" bg={SURFACE.card}>
         <FullCalendar
           plugins={[timeGridPlugin, interactionPlugin, classicTheme]}
           initialView="timeGridWeek"

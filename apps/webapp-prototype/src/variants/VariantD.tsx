@@ -19,7 +19,7 @@ import {
   APPOINTMENTS, DENTAL_PLANS, NAV, PATIENTS, REMINDER_RULES, STATUS_LABEL, TODAY,
   end, hhmm, patientOf, type Appointment, type NavKey, type Status,
 } from '../data'
-import { STATUS, SURFACE, salviaTheme } from '../theme'
+import { STATUS, SURFACE, salviaTheme, cssVariablesResolver } from '../theme'
 
 const card = { background: SURFACE.card, border: `1px solid ${SURFACE.border}` }
 
@@ -33,7 +33,7 @@ export default function VariantD() {
   const [nav, setNav] = useState<NavKey>('appointments')
   const mobile = useMobile()
   return (
-    <MantineProvider theme={salviaTheme} forceColorScheme="light">
+    <MantineProvider theme={salviaTheme} cssVariablesResolver={cssVariablesResolver} forceColorScheme="light">
       <Box mih="100vh" bg={SURFACE.page} c={SURFACE.text} pb={mobile ? 80 : 0}>
         <Box component="header" style={{ borderBottom: `1px solid ${SURFACE.border}`, position: 'sticky', top: 0, zIndex: 20, background: SURFACE.page }}>
           <Group maw={1400} mx="auto" px={mobile ? 'md' : 'lg'} h={mobile ? 52 : 64} gap="xl">
@@ -117,7 +117,7 @@ function Appointments() {
           <SegmentedControl size="xs" radius="xl" value={mode} onChange={(v) => setMode(v as 'lista' | 'dia')} data={[{ value: 'lista', label: 'Lista' }, { value: 'dia', label: 'Horários' }]} />
         </Group>
         {mode === 'lista' ? cards : (
-          <Paper p={6} radius="lg" style={card} className="fc-salvia">
+          <Paper p={6} radius="lg" style={card}>
             <FullCalendar key={day.toISOString()} plugins={[timeGridPlugin, interactionPlugin, classicTheme]}
               initialView="timeGridDay" initialDate={day} locale={ptBr} headerToolbar={false} dayHeaders={false}
               slotMinTime="07:00:00" slotMaxTime="20:00:00" allDaySlot={false} nowIndicator height="auto" events={events} />
@@ -143,7 +143,7 @@ function Appointments() {
         </Group>
         {cards}
       </Stack>
-      <Paper p="sm" radius="lg" style={card} className="fc-salvia">
+      <Paper p="sm" radius="lg" style={card}>
         <FullCalendar
           plugins={[timeGridPlugin, interactionPlugin, classicTheme]}
           initialView="timeGridWeek" initialDate={TODAY} locale={ptBr}

@@ -16,21 +16,3 @@ html, body, #root { height: 100%; }
 .rbc-dark .rbc-toolbar button.rbc-active, .rbc-dark .rbc-toolbar button:hover { background: #4c6ef5; color: #fff; }
 .rbc-dark .rbc-time-header.rbc-overflowing { border-color: #2c2e33; }
 
-/* PROTOTYPE: FullCalendar v7 classic theme recolored with the Sálvia tokens (scoped to .fc-salvia) */
-.fc-salvia {
-  --fc-classic-button: #fffdf9;
-  --fc-classic-button-border: #e8e1d6;
-  --fc-classic-button-strong: #5f7a61;
-  --fc-classic-button-strong-border: #5f7a61;
-  --fc-classic-button-foreground: #2d2a26;
-  --fc-classic-button-outline: #5f7a6155;
-  --fc-classic-primary: #5f7a61;
-  --fc-classic-background: #fffdf9;
-  --fc-classic-foreground: #2d2a26;
-  --fc-classic-muted-foreground: #7a7268;
-  --fc-classic-faint-foreground: #a8a29e;
-  --fc-classic-border: #eee8de;
-  --fc-classic-today: #fbe8d855;
-  --fc-classic-now: #c2541c;
-  --fc-classic-highlight: #e3ebe099;
-}

@@ -4,9 +4,11 @@ import { PrototypeSwitcher } from './PrototypeSwitcher'
 import VariantA from './variants/VariantA'
 import VariantC from './variants/VariantC'
 import VariantD from './variants/VariantD'
+import StyleGuide from './variants/StyleGuide'
 
 const VARIANTS = [
   { key: 'D', name: 'Sálvia, foco no dia' },
+  { key: 'T', name: 'Guia de estilo (tokens)' },
   { key: 'A', name: 'Sálvia, menu lateral' },
   { key: 'C', name: 'Escuro compacto (react-big-calendar)' },
 ]
@@ -23,6 +25,7 @@ export default function App() {
     <>
       {v === 'A' && <VariantA />}
       {v === 'D' && <VariantD />}
+      {v === 'T' && <StyleGuide />}
       {v === 'C' && <VariantC />}
       <PrototypeSwitcher variants={VARIANTS} current={v} onChange={change} />
     </>

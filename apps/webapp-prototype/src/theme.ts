@@ -1,37 +1,59 @@
-// PROTOTYPE design tokens: "Sálvia e terracota" (direction 4).
-// Sage is the main color, terracotta is a sparing accent, cream is the page.
-import { createTheme, type MantineColorsTuple } from '@mantine/core'
-import type { Status } from './data'
+// Mantine theme + CSS variables, generated from tokens.ts. No values are invented here.
+import { createTheme, type CSSVariablesResolver, type MantineColorsTuple } from '@mantine/core'
+import { color, font, fontSize, layout, palette, radius, space, status } from './tokens'
 
-const salvia: MantineColorsTuple = [
-  '#f2f5f1', '#e3ebe0', '#c7d6c3', '#a8bfa4', '#8aa787', '#72926f', '#5f7a61', '#4c634e', '#3b4f3c', '#2a392b',
-]
-const terracota: MantineColorsTuple = [
-  '#fdf3ec', '#fbe8d8', '#f5ccad', '#eeac7d', '#e48a50', '#d66a2e', '#c2541c', '#a04316', '#7f3514', '#5f2810',
-]
-
-export const SURFACE = {
-  page: '#faf7f2', // cream
-  card: '#fffdf9',
-  border: '#e8e1d6',
-  text: '#2d2a26',
-  muted: '#7a7268',
-}
-
-// Status colors: each one far from sage (main) and terracotta (accent).
-export const STATUS: Record<Status, { fg: string; bg: string; solid: string }> = {
-  pending: { fg: '#7a5a12', bg: '#f6ecd0', solid: '#c99a2e' }, // ochre
-  confirmed: { fg: '#2f5a3a', bg: '#dcebdc', solid: '#3f7a4f' }, // deep green, darker than sage
-  'no-show': { fg: '#8a2a2a', bg: '#f6dcdc', solid: '#a63d3d' }, // brick
-  cancelled: { fg: '#6b655d', bg: '#ece8e1', solid: '#a8a29e' }, // warm gray
-}
+const px = (n: number) => `${n}px`
+const tuple = (r: readonly string[]) => [...r] as unknown as MantineColorsTuple
 
 export const salviaTheme = createTheme({
-  colors: { salvia, terracota },
+  colors: { salvia: tuple(palette.salvia), terracota: tuple(palette.terracota), areia: tuple(palette.areia) },
   primaryColor: 'salvia',
   primaryShade: 6,
-  fontFamily: 'Inter, system-ui, sans-serif',
-  headings: { fontFamily: 'Fraunces, Georgia, serif', fontWeight: '500' },
+  black: color.text,
+  fontFamily: font.body,
+  headings: {
+    fontFamily: font.heading,
+    fontWeight: '500',
+    sizes: { h1: { fontSize: px(fontSize.h1) }, h2: { fontSize: px(fontSize.h2) }, h3: { fontSize: px(fontSize.h3) } },
+  },
+  fontSizes: { xs: px(fontSize.xs), sm: px(fontSize.sm), md: px(fontSize.md), lg: px(fontSize.lg), xl: px(fontSize.xl) },
+  spacing: { xs: px(space.xs), sm: px(space.sm), md: px(space.md), lg: px(space.lg), xl: px(space.xl) },
+  radius: { sm: px(radius.sm), md: px(radius.md), lg: px(radius.lg), xl: px(radius.pill) },
   defaultRadius: 'md',
-  black: SURFACE.text,
+  breakpoints: { sm: `${layout.mobileBreakpoint / 16}em` },
+  components: {
+    Button: { defaultProps: { radius: 'xl' } },
+    Badge: { defaultProps: { radius: 'xl' }, styles: { root: { textTransform: 'none', fontWeight: 500 } } },
+    Paper: { defaultProps: { radius: 'lg' }, styles: { root: { background: color.surface, border: `1px solid ${color.border}` } } },
+    TextInput: { defaultProps: { radius: 'md' } },
+  },
 })
+
+// Semantic tokens as CSS variables (--ao-*), plus FullCalendar's theme variables mapped onto them.
+export const cssVariablesResolver: CSSVariablesResolver = () => ({
+  variables: {
+    ...Object.fromEntries(Object.entries(color).map(([k, v]) => [`--ao-${k}`, v])),
+    ...Object.fromEntries(Object.entries(status).flatMap(([k, v]) => [[`--ao-status-${k}`, v.solid], [`--ao-status-${k}-bg`, v.bg], [`--ao-status-${k}-fg`, v.fg]])),
+    '--fc-classic-button': color.surface,
+    '--fc-classic-button-border': color.border,
+    '--fc-classic-button-strong': color.primary,
+    '--fc-classic-button-strong-border': color.primary,
+    '--fc-classic-button-foreground': color.text,
+    '--fc-classic-button-outline': color.focus,
+    '--fc-classic-primary': color.primary,
+    '--fc-classic-background': color.surface,
+    '--fc-classic-foreground': color.text,
+    '--fc-classic-muted-foreground': color.textMuted,
+    '--fc-classic-faint-foreground': color.textFaint,
+    '--fc-classic-border': palette.areia[2],
+    '--fc-classic-today': color.accentSoft,
+    '--fc-classic-now': color.accent,
+    '--fc-classic-highlight': color.primarySoft,
+  },
+  light: {},
+  dark: {},
+})
+
+// Compatibility exports used by the variants.
+export const SURFACE = { page: color.page, card: color.surface, border: color.border, text: color.text, muted: color.textMuted }
+export const STATUS = status
