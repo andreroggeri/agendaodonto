@@ -22,6 +22,20 @@ describe('AppShell', () => {
     expect(screen.queryByRole('navigation', { name: 'Menu' })).not.toBeInTheDocument()
   })
 
+  it('marks <html> as phone, so tap-target styles reach portals too', async () => {
+    mockScreen('phone')
+    renderApp()
+    await screen.findByRole('navigation', { name: 'Abas' })
+    expect(document.documentElement).toHaveAttribute('data-phone')
+  })
+
+  it('leaves <html> unmarked on a laptop', async () => {
+    mockScreen('laptop')
+    renderApp()
+    await screen.findByRole('navigation', { name: 'Menu' })
+    expect(document.documentElement).not.toHaveAttribute('data-phone')
+  })
+
   it('opens Agenda first and marks it as the current page', async () => {
     mockScreen('laptop')
     renderApp()

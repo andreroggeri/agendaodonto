@@ -67,7 +67,6 @@ function RenameForm({ plan, onDone }: { plan: DentalPlan; onDone: () => void }) 
       <TextInput
         aria-label={`Novo nome para ${plan.name}`}
         className={classes.grow}
-        classNames={{ input: classes.tap }}
         maxLength={NAME_MAX_LENGTH}
         autoComplete="off"
         ref={input}
@@ -76,10 +75,10 @@ function RenameForm({ plan, onDone }: { plan: DentalPlan; onDone: () => void }) 
         {...form.getInputProps('name')}
       />
       <div className={classes.renameActions}>
-        <Button type="submit" variant="light" className={classes.tap} loading={update.isPending}>
+        <Button type="submit" variant="light" loading={update.isPending}>
           Salvar
         </Button>
-        <Button variant="default" className={classes.tap} onClick={onDone}>
+        <Button variant="default" onClick={onDone}>
           Cancelar
         </Button>
       </div>

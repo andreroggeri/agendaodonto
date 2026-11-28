@@ -22,3 +22,28 @@ html {
 .ao-num {
   font-variant-numeric: tabular-nums;
 }
+
+/* Phone: touch-size tap targets on Mantine controls. <html data-phone> is set by AppShell, so this
+   also covers controls in portals (modals, Select and Menu dropdowns). */
+[data-phone] .mantine-Button-root {
+  --button-height: var(--ao-touch-target);
+}
+
+[data-phone] .mantine-ActionIcon-root {
+  --ai-size: var(--ao-touch-target);
+}
+
+[data-phone] .mantine-CloseButton-root {
+  --cb-size: var(--ao-touch-target);
+}
+
+[data-phone] .mantine-Input-input {
+  --input-height: var(--ao-touch-target);
+}
+
+[data-phone] .mantine-Combobox-option,
+[data-phone] .mantine-Menu-item {
+  display: flex;
+  align-items: center;
+  min-height: var(--ao-touch-target);
+}

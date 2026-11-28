@@ -33,7 +33,7 @@ export function DentalPlansScreen() {
         ) : plans.isError ? (
           <div className={classes.message} role="alert">
             <Text>Não foi possível carregar os convênios.</Text>
-            <Button variant="default" className={classes.tap} onClick={() => void plans.refetch()} loading={plans.isFetching}>
+            <Button variant="default" onClick={() => void plans.refetch()} loading={plans.isFetching}>
               Tentar de novo
             </Button>
           </div>
@@ -89,14 +89,13 @@ function AddDentalPlanForm() {
         <TextInput
           id="new-dental-plan"
           className={classes.grow}
-          classNames={{ input: classes.tap }}
           placeholder="Nome do convênio"
           maxLength={NAME_MAX_LENGTH}
           autoComplete="off"
           key={form.key('name')}
           {...form.getInputProps('name')}
         />
-        <Button type="submit" className={classes.tap} loading={create.isPending} leftSection={<Plus size={iconSize.md} aria-hidden />}>
+        <Button type="submit" loading={create.isPending} leftSection={<Plus size={iconSize.md} aria-hidden />}>
           Adicionar
         </Button>
       </div>

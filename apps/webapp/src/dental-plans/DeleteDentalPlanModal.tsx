@@ -4,7 +4,6 @@ import { parseApiErrors } from '../api/form-errors'
 import { useApiDentalPlansDestroy } from '../api/generated/endpoints'
 import type { DentalPlan } from '../api/generated/model'
 import { FormError } from '../components/FormError'
-import classes from './DentalPlans.module.css'
 import { useRefreshDentalPlans } from './queries'
 
 export function DeleteDentalPlanModal({ plan, onClose }: { plan: DentalPlan | null; onClose: () => void }) {
@@ -32,18 +31,17 @@ export function DeleteDentalPlanModal({ plan, onClose }: { plan: DentalPlan | nu
     }
   }
 
-  // Not in a portal, so the phone tap-target styles under the shell reach its buttons.
   return (
-    <Modal opened={plan !== null} onClose={close} title="Excluir convênio" centered withinPortal={false} withCloseButton={false}>
+    <Modal opened={plan !== null} onClose={close} title="Excluir convênio" centered withCloseButton={false}>
       <Text>
         Excluir <strong>{shown?.name}</strong>? Isso não pode ser desfeito.
       </Text>
       {error && <FormError message={error} />}
       <Group justify="flex-end" mt="lg" gap="sm">
-        <Button variant="default" className={classes.tap} onClick={close}>
+        <Button variant="default" onClick={close}>
           Cancelar
         </Button>
-        <Button color="var(--ao-danger)" className={classes.tap} loading={destroy.isPending} onClick={() => void confirm()}>
+        <Button color="var(--ao-danger)" loading={destroy.isPending} onClick={() => void confirm()}>
           Excluir
         </Button>
       </Group>

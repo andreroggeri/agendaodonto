@@ -85,16 +85,6 @@
   padding: var(--ao-space-xl) var(--ao-space-lg);
 }
 
-/* Phone: touch-size tap targets. AppShell marks the phone layout with data-phone. */
-:global([data-phone]) .tap {
-  --button-height: var(--ao-touch-target);
-  --input-height: var(--ao-touch-target);
-}
-
-:global([data-phone]) .icon {
-  --ai-size: var(--ao-touch-target);
-}
-
 :global([data-phone]) .renameActions {
   flex-basis: 100%;
 }
