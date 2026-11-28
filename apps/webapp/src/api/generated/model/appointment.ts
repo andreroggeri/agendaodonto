@@ -5,6 +5,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { AppointmentStatusEnum } from './appointmentStatusEnum';
+import type { Reminder } from './reminder';
 
 export interface Appointment {
   readonly id: number;
@@ -19,4 +20,5 @@ export interface Appointment {
      */
   duration?: number;
   status?: AppointmentStatusEnum;
+  readonly reminders: readonly Reminder[];
 }
