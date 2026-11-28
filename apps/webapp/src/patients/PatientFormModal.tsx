@@ -1,6 +1,7 @@
 import { Button, Group, Modal, Radio, Select, TextInput } from '@mantine/core'
 import { useForm } from '@mantine/form'
 import { useMediaQuery } from '@mantine/hooks'
+import { useState } from 'react'
 import { useApiDentalPlansList, useApiPatientsCreate, useApiPatientsPartialUpdate } from '../api/generated/endpoints'
 import type { Patient, PatientRequest } from '../api/generated/model'
 import { SexEnum } from '../api/generated/model'
@@ -16,7 +17,10 @@ export type PatientFormTarget = Patient | 'new' | null
 
 export function PatientFormModal({ target, onClose }: { target: PatientFormTarget; onClose: () => void }) {
   const phone = useMediaQuery(media.phone, false, { getInitialValueInEffect: false })
-  const editing = target !== null && target !== 'new'
+  // Keep the last Patient on screen while the dialog fades out after `target` turns null.
+  const [shown, setShown] = useState(target)
+  if (target !== null && target !== shown) setShown(target)
+  const editing = shown !== null && shown !== 'new'
   return (
     <Modal
       opened={target !== null}
@@ -26,7 +30,7 @@ export function PatientFormModal({ target, onClose }: { target: PatientFormTarge
       centered
     >
       {/* Keyed so the form starts fresh for each Patient. */}
-      {target !== null && <PatientForm key={editing ? target.id : 'new'} patient={editing ? target : null} onDone={onClose} />}
+      {shown !== null && <PatientForm key={editing ? shown.id : 'new'} patient={editing ? shown : null} onDone={onClose} />}
     </Modal>
   )
 }
