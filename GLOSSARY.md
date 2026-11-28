@@ -17,5 +17,9 @@ A booked time slot for a Patient with the Dentist.
 _Avoid_: Schedule, booking, consultation
 
 **Reminder**:
-The WhatsApp message sent to a Patient ahead of an Appointment.
+A WhatsApp message sent to a Patient ahead of an Appointment. One Appointment can have several.
 _Avoid_: Notification, alert
+
+**Reminder rule**:
+A setting that says when a Reminder goes out (how long before the Appointment) and what it says. Every Appointment gets one Reminder per Reminder rule.
+_Avoid_: Notification setting, schedule
