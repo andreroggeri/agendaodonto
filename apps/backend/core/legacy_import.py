@@ -273,6 +273,9 @@ def _merge_line(row, group, count):
     for name, source_id in (("plan", row["plan_from"]), ("card_number", row["card_from"])):
         if source_id is not None and source_id != row["id"]:
             line += f"; {name} from #{source_id}"
+    dropped = sorted({p["card_number"] for p in group if p["card_number"] and p["plan"] not in (row["plan"], None)})
+    if dropped:
+        line += f"; card_number dropped ({', '.join(dropped)}, other plan)"
     return line
 
 

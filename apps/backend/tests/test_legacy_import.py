@@ -201,8 +201,10 @@ def test_report(run_import):
     assert "check by hand" not in next(line for line in fixed.splitlines() if "#8:" in line)
     assert "check by hand" in next(line for line in fixed.splitlines() if "#16:" in line)
     assert "kept #2 (2 appointments), merged #1 (1 appointments); plan from #1; card_number from #1" in report
-    assert "Gil Nunes +5511933332222: kept #13 (2 appointments), merged #14 (0 appointments);" in report
-    assert "plan differed (amil, interodonto), kept amil" in report
+    assert (
+        "Gil Nunes +5511933332222: kept #13 (2 appointments), merged #14 (0 appointments);"
+        " plan differed (amil, interodonto), kept amil; card_number dropped (X9, other plan)"
+    ) in report
     assert "card_number from #14" not in report
     assert "appointment #6: 0 -> 5 min" in report
     assert "appointment #13: 9 -> pending" in report
