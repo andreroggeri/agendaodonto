@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { DentalPlan } from '../api/generated/model'
 import { fakeApi } from '../test/fake-api'
 import { mockScreen, renderApp } from '../test/render'
@@ -45,8 +45,6 @@ async function shownPlans() {
     .getAllByRole('listitem')
     .map((item) => item.textContent)
 }
-
-afterEach(() => vi.unstubAllGlobals())
 
 describe.each(['laptop', 'phone'] as const)('Convênios screen (%s)', (kind) => {
   function open() {

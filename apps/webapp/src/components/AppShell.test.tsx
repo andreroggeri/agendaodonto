@@ -1,11 +1,9 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { mockScreen, renderApp } from '../test/render'
 
 const LABELS = ['Agenda', 'Pacientes', 'Convênios', 'Lembretes', 'WhatsApp']
-
-afterEach(() => vi.unstubAllGlobals())
 
 describe('AppShell', () => {
   it('shows the top nav on a laptop', async () => {

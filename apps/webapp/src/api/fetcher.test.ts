@@ -26,7 +26,6 @@ beforeEach(async () => {
 
 afterEach(() => {
   vi.useRealTimers()
-  vi.unstubAllGlobals()
   reload.mockReset()
 })
 
