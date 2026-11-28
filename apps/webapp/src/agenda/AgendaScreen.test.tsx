@@ -12,7 +12,7 @@ const NOW = at(10)
 const PATIENTS: Patient[] = [
   { id: 1, name: 'Paciente Alfa', phone: '+5511911110001', sex: 'F', dental_plan: null, dental_plan_name: null, card_number: '' },
   { id: 2, name: 'Paciente Beta', phone: '+5511911110002', sex: 'M', dental_plan: null, dental_plan_name: null, card_number: '' },
-  { id: 3, name: 'Paciente Gama', phone: '+5511911110003', sex: 'F', dental_plan: null, dental_plan_name: null, card_number: '' },
+  { id: 3, name: 'Paciente Gama', phone: '+5511911110003', sex: 'F', dental_plan: 1, dental_plan_name: 'Plano Teste', card_number: '' },
 ]
 
 const appointment = (id: number, patientId: number, start: Date, extra: Partial<Appointment> = {}): Appointment => {
@@ -22,6 +22,7 @@ const appointment = (id: number, patientId: number, start: Date, extra: Partial<
     patient: patient.id,
     patient_name: patient.name,
     patient_phone: patient.phone,
+    patient_dental_plan_name: patient.dental_plan_name,
     start: start.toISOString(),
     duration: 30,
     status: 'pending',
@@ -37,7 +38,12 @@ function fakeAgenda(initial: Appointment[], { failSave }: { failSave?: [number, 
   const withPatient = (data: Partial<AppointmentRequest>, base: Partial<Appointment> = {}): Appointment => {
     const merged = { ...base, ...data } as Appointment
     const patient = PATIENTS.find((p) => p.id === merged.patient)!
-    return { ...merged, patient_name: patient.name, patient_phone: patient.phone }
+    return {
+      ...merged,
+      patient_name: patient.name,
+      patient_phone: patient.phone,
+      patient_dental_plan_name: patient.dental_plan_name,
+    }
   }
   const calls = fakeApi({
     'GET /api/appointments/': ({ query }) => {
@@ -102,9 +108,26 @@ describe('Agenda, today cards', () => {
       '10:30, Paciente Alfa',
       '15:00, Paciente Alfa',
     ])
-    expect(within(cards[0]).getByText('Próximo, às 11:00')).toBeInTheDocument()
+    expect(within(cards[0]).getByText('Próximo, às 11:00').parentElement).toHaveTextContent(
+      'Próximo, às 11:00 · 30 min · Plano Teste',
+    )
     expect(within(cards[0]).getByText('Confirmada')).toBeInTheDocument()
     expect(within(cards[2]).getByText('Cancelada')).toBeInTheDocument()
+  })
+
+  it('runs in the practice timezone', () => {
+    expect(NOW.getTimezoneOffset()).toBe(180)
+  })
+
+  it('uses local midnight for today: late tonight is in, late last night is out', async () => {
+    mockScreen('laptop')
+    // 22:30 tonight is 01:30 UTC tomorrow; 23:30 last night is 02:30 UTC today.
+    fakeAgenda([appointment(1, 1, at(22, 30)), appointment(2, 2, at(23, 30, 1))])
+    renderApp()
+
+    const cards = await todayCards()
+
+    expect(cards.map((card) => card.getAttribute('aria-label'))).toEqual(['22:30, Paciente Alfa'])
   })
 
   it('says so when there is nothing today', async () => {
@@ -172,8 +195,8 @@ describe('Agenda, week calendar', () => {
       .filter((u) => u.pathname === '/api/appointments/')
       .map((u) => [new Date(u.searchParams.get('start__gte')!), new Date(u.searchParams.get('start__lt')!)])
     const week = ranges.find(([from, to]) => to.getTime() - from.getTime() > 2 * 86_400_000)!
-    // Monday 30 November to the end of Saturday 5 December: Sundays are hidden.
-    expect(week).toEqual([new Date(2026, 10, 30), new Date(2026, 11, 6)])
+    // Monday 30 November to Monday 7 December: the whole week, hidden Sunday included.
+    expect(week).toEqual([new Date(2026, 10, 30), new Date(2026, 11, 7)])
   })
 
   it('shows the week as events and opens one to edit', async () => {
@@ -189,6 +212,20 @@ describe('Agenda, week calendar', () => {
 
     const dialog = await screen.findByRole('dialog', { name: 'Editar consulta' })
     expect(within(dialog).getByLabelText('Data')).toHaveValue('2026-12-03')
+  })
+
+  it('draws Appointments outside 07:00–20:00 and on Sunday', async () => {
+    mockScreen('laptop')
+    fakeAgenda([
+      appointment(1, 1, at(20, 30, 3)),
+      appointment(2, 2, at(6, 30, 4)),
+      appointment(3, 3, at(10, 0, 6)), // Sunday
+    ])
+    renderApp()
+
+    expect(await screen.findByRole('button', { name: /Paciente Alfa/ })).toHaveTextContent('20:30 – 21:00')
+    expect(screen.getByRole('button', { name: /Paciente Beta/ })).toHaveTextContent('06:30 – 07:00')
+    expect(screen.getByRole('button', { name: /Paciente Gama/ })).toHaveTextContent('10:00 – 10:30')
   })
 })
 
@@ -268,6 +305,34 @@ describe('Agenda, Appointment form', () => {
       path: '/api/appointments/1/',
       body: { patient: 1, start: at(14, 30).toISOString(), duration: 30, status: 'pending' },
     })
+  })
+
+  it('keeps the chosen Patient when a new search does not list them', async () => {
+    mockScreen('laptop')
+    const calls = fakeAgenda([appointment(1, 1, at(11))])
+    renderApp()
+
+    const [card] = await todayCards()
+    await userEvent.click(within(card).getByRole('button', { name: 'Editar consulta de Paciente Alfa' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Editar consulta' })
+    const picker = within(dialog).getByRole('combobox', { name: 'Paciente' })
+    await userEvent.clear(picker)
+    await userEvent.type(picker, 'Beta')
+    // The server finds only Beta; the chosen Patient stays listed first.
+    await waitFor(() =>
+      expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
+        expect.stringContaining('Paciente Alfa'),
+        expect.stringContaining('Paciente Beta'),
+      ]),
+    )
+    // Close the list and leave the field without choosing.
+    await userEvent.keyboard('{Escape}')
+    await userEvent.tab()
+
+    await waitFor(() => expect(picker).toHaveValue('Paciente Alfa'))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(calls).toContainEqual(expect.objectContaining({ method: 'PATCH', body: expect.objectContaining({ patient: 1 }) }))
   })
 
   it('puts server field errors under their fields', async () => {

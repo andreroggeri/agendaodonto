@@ -9,7 +9,7 @@ from .serializers import AppointmentSerializer
 
 
 class AppointmentViewSet(viewsets.ModelViewSet):
-    queryset = Appointment.objects.select_related("patient").prefetch_related("reminders__rule")
+    queryset = Appointment.objects.select_related("patient__dental_plan").prefetch_related("reminders__rule")
     serializer_class = AppointmentSerializer
     filterset_class = AppointmentFilter
     # Not paginated: the Agenda always asks for a date range, and a week holds a few dozen.

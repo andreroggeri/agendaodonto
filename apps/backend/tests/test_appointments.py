@@ -5,6 +5,7 @@ import pytest
 from django.db.models import ProtectedError
 
 from appointments.models import Appointment
+from dental_plans.models import DentalPlan
 from patients.models import Patient
 
 pytestmark = pytest.mark.django_db
@@ -49,11 +50,20 @@ class TestList:
             "patient": patient.pk,
             "patient_name": "Paciente Alfa",
             "patient_phone": "+5511911112222",
+            "patient_dental_plan_name": None,
             "start": "2026-12-01T08:30:00-03:00",
             "duration": 60,
             "status": "confirmed",
             "reminders": [],
         }
+
+    def test_includes_the_patients_dental_plan_name(self, api):
+        patient = make_patient()
+        patient.dental_plan = DentalPlan.objects.create(name="Plano Teste")
+        patient.save()
+        make_appointment(patient)
+
+        assert api.get(LIST_URL).json()[0]["patient_dental_plan_name"] == "Plano Teste"
 
     def test_is_not_paginated(self, api):
         make_appointment()
@@ -212,3 +222,21 @@ class TestAuth:
 
     def test_other_email_is_rejected(self, client):
         assert client.get(LIST_URL, headers={"Remote-Email": "someone@example.com"}).status_code == 403
+
+
+class TestAdmin:
+    def test_lists_appointments(self, client, as_dentist):
+        make_appointment()
+
+        assert client.get("/admin/appointments/appointment/", headers=as_dentist).status_code == 200
+
+    def test_cannot_add_or_change(self, client, as_dentist):
+        appointment = make_appointment()
+
+        assert client.get("/admin/appointments/appointment/add/", headers=as_dentist).status_code == 403
+        response = client.post(
+            f"/admin/appointments/appointment/{appointment.pk}/change/", {"status": "cancelled"}, headers=as_dentist
+        )
+        assert response.status_code == 403
+        appointment.refresh_from_db()
+        assert appointment.status == "pending"

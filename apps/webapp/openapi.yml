@@ -513,6 +513,10 @@ components:
         patient_phone:
           type: string
           readOnly: true
+        patient_dental_plan_name:
+          type: string
+          readOnly: true
+          nullable: true
         start:
           type: string
           format: date-time
@@ -531,6 +535,7 @@ components:
       required:
       - id
       - patient
+      - patient_dental_plan_name
       - patient_name
       - patient_phone
       - reminders

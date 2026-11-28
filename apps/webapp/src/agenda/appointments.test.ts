@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Appointment } from '../api/generated/model'
 import { status as statusTokens } from '../tokens'
-import { movedTimes, nextSlot, toCalendarEvent, todaySchedule } from './appointments'
+import { calendarBounds, movedTimes, nextSlot, toCalendarEvent, todaySchedule } from './appointments'
 
 // Local times on Wednesday 2 December 2026.
 const at = (hour: number, minute = 0) => new Date(2026, 11, 2, hour, minute)
@@ -11,6 +11,7 @@ const appointment = (id: number, start: Date, extra: Partial<Appointment> = {}):
   patient: 1,
   patient_name: `Paciente ${id}`,
   patient_phone: '+5511900000000',
+  patient_dental_plan_name: null,
   start: start.toISOString(),
   duration: 30,
   status: 'pending',
@@ -97,5 +98,35 @@ describe('nextSlot', () => {
     [at(10, 50), at(11)],
   ])('from %s is %s', (now, slot) => {
     expect(nextSlot(now)).toEqual(slot)
+  })
+})
+
+describe('calendarBounds', () => {
+  const day = (date: number, hour: number, minute = 0) => new Date(2026, 11, date, hour, minute)
+
+  it('is 07:00–20:00 without Sundays by default', () => {
+    expect(calendarBounds([appointment(1, at(9))])).toEqual({
+      slotMinTime: '07:00:00',
+      slotMaxTime: '20:00:00',
+      hiddenDays: [0],
+    })
+  })
+
+  it('starts earlier for an early Appointment', () => {
+    expect(calendarBounds([appointment(1, at(6, 30))]).slotMinTime).toBe('06:00:00')
+  })
+
+  it('ends later for an Appointment at or past 20:00', () => {
+    expect(calendarBounds([appointment(1, at(20, 30))]).slotMaxTime).toBe('21:00:00')
+    expect(calendarBounds([appointment(1, at(19, 45))]).slotMaxTime).toBe('21:00:00')
+  })
+
+  it('stops at midnight for an Appointment that runs past it', () => {
+    expect(calendarBounds([appointment(1, at(23, 30), { duration: 60 })]).slotMaxTime).toBe('24:00:00')
+  })
+
+  it('shows Sunday when an Appointment falls on one', () => {
+    // 6 December 2026 is a Sunday.
+    expect(calendarBounds([appointment(1, day(6, 10))]).hiddenDays).toEqual([])
   })
 })

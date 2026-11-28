@@ -11,13 +11,13 @@ import { keepPreviousData } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { useApiAppointmentsList, useApiAppointmentsPartialUpdate } from '../api/generated/endpoints'
 import type { Appointment } from '../api/generated/model'
-import { minutesBetween, movedTimes, toCalendarEvent } from './appointments'
+import { calendarBounds, minutesBetween, movedTimes, toCalendarEvent } from './appointments'
 import classes from './Agenda.module.css'
 import { useRefreshAppointments } from './queries'
 
 const PLUGINS = [timeGridPlugin, interactionPlugin, classicTheme]
 const TOOLBAR = { left: 'prev,next today', center: 'title', right: 'timeGridDay,timeGridWeek' }
-const SUNDAY = 0
+const MONDAY = 1
 const SNAP_MINUTES = 15
 
 type Props = {
@@ -40,10 +40,13 @@ export function WeekCalendar({ onCreate, onEdit }: Props) {
     () => (appointments.data ?? []).map((a) => toCalendarEvent(a, classes.cancelledEvent)),
     [appointments.data],
   )
+  const bounds = useMemo(() => calendarBounds(appointments.data ?? []), [appointments.data])
 
+  // The whole week (or day), Sunday included even while hidden, so a Sunday Appointment is
+  // loaded and makes Sunday show.
   const onDatesSet = (info: DatesSetInfo) => {
-    const start = info.start.toISOString()
-    const end = info.end.toISOString()
+    const start = info.view.currentStart.toISOString()
+    const end = info.view.currentEnd.toISOString()
     if (start !== range?.start || end !== range?.end) setRange({ start, end })
   }
 
@@ -72,9 +75,8 @@ export function WeekCalendar({ onCreate, onEdit }: Props) {
         locale={ptBr}
         initialView="timeGridWeek"
         headerToolbar={TOOLBAR}
-        hiddenDays={[SUNDAY]}
-        slotMinTime="07:00:00"
-        slotMaxTime="20:00:00"
+        firstDay={MONDAY}
+        {...bounds}
         snapDuration={{ minutes: SNAP_MINUTES }}
         allDaySlot={false}
         nowIndicator
