@@ -251,6 +251,7 @@ describe.each(['laptop', 'phone'] as const)('Lembretes screen (%s)', (kind) => {
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }))
 
     expect(await screen.findByText('A antecedência vai de 1 minuto a 30 dias.')).toBeInTheDocument()
+    expect(received.previews).toEqual([])
     expect(received.created).toEqual([])
   })
 })
