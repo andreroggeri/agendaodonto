@@ -1,6 +1,7 @@
 import pytest
 
 DENTIST_EMAIL = "dentist@example.com"
+OTHER_EMAIL = "andre@example.com"
 SERVICE_TOKEN = "test-service-token"
 WEBAPP_ORIGIN = "http://localhost:5173"
 
@@ -17,6 +18,11 @@ def _plain_static_storage(settings):
 @pytest.fixture
 def as_dentist():
     return {"Remote-Email": DENTIST_EMAIL}
+
+
+@pytest.fixture
+def as_other_user():
+    return {"Remote-Email": OTHER_EMAIL}
 
 
 @pytest.fixture

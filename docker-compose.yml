@@ -6,7 +6,6 @@ x-backend: &backend
     DJANGO_SECRET_KEY: dev-only-not-secret
     DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,backend
     DJANGO_CSRF_TRUSTED_ORIGINS: http://localhost:8000
-    DENTIST_EMAIL: dentist@example.com
     SERVICE_TOKEN: dev-only-service-token
     WEBAPP_ORIGIN: http://localhost:5173
     POSTGRES_HOST: postgres
