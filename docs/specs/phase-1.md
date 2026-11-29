@@ -24,7 +24,7 @@ From [Which current features make it into Phase 1?](https://github.com/andrerogg
 
 **Screens:** Agenda (Appointments), Patients, Dental plans, Settings, WhatsApp. Nothing else.
 
-**Out (later phases):** Treatment requests, Finance, charts and stats, patient records, AI replies, the chatbot. Also out: more than one dentist, other logins, the official WhatsApp Business API, any stopgap fix of the old system.
+**Out (later phases):** Treatment requests, Finance, charts and stats, patient records, AI replies, the chatbot. Also out: more than one dentist, other user roles, the official WhatsApp Business API, any stopgap fix of the old system.
 
 ## Reminder behaviour
 

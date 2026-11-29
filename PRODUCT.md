@@ -16,7 +16,7 @@ Decided on the wayfinding map ("Map: Revive Agenda Odonto", issue 191), not yet 
 
 ## Users
 
-One user: the Dentist, Dra. Luana Elisa Doretto Campos. She runs her own single-dentist practice. There are no other logins (no receptionist, no admin role). André sets up and maintains the system but is not a day-to-day user.
+One user: the Dentist, Dra. Luana Elisa Doretto Campos. She runs her own single-dentist practice. There are no other roles (no receptionist, no admin role). André also has a login with the same access, for maintenance; he is not a day-to-day user.
 
 Her job in the app is to keep her Appointment book right and make sure Patients show up: see today's Patients, book and move Appointments, mark each one confirmed, no-show or cancelled, and trust that the WhatsApp Reminders go out.
 

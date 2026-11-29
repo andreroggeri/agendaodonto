@@ -10,6 +10,7 @@ _Avoid_: Owner, account
 
 **User**:
 Anyone tinyauth lets in (the Dentist, André). All Users see the same practice.
+_Avoid_: Account, login
 
 **Patient**:
 A person treated by the Dentist, reached through WhatsApp.
