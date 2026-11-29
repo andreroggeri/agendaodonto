@@ -197,8 +197,10 @@ describe('Convênios screen states', () => {
     mockScreen('laptop')
     const detail = 'Este convênio tem 2 pacientes. Troque o convênio desses pacientes antes de excluir.'
     server.use(
-      http.get('/api/dental-plans/', () => HttpResponse.json([{ id: 1, name: 'Plano Teste' }])),
-      http.delete('/api/dental-plans/:id/', () => HttpResponse.json({ detail }, { status: 409 })),
+      http.get<PathParams, never, DentalPlan[]>('/api/dental-plans/', () => HttpResponse.json([{ id: 1, name: 'Plano Teste' }])),
+      http.delete<{ id: string }, never, ErrorDetail>('/api/dental-plans/:id/', () =>
+        HttpResponse.json({ detail }, { status: 409 }),
+      ),
     )
     renderApp('/convenios')
 
