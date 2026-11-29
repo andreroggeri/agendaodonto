@@ -5,8 +5,12 @@ A practice-management system for a single dentist: her patients, their appointme
 ## Language
 
 **Dentist**:
-The one person who uses the system and owns the practice. There is exactly one.
-_Avoid_: User, owner, account
+The person who owns the practice. There is exactly one.
+_Avoid_: Owner, account
+
+**User**:
+Anyone tinyauth lets in (the Dentist, André). All Users see the same practice.
+_Avoid_: Account, login
 
 **Patient**:
 A person treated by the Dentist, reached through WhatsApp.

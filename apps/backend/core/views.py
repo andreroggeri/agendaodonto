@@ -24,7 +24,7 @@ class MeSerializer(serializers.Serializer):
 
 
 class MeView(APIView):
-    """The signed-in Dentist."""
+    """The signed-in user."""
 
     @extend_schema(responses=MeSerializer)
     def get(self, request):
@@ -33,7 +33,7 @@ class MeView(APIView):
 
 @extend_schema(exclude=True)  # the schema is for the webapp; it can't call these
 class InternalAPIView(APIView):
-    """Base for /internal/ endpoints: service token only, never the Dentist header."""
+    """Base for /internal/ endpoints: service token only, never the Remote-Email header."""
 
     authentication_classes = [ServiceTokenAuthentication]
     permission_classes = [IsAuthenticated]

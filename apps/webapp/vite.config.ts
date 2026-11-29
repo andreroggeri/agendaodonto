@@ -5,7 +5,7 @@ import { defineConfig } from 'vite'
 
 // The Django dev server (docker compose or `manage.py runserver`).
 const apiTarget = process.env.API_PROXY_TARGET ?? 'http://localhost:8000'
-// Stands in for tinyauth in dev. Matches DENTIST_EMAIL in the root docker-compose.yml.
+// Stands in for tinyauth in dev. Any email works; the backend creates the user on first request.
 const devRemoteEmail = process.env.DEV_REMOTE_EMAIL ?? 'dentist@example.com'
 
 export default defineConfig({

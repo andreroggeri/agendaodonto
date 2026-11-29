@@ -258,5 +258,10 @@ class TestAuth:
         assert response.status_code == 401
         assert not Patient.objects.exists()
 
-    def test_other_email_is_rejected(self, client):
-        assert client.get(LIST_URL, headers={"Remote-Email": "someone@example.com"}).status_code == 403
+    def test_any_user_sees_the_shared_patients(self, client, as_other_user):
+        make_patient(name="Paciente Teste")
+
+        response = client.get(LIST_URL, headers=as_other_user)
+
+        assert response.status_code == 200
+        assert names(response) == ["Paciente Teste"]

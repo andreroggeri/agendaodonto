@@ -1,19 +1,22 @@
-"""Auth for a single-user app behind tinyauth.
+"""Auth behind tinyauth.
 
-- The Dentist: tinyauth puts her email in the `Remote-Email` header. Django trusts it
-  and maps it to the one Dentist user (settings.DENTIST_EMAIL). Any other email is
-  rejected. Used by the API (DRF) and by Django admin (middleware + backend).
+- Users: tinyauth puts the signed-in email in the `Remote-Email` header. Django trusts
+  any email tinyauth sends and creates the user on first request. tinyauth's allowlist
+  is the only access control. Every user is a superuser; all see the same practice.
+  Used by the API (DRF) and by Django admin (middleware + backend).
 - Messaging: sends `Authorization: Bearer <SERVICE_TOKEN>`, accepted only on
   /internal/ endpoints.
 
-Anyone who reaches Django without the proxy can fake the header, so the network
-must only let Traefik and messaging reach Django.
+Anyone who reaches Django without the proxy can send any email and gets full access,
+so the network must only let Traefik and messaging reach Django.
 """
 
 import hmac
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
 from django.contrib.auth.backends import RemoteUserBackend
 from django.contrib.auth.middleware import RemoteUserMiddleware
 from rest_framework import authentication, exceptions
@@ -25,14 +28,20 @@ def normalize_email(email):
     return (email or "").strip().lower()
 
 
-def get_dentist(email):
-    """Return the Dentist user if `email` is the Dentist's, creating her on first use."""
-    dentist_email = normalize_email(settings.DENTIST_EMAIL)  # required, never empty
-    if normalize_email(email) != dentist_email:
+def get_or_create_user(email):
+    """Return the active user for `email`, creating it on first use. None if invalid."""
+    email = normalize_email(email)
+    User = get_user_model()
+    max_length = User._meta.get_field(User.USERNAME_FIELD).max_length
+    try:
+        validate_email(email)
+    except ValidationError:
         return None
-    user, created = get_user_model().objects.get_or_create(
-        username=dentist_email,
-        defaults={"email": dentist_email, "is_staff": True, "is_superuser": True},
+    if len(email) > max_length:
+        return None
+    user, created = User.objects.get_or_create(
+        username=email,
+        defaults={"email": email, "is_staff": True, "is_superuser": True},
     )
     if created:
         user.set_unusable_password()
@@ -41,15 +50,15 @@ def get_dentist(email):
 
 
 class RemoteEmailAuthentication(authentication.BaseAuthentication):
-    """DRF: authenticate the Dentist from the `Remote-Email` header."""
+    """DRF: authenticate the user from the `Remote-Email` header."""
 
     def authenticate(self, request):
         email = normalize_email(request.META.get(REMOTE_EMAIL_META_KEY))
         if not email:
             return None  # 401
-        user = get_dentist(email)
+        user = get_or_create_user(email)
         if user is None:
-            raise exceptions.PermissionDenied("This email is not allowed.")
+            raise exceptions.PermissionDenied("Invalid or deactivated user.")
         return (user, None)
 
     def authenticate_header(self, request):
@@ -57,10 +66,10 @@ class RemoteEmailAuthentication(authentication.BaseAuthentication):
 
 
 class RemoteEmailBackend(RemoteUserBackend):
-    """Django admin: log the Dentist in from the `Remote-Email` header."""
+    """Django admin: log the user in from the `Remote-Email` header."""
 
     def authenticate(self, request, remote_user):
-        return get_dentist(remote_user)
+        return get_or_create_user(remote_user)
 
     def clean_username(self, username):
         return normalize_email(username)

@@ -93,8 +93,13 @@ class TestRulesApi:
         assert response.status_code == 400
         assert "message" in response.json()
 
-    def test_rejects_other_emails(self, client):
-        assert client.get(RULES_URL, headers={"Remote-Email": "someone@example.com"}).status_code == 403
+    def test_any_user_sees_the_shared_rules(self, client, as_other_user):
+        rule = make_rule()
+
+        response = client.get(RULES_URL, headers=as_other_user)
+
+        assert response.status_code == 200
+        assert [r["id"] for r in response.json()] == [rule.pk]
 
 
 class TestNewRule:

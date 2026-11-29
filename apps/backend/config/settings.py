@@ -27,8 +27,6 @@ SECRET_KEY = required_env("DJANGO_SECRET_KEY")
 DEBUG = env_bool("DJANGO_DEBUG")
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS")
 
-# The one Dentist. tinyauth sends her email in the Remote-Email header.
-DENTIST_EMAIL = required_env("DENTIST_EMAIL")
 # Shared token for messaging -> Django calls on /internal/ endpoints.
 SERVICE_TOKEN = required_env("SERVICE_TOKEN")
 
