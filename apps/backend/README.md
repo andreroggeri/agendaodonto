@@ -79,7 +79,7 @@ Run everything on your own machine. Ports below are free examples; 5432 is often
    ```sh
    POSTGRES_HOST_PORT=55498 docker compose up -d postgres   # from the repo root
    cd apps/backend
-   export DJANGO_SECRET_KEY=local DENTIST_EMAIL=dentist@example.com SERVICE_TOKEN=local \
+   export DJANGO_SECRET_KEY=local SERVICE_TOKEN=local \
      POSTGRES_PORT=55498 POSTGRES_PASSWORD=agendaodonto
    uv run python manage.py migrate
    uv run python manage.py import_legacy --skip-dentist-email TEST_DENTIST_EMAIL
