@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { Placeholder } from '../components/Placeholder'
+import { AgendaScreen } from '../agenda/AgendaScreen'
 
 export const Route = createFileRoute('/')({
-  component: () => <Placeholder title="Agenda" />,
+  component: AgendaScreen,
 })

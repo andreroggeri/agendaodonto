@@ -9,6 +9,7 @@ api_patterns = [
     path("schema/", SpectacularAPIView.as_view(), name="schema"),
     path("", include("dental_plans.urls")),
     path("", include("patients.urls")),
+    path("", include("appointments.urls")),
 ]
 
 internal_patterns = [

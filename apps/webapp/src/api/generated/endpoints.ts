@@ -24,11 +24,15 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  ApiAppointmentsListParams,
   ApiPatientsListParams,
+  Appointment,
+  AppointmentRequest,
   DentalPlan,
   DentalPlanRequest,
   Me,
   PaginatedPatientList,
+  PatchedAppointmentRequest,
   PatchedDentalPlanRequest,
   PatchedPatientRequest,
   Patient,
@@ -77,6 +81,407 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getApiAppointmentsListUrl = (params?: ApiAppointmentsListParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/appointments/?${stringifiedParams}` : `/api/appointments/`
+}
+
+export const apiAppointmentsList = async (params?: ApiAppointmentsListParams, options?: Parameters<typeof apiFetch>[1]): Promise<Appointment[]> => {
+
+  return apiFetch<Appointment[]>(getApiAppointmentsListUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getApiAppointmentsListQueryKey = (params?: ApiAppointmentsListParams,) => {
+    return [
+    `/api/appointments/`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getApiAppointmentsListQueryOptions = <TData = Awaited<ReturnType<typeof apiAppointmentsList>>, TError = ErrorType<unknown>>(params?: ApiAppointmentsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiAppointmentsList>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getApiAppointmentsListQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof apiAppointmentsList>>> = ({ signal }) => apiAppointmentsList(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof apiAppointmentsList>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ApiAppointmentsListQueryResult = NonNullable<Awaited<ReturnType<typeof apiAppointmentsList>>>
+export type ApiAppointmentsListQueryError = ErrorType<unknown>
+
+
+export function useApiAppointmentsList<TData = Awaited<ReturnType<typeof apiAppointmentsList>>, TError = ErrorType<unknown>>(
+ params: undefined |  ApiAppointmentsListParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiAppointmentsList>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof apiAppointmentsList>>,
+          TError,
+          Awaited<ReturnType<typeof apiAppointmentsList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useApiAppointmentsList<TData = Awaited<ReturnType<typeof apiAppointmentsList>>, TError = ErrorType<unknown>>(
+ params?: ApiAppointmentsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiAppointmentsList>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof apiAppointmentsList>>,
+          TError,
+          Awaited<ReturnType<typeof apiAppointmentsList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useApiAppointmentsList<TData = Awaited<ReturnType<typeof apiAppointmentsList>>, TError = ErrorType<unknown>>(
+ params?: ApiAppointmentsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiAppointmentsList>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useApiAppointmentsList<TData = Awaited<ReturnType<typeof apiAppointmentsList>>, TError = ErrorType<unknown>>(
+ params?: ApiAppointmentsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiAppointmentsList>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getApiAppointmentsListQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getApiAppointmentsCreateUrl = () => {
+
+
+
+
+  return `/api/appointments/`
+}
+
+export const apiAppointmentsCreate = async (appointmentRequest: AppointmentRequest, options?: Parameters<typeof apiFetch>[1]): Promise<Appointment> => {
+
+  return apiFetch<Appointment>(getApiAppointmentsCreateUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(appointmentRequest)
+  }
+);}
+
+
+
+
+
+export const getApiAppointmentsCreateMutationKey = () => ['apiAppointmentsCreate'] as const;
+
+export const getApiAppointmentsCreateMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiAppointmentsCreate>>, TError,ApiAppointmentsCreateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof apiAppointmentsCreate>>, TError,ApiAppointmentsCreateMutationVariables, TContext> => {
+
+const mutationKey = getApiAppointmentsCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof apiAppointmentsCreate>>, ApiAppointmentsCreateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  apiAppointmentsCreate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApiAppointmentsCreateMutationResult = NonNullable<Awaited<ReturnType<typeof apiAppointmentsCreate>>>
+    export type ApiAppointmentsCreateMutationBody = BodyType<AppointmentRequest>
+    export type ApiAppointmentsCreateMutationError = ErrorType<unknown>
+    export type ApiAppointmentsCreateMutationVariables = {data: BodyType<AppointmentRequest>}
+
+    export const useApiAppointmentsCreate = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiAppointmentsCreate>>, TError,ApiAppointmentsCreateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof apiAppointmentsCreate>>,
+        TError,
+        ApiAppointmentsCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApiAppointmentsCreateMutationOptions(options), queryClient);
+    }
+
+export const getApiAppointmentsRetrieveUrl = (id: number,) => {
+
+
+
+
+  return `/api/appointments/${id}/`
+}
+
+export const apiAppointmentsRetrieve = async (id: number, options?: Parameters<typeof apiFetch>[1]): Promise<Appointment> => {
+
+  return apiFetch<Appointment>(getApiAppointmentsRetrieveUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getApiAppointmentsRetrieveQueryKey = (id: number,) => {
+    return [
+    `/api/appointments/${id}/`
+    ] as const;
+    }
+
+
+export const getApiAppointmentsRetrieveQueryOptions = <TData = Awaited<ReturnType<typeof apiAppointmentsRetrieve>>, TError = ErrorType<unknown>>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiAppointmentsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getApiAppointmentsRetrieveQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof apiAppointmentsRetrieve>>> = ({ signal }) => apiAppointmentsRetrieve(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof apiAppointmentsRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ApiAppointmentsRetrieveQueryResult = NonNullable<Awaited<ReturnType<typeof apiAppointmentsRetrieve>>>
+export type ApiAppointmentsRetrieveQueryError = ErrorType<unknown>
+
+
+export function useApiAppointmentsRetrieve<TData = Awaited<ReturnType<typeof apiAppointmentsRetrieve>>, TError = ErrorType<unknown>>(
+ id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiAppointmentsRetrieve>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof apiAppointmentsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof apiAppointmentsRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useApiAppointmentsRetrieve<TData = Awaited<ReturnType<typeof apiAppointmentsRetrieve>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiAppointmentsRetrieve>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof apiAppointmentsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof apiAppointmentsRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useApiAppointmentsRetrieve<TData = Awaited<ReturnType<typeof apiAppointmentsRetrieve>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiAppointmentsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useApiAppointmentsRetrieve<TData = Awaited<ReturnType<typeof apiAppointmentsRetrieve>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiAppointmentsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getApiAppointmentsRetrieveQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getApiAppointmentsUpdateUrl = (id: number,) => {
+
+
+
+
+  return `/api/appointments/${id}/`
+}
+
+export const apiAppointmentsUpdate = async (id: number,
+    appointmentRequest: AppointmentRequest, options?: Parameters<typeof apiFetch>[1]): Promise<Appointment> => {
+
+  return apiFetch<Appointment>(getApiAppointmentsUpdateUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(appointmentRequest)
+  }
+);}
+
+
+
+
+
+export const getApiAppointmentsUpdateMutationKey = () => ['apiAppointmentsUpdate'] as const;
+
+export const getApiAppointmentsUpdateMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiAppointmentsUpdate>>, TError,ApiAppointmentsUpdateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof apiAppointmentsUpdate>>, TError,ApiAppointmentsUpdateMutationVariables, TContext> => {
+
+const mutationKey = getApiAppointmentsUpdateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof apiAppointmentsUpdate>>, ApiAppointmentsUpdateMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  apiAppointmentsUpdate(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApiAppointmentsUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof apiAppointmentsUpdate>>>
+    export type ApiAppointmentsUpdateMutationBody = BodyType<AppointmentRequest>
+    export type ApiAppointmentsUpdateMutationError = ErrorType<unknown>
+    export type ApiAppointmentsUpdateMutationVariables = {id: number;data: BodyType<AppointmentRequest>}
+
+    export const useApiAppointmentsUpdate = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiAppointmentsUpdate>>, TError,ApiAppointmentsUpdateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof apiAppointmentsUpdate>>,
+        TError,
+        ApiAppointmentsUpdateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApiAppointmentsUpdateMutationOptions(options), queryClient);
+    }
+
+export const getApiAppointmentsPartialUpdateUrl = (id: number,) => {
+
+
+
+
+  return `/api/appointments/${id}/`
+}
+
+export const apiAppointmentsPartialUpdate = async (id: number,
+    patchedAppointmentRequest?: PatchedAppointmentRequest, options?: Parameters<typeof apiFetch>[1]): Promise<Appointment> => {
+
+  return apiFetch<Appointment>(getApiAppointmentsPartialUpdateUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(patchedAppointmentRequest)
+  }
+);}
+
+
+
+
+
+export const getApiAppointmentsPartialUpdateMutationKey = () => ['apiAppointmentsPartialUpdate'] as const;
+
+export const getApiAppointmentsPartialUpdateMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiAppointmentsPartialUpdate>>, TError,ApiAppointmentsPartialUpdateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof apiAppointmentsPartialUpdate>>, TError,ApiAppointmentsPartialUpdateMutationVariables, TContext> => {
+
+const mutationKey = getApiAppointmentsPartialUpdateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof apiAppointmentsPartialUpdate>>, ApiAppointmentsPartialUpdateMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  apiAppointmentsPartialUpdate(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApiAppointmentsPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof apiAppointmentsPartialUpdate>>>
+    export type ApiAppointmentsPartialUpdateMutationBody = BodyType<PatchedAppointmentRequest> | undefined
+    export type ApiAppointmentsPartialUpdateMutationError = ErrorType<unknown>
+    export type ApiAppointmentsPartialUpdateMutationVariables = {id: number;data?: BodyType<PatchedAppointmentRequest>}
+
+    export const useApiAppointmentsPartialUpdate = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiAppointmentsPartialUpdate>>, TError,ApiAppointmentsPartialUpdateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof apiAppointmentsPartialUpdate>>,
+        TError,
+        ApiAppointmentsPartialUpdateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApiAppointmentsPartialUpdateMutationOptions(options), queryClient);
+    }
 
 export const getApiDentalPlansListUrl = () => {
 

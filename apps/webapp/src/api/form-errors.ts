@@ -54,9 +54,13 @@ type FormLike = {
   setErrors: (errors: Record<string, string>) => void
 }
 
+// API field name -> form field name, for forms that split or rename an API field
+// (e.g. the API's `start` is a date and a time input on the Appointment form: `{ start: 'date' }`).
+export type FieldMap = Record<string, string>
+
 // Sets the field errors on a @mantine/form form and returns the form-level message (or null).
-export function applyApiErrors(form: FormLike, error: unknown): string | null {
-  const { fieldErrors, formError } = parseApiErrors(error, Object.keys(form.getValues()))
-  form.setErrors(fieldErrors)
+export function applyApiErrors(form: FormLike, error: unknown, fieldMap: FieldMap = {}): string | null {
+  const { fieldErrors, formError } = parseApiErrors(error, [...Object.keys(form.getValues()), ...Object.keys(fieldMap)])
+  form.setErrors(Object.fromEntries(Object.entries(fieldErrors).map(([key, message]) => [fieldMap[key] ?? key, message])))
   return formError
 }

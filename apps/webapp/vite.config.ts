@@ -22,5 +22,8 @@ export default defineConfig({
     css: false,
     // Undo vi.stubGlobal (fetch, matchMedia, location) after every test.
     unstubGlobals: true,
+    // The practice's timezone (-03:00), so tests see the same day boundaries as the Dentist.
+    // CI runs in UTC, where local and UTC midnight are the same and such bugs would hide.
+    env: { TZ: 'America/Sao_Paulo' },
   },
 })

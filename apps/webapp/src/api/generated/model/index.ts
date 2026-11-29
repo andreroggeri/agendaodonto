@@ -5,11 +5,16 @@
  * OpenAPI spec version: 1.0.0
  */
 
+export * from './apiAppointmentsListParams';
 export * from './apiPatientsListParams';
+export * from './appointment';
+export * from './appointmentRequest';
+export * from './appointmentStatusEnum';
 export * from './dentalPlan';
 export * from './dentalPlanRequest';
 export * from './me';
 export * from './paginatedPatientList';
+export * from './patchedAppointmentRequest';
 export * from './patchedDentalPlanRequest';
 export * from './patchedPatientRequest';
 export * from './patient';

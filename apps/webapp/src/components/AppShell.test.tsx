@@ -1,14 +1,28 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse, type PathParams } from 'msw'
-import { describe, expect, it } from 'vitest'
-import type { DentalPlan, PaginatedPatientList } from '../api/generated/model'
+import { beforeEach, describe, expect, it } from 'vitest'
+import type { Appointment, DentalPlan, PaginatedPatientList } from '../api/generated/model'
 import { mockScreen, renderApp } from '../test/render'
 import { server } from '../test/server'
 
 const LABELS = ['Agenda', 'Pacientes', 'Convênios', 'Lembretes', 'WhatsApp']
+// Each screen's page title. Agenda's is the day it shows.
+const TITLES: Record<string, string> = { Agenda: 'Hoje' }
+const titleOf = (label: string) => TITLES[label] ?? label
 
 describe('AppShell', () => {
+  // Screens load their data on open; answer with empty lists.
+  beforeEach(() => {
+    server.use(
+      http.get<PathParams, never, Appointment[]>('/api/appointments/', () => HttpResponse.json([])),
+      http.get<PathParams, never, DentalPlan[]>('/api/dental-plans/', () => HttpResponse.json([])),
+      http.get<PathParams, never, PaginatedPatientList>('/api/patients/', () =>
+        HttpResponse.json({ count: 0, next: null, previous: null, results: [] }),
+      ),
+    )
+  })
+
   it('shows the top nav on a laptop', async () => {
     mockScreen('laptop')
     renderApp()
@@ -42,22 +56,15 @@ describe('AppShell', () => {
   it('opens Agenda first and marks it as the current page', async () => {
     mockScreen('laptop')
     renderApp()
-    expect(await screen.findByRole('heading', { level: 1, name: 'Agenda' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Hoje' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Agenda' })).toHaveAttribute('aria-current', 'page')
   })
 
   it.each(LABELS)('navigates to %s', async (label) => {
-    // Screens load their data on open; answer with empty lists.
-    server.use(
-      http.get<PathParams, never, DentalPlan[]>('/api/dental-plans/', () => HttpResponse.json([])),
-      http.get<PathParams, never, PaginatedPatientList>('/api/patients/', () =>
-        HttpResponse.json({ count: 0, next: null, previous: null, results: [] }),
-      ),
-    )
     mockScreen('phone')
     renderApp()
     await userEvent.click(await screen.findByRole('link', { name: label }))
-    expect(await screen.findByRole('heading', { level: 1, name: label })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: titleOf(label) })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: label })).toHaveAttribute('aria-current', 'page')
   })
 })
