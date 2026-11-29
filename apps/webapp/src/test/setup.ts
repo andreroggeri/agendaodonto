@@ -3,10 +3,19 @@ import { cleanup } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll } from 'vitest'
 import { server } from './server'
 
-beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
+// MSW answers a request with no handler with a network error, which React Query just shows as an
+// error state, so the test would still pass. Collect them and fail the test instead.
+const unhandled: string[] = []
+server.events.on('request:unhandled', ({ request }) => {
+  unhandled.push(`${request.method} ${new URL(request.url).pathname}`)
+})
+
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => {
   cleanup()
   server.resetHandlers()
+  const missed = unhandled.splice(0)
+  if (missed.length) throw new Error(`No MSW handler for: ${missed.join(', ')}`)
 })
 afterAll(() => server.close())
 
