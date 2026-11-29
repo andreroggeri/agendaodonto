@@ -72,9 +72,9 @@ No `packages/`, no monorepo tool. Git history keeps the old code.
 
 From [Auth gate](https://github.com/andreroggeri/agendaodonto/issues/196).
 
-- tinyauth sits in front of the webapp and the API, with Pocket ID (passkeys) as its login. Its allowlist admits only the Dentist.
-- **Django has no login of its own.** It trusts tinyauth's `Remote-Email` header and maps it to the one Dentist user (email from settings). Any other email is rejected. Django admin uses the same header.
-- Footgun: anyone who reaches Django without the proxy can fake the header. NetworkPolicy must make Django reachable only from Traefik and messaging.
+- tinyauth sits in front of the webapp and the API, with Pocket ID (passkeys) as its login. Its allowlist (the Dentist, André) is the only access control.
+- **Django has no login of its own.** It trusts tinyauth's `Remote-Email` header for any user tinyauth admits, and creates that user on their first request. Every user is a superuser and all see the same practice. Django admin uses the same header.
+- Footgun: Django accepts any email in the header, so anyone who reaches Django without the proxy has full access. NetworkPolicy must make Django reachable only from Traefik and messaging.
 - **Messaging → Django** goes over the internal network with a shared service token, accepted only on the internal endpoints.
 - **Expired login:** the SPA's API client treats a redirect (`redirect: 'manual'`) or a 401 as "logged out" and reloads the page; tinyauth then shows its login.
 - Django allows CORS with credentials from the webapp origin.
