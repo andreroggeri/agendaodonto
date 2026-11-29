@@ -153,10 +153,13 @@ class TestAuth:
         assert client.delete(detail_url(plan)).status_code == 401
         assert DentalPlan.objects.exists()
 
-    def test_other_email_is_rejected(self, client):
-        response = client.get(LIST_URL, headers={"Remote-Email": "someone@example.com"})
+    def test_any_user_sees_the_shared_plans(self, client, as_other_user):
+        plan = DentalPlan.objects.create(name="Plano Teste")
 
-        assert response.status_code == 403
+        response = client.get(LIST_URL, headers=as_other_user)
+
+        assert response.status_code == 200
+        assert response.json() == [{"id": plan.pk, "name": "Plano Teste"}]
 
 
 def test_database_rejects_duplicate_names_ignoring_case():
