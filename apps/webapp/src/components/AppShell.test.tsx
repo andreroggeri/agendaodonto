@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse, type PathParams } from 'msw'
 import { describe, expect, it } from 'vitest'
-import type { DentalPlan } from '../api/generated/model'
+import type { DentalPlan, PaginatedPatientList } from '../api/generated/model'
 import { mockScreen, renderApp } from '../test/render'
 import { server } from '../test/server'
 
@@ -48,7 +48,12 @@ describe('AppShell', () => {
 
   it.each(LABELS)('navigates to %s', async (label) => {
     // Screens load their data on open; answer with empty lists.
-    server.use(http.get<PathParams, never, DentalPlan[]>('/api/dental-plans/', () => HttpResponse.json([])))
+    server.use(
+      http.get<PathParams, never, DentalPlan[]>('/api/dental-plans/', () => HttpResponse.json([])),
+      http.get<PathParams, never, PaginatedPatientList>('/api/patients/', () =>
+        HttpResponse.json({ count: 0, next: null, previous: null, results: [] }),
+      ),
+    )
     mockScreen('phone')
     renderApp()
     await userEvent.click(await screen.findByRole('link', { name: label }))
