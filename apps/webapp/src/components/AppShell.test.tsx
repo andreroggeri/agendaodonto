@@ -1,7 +1,9 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { mockScreen, renderApp } from '../test/render'
+import { server } from '../test/server'
 
 const LABELS = ['Agenda', 'Pacientes', 'Convênios', 'Lembretes', 'WhatsApp']
 // Each screen's page title. Agenda's is the day it shows.
@@ -47,6 +49,11 @@ describe('AppShell', () => {
   })
 
   it.each(LABELS)('navigates to %s', async (label) => {
+    // Screens load their data on open; answer with empty lists.
+    server.use(
+      http.get('/api/dental-plans/', () => HttpResponse.json([])),
+      http.get('/api/patients/', () => HttpResponse.json({ count: 0, next: null, previous: null, results: [] })),
+    )
     mockScreen('phone')
     renderApp()
     await userEvent.click(await screen.findByRole('link', { name: label }))
