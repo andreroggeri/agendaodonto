@@ -7,6 +7,7 @@ import { mockScreen, renderApp } from '../test/render'
 import { server } from '../test/server'
 
 type FieldErrors = Record<string, string[]>
+type ErrorDetail = { detail: string }
 
 const DUPLICATE = { name: ['Já existe um convênio com este nome.'] }
 
@@ -171,7 +172,7 @@ describe('Convênios screen states', () => {
 
   it('shows a loading state', async () => {
     mockScreen('laptop')
-    server.use(http.get('/api/dental-plans/', () => delay('infinite')))
+    server.use(http.get<PathParams, never, DentalPlan[]>('/api/dental-plans/', () => delay('infinite')))
     renderApp('/convenios')
     expect(await screen.findByLabelText('Carregando convênios')).toBeInTheDocument()
   })
@@ -180,7 +181,7 @@ describe('Convênios screen states', () => {
     mockScreen('laptop')
     let fail = true
     server.use(
-      http.get('/api/dental-plans/', () =>
+      http.get<PathParams, never, DentalPlan[] | ErrorDetail>('/api/dental-plans/', () =>
         fail ? HttpResponse.json({ detail: 'Proibido.' }, { status: 403 }) : HttpResponse.json([]),
       ),
     )
@@ -195,8 +196,8 @@ describe('Convênios screen states', () => {
   it('shows a form-level message for errors that belong to no field', async () => {
     mockScreen('laptop')
     server.use(
-      http.get('/api/dental-plans/', () => HttpResponse.json([])),
-      http.post('/api/dental-plans/', () =>
+      http.get<PathParams, never, DentalPlan[]>('/api/dental-plans/', () => HttpResponse.json([])),
+      http.post<PathParams, DentalPlanRequest, DentalPlan | FieldErrors>('/api/dental-plans/', () =>
         HttpResponse.json({ non_field_errors: ['Limite de convênios atingido.'] }, { status: 400 }),
       ),
     )
