@@ -3,7 +3,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.test import Client
 
-from .conftest import DENTIST_EMAIL
+from .conftest import DENTIST_EMAIL, OTHER_EMAIL
 
 pytestmark = pytest.mark.django_db
 
@@ -12,30 +12,58 @@ INTERNAL_PING_URL = "/internal/ping/"
 
 
 class TestRemoteEmailHeader:
-    def test_dentist_email_is_authenticated(self, client, as_dentist):
+    def test_email_is_authenticated(self, client, as_dentist):
         response = client.get(ME_URL, headers=as_dentist)
 
         assert response.status_code == 200
         assert response.json() == {"email": DENTIST_EMAIL}
 
-    def test_dentist_email_match_ignores_case_and_spaces(self, client):
+    def test_email_is_lowercased_and_trimmed(self, client):
         response = client.get(ME_URL, headers={"Remote-Email": "  Dentist@Example.COM "})
 
         assert response.status_code == 200
+        assert get_user_model().objects.get().username == DENTIST_EMAIL
 
-    def test_first_request_creates_the_dentist_as_superuser(self, client, as_dentist):
+    def test_first_request_creates_the_user_as_superuser(self, client, as_dentist):
         client.get(ME_URL, headers=as_dentist)
 
-        dentist = get_user_model().objects.get(email=DENTIST_EMAIL)
-        assert dentist.is_staff
-        assert dentist.is_superuser
-        assert not dentist.has_usable_password()
+        user = get_user_model().objects.get(username=DENTIST_EMAIL)
+        assert user.email == DENTIST_EMAIL
+        assert user.is_staff
+        assert user.is_superuser
+        assert not user.has_usable_password()
 
-    def test_other_email_is_rejected(self, client):
-        response = client.get(ME_URL, headers={"Remote-Email": "someone@example.com"})
+    def test_second_email_is_accepted_and_gets_its_own_user(self, client, as_dentist, as_other_user):
+        client.get(ME_URL, headers=as_dentist)
+
+        response = client.get(ME_URL, headers=as_other_user)
+
+        assert response.status_code == 200
+        assert response.json() == {"email": OTHER_EMAIL}
+        users = get_user_model().objects.order_by("username")
+        assert [u.username for u in users] == [OTHER_EMAIL, DENTIST_EMAIL]
+        assert all(u.is_staff and u.is_superuser for u in users)
+
+    def test_repeat_requests_reuse_the_user(self, client, as_dentist):
+        client.get(ME_URL, headers=as_dentist)
+        client.get(ME_URL, headers=as_dentist)
+
+        assert get_user_model().objects.count() == 1
+
+    @pytest.mark.parametrize("value", ["not-an-email", "a@b@c.com", "x" * 140 + "@example.com"])
+    def test_invalid_email_is_rejected(self, client, value):
+        response = client.get(ME_URL, headers={"Remote-Email": value})
 
         assert response.status_code == 403
         assert not get_user_model().objects.exists()
+
+    def test_deactivated_user_is_rejected(self, client, as_dentist):
+        client.get(ME_URL, headers=as_dentist)
+        get_user_model().objects.filter(username=DENTIST_EMAIL).update(is_active=False)
+
+        response = client.get(ME_URL, headers=as_dentist)
+
+        assert response.status_code == 403
 
     def test_missing_header_is_rejected(self, client):
         response = client.get(ME_URL)
@@ -70,15 +98,20 @@ class TestServiceToken:
 
         assert response.status_code == 401
 
-    def test_dentist_header_does_not_work_on_internal_endpoint(self, client, as_dentist):
+    def test_header_does_not_work_on_internal_endpoint(self, client, as_dentist):
         response = client.get(INTERNAL_PING_URL, headers=as_dentist)
 
         assert response.status_code == 401
 
 
 class TestAdmin:
-    def test_admin_is_reachable_with_dentist_header(self, client, as_dentist):
+    def test_admin_is_reachable_with_header(self, client, as_dentist):
         response = client.get("/admin/", headers=as_dentist)
+
+        assert response.status_code == 200
+
+    def test_admin_is_reachable_for_any_user(self, client, as_other_user):
+        response = client.get("/admin/", headers=as_other_user)
 
         assert response.status_code == 200
 
@@ -87,10 +120,11 @@ class TestAdmin:
 
         assert response.status_code == 302
 
-    def test_admin_rejects_other_email(self, client):
-        response = client.get("/admin/", headers={"Remote-Email": "someone@example.com"})
+    def test_admin_rejects_invalid_email(self, client):
+        response = client.get("/admin/", headers={"Remote-Email": "not-an-email"})
 
         assert response.status_code == 302
+        assert not get_user_model().objects.exists()
 
     def test_admin_session_ends_when_header_disappears(self, client, as_dentist):
         client.get("/admin/", headers=as_dentist)
@@ -99,13 +133,25 @@ class TestAdmin:
 
         assert response.status_code == 302
 
-    def test_admin_session_ends_when_header_switches_to_another_email(self, client, as_dentist):
+    def test_switching_header_logs_in_the_new_user(self, client, as_dentist, as_other_user):
         client.get("/admin/", headers=as_dentist)
 
-        response = client.get("/admin/", headers={"Remote-Email": "someone@example.com"})
+        response = client.get("/admin/", headers=as_other_user)
 
-        assert response.status_code == 302
-        assert "/admin/login/" in response["Location"]
+        # RemoteUserMiddleware logs the old user out, then logs the new one in.
+        assert response.status_code == 200
+        assert response.wsgi_request.user.username == OTHER_EMAIL
+        new_user = get_user_model().objects.get(username=OTHER_EMAIL)
+        assert client.session["_auth_user_id"] == str(new_user.pk)
+
+    def test_all_users_see_the_same_data(self, client, as_dentist, as_other_user):
+        # One practice: no per-user scoping. What one user saves, the other sees.
+        Group.objects.create(name="Saved by the Dentist")
+
+        response = client.get("/admin/auth/group/", headers=as_other_user)
+
+        assert response.status_code == 200
+        assert b"Saved by the Dentist" in response.content
 
 
 class TestAdminWithCsrf:

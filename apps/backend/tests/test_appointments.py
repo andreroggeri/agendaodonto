@@ -220,8 +220,13 @@ class TestAuth:
     def test_list_without_header_is_rejected(self, client):
         assert client.get(LIST_URL).status_code == 401
 
-    def test_other_email_is_rejected(self, client):
-        assert client.get(LIST_URL, headers={"Remote-Email": "someone@example.com"}).status_code == 403
+    def test_any_user_sees_the_shared_appointments(self, client, as_other_user):
+        appointment = make_appointment()
+
+        response = client.get(LIST_URL, headers=as_other_user)
+
+        assert response.status_code == 200
+        assert ids(response) == [appointment.pk]
 
 
 class TestAdmin:
