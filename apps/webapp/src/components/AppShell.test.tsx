@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { mockScreen, renderApp } from '../test/render'
 import { server } from '../test/server'
 
@@ -11,6 +11,15 @@ const TITLES: Record<string, string> = { Agenda: 'Hoje' }
 const titleOf = (label: string) => TITLES[label] ?? label
 
 describe('AppShell', () => {
+  // Screens load their data on open; answer with empty lists.
+  beforeEach(() => {
+    server.use(
+      http.get('/api/appointments/', () => HttpResponse.json([])),
+      http.get('/api/dental-plans/', () => HttpResponse.json([])),
+      http.get('/api/patients/', () => HttpResponse.json({ count: 0, next: null, previous: null, results: [] })),
+    )
+  })
+
   it('shows the top nav on a laptop', async () => {
     mockScreen('laptop')
     renderApp()
@@ -49,11 +58,6 @@ describe('AppShell', () => {
   })
 
   it.each(LABELS)('navigates to %s', async (label) => {
-    // Screens load their data on open; answer with empty lists.
-    server.use(
-      http.get('/api/dental-plans/', () => HttpResponse.json([])),
-      http.get('/api/patients/', () => HttpResponse.json({ count: 0, next: null, previous: null, results: [] })),
-    )
     mockScreen('phone')
     renderApp()
     await userEvent.click(await screen.findByRole('link', { name: label }))
