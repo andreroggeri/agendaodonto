@@ -3,6 +3,7 @@ import { Check, Phone, UserX, X } from 'lucide-react'
 import type { Appointment } from '../api/generated/model'
 import { formatPhone } from '../patients/phone'
 import { iconSize } from '../tokens'
+import { ReminderCount } from './AppointmentReminders'
 import { durationOf, formatTime, startOf, statusOf, type Status } from './appointments'
 import classes from './Agenda.module.css'
 import { StatusBadge } from './StatusBadge'
@@ -50,10 +51,12 @@ export function AppointmentCard({ appointment, next = false, saving, onStatus, o
               {/* Time · duration · plan, as DESIGN.md's Próximo card. */}
               <span className={classes.nextWhen}>Próximo, às {time}</span>
               {[duration, appointment.patient_dental_plan_name].filter(Boolean).map((part) => ` · ${part}`)}
+              <ReminderCount reminders={appointment.reminders} />
             </p>
           ) : (
             <p className={`${classes.details} ao-num`}>
               <Phone size={iconSize.sm} aria-hidden /> {formatPhone(appointment.patient_phone)}
+              <ReminderCount reminders={appointment.reminders} />
             </p>
           )}
         </div>

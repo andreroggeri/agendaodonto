@@ -9,6 +9,7 @@ import { useApiSubmit } from '../api/use-api-submit'
 import { FormError } from '../components/FormError'
 import { formatPhone } from '../patients/phone'
 import { media } from '../tokens'
+import { AppointmentReminders } from './AppointmentReminders'
 import { DEFAULT_DURATION, STATUS_LABEL, durationOf, startOf, statusOf, type Status } from './appointments'
 import classes from './Agenda.module.css'
 import { useRefreshAppointments } from './queries'
@@ -122,6 +123,7 @@ function AppointmentForm({ appointment, start, duration, onDone }: FormProps) {
         />
         <Select label="Status" data={STATUS_OPTIONS} allowDeselect={false} {...form.getInputProps('status')} />
       </div>
+      {appointment && <AppointmentReminders reminders={appointment.reminders} />}
       {formError && <FormError message={formError} />}
       <div className={classes.formActions}>
         <Button variant="default" onClick={onDone}>

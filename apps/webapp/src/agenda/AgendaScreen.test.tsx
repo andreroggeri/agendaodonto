@@ -33,6 +33,7 @@ const appointment = (id: number, patientId: number, start: Date, extra: Partial<
     start: start.toISOString(),
     duration: 30,
     status: 'pending',
+    reminders: [],
     ...extra,
   }
 }
@@ -52,7 +53,7 @@ function serveAgenda(initial: Appointment[], { failSave }: { failSave?: { status
     updated: [] as { id: number; body: PatchedAppointmentRequest }[],
   }
   const withPatient = (data: PatchedAppointmentRequest, base: Partial<Appointment> = {}): Appointment => {
-    const merged = { ...base, ...data } as Appointment
+    const merged = { reminders: [], ...base, ...data } as Appointment
     const patient = PATIENTS.find((p) => p.id === merged.patient)!
     return {
       ...merged,

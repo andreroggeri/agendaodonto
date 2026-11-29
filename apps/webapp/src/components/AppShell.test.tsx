@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse, type PathParams } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { Appointment, DentalPlan, PaginatedPatientList } from '../api/generated/model'
+import type { Appointment, DentalPlan, PaginatedPatientList, ReminderRule } from '../api/generated/model'
 import { mockScreen, renderApp } from '../test/render'
 import { server } from '../test/server'
 
@@ -20,6 +20,7 @@ describe('AppShell', () => {
       http.get<PathParams, never, PaginatedPatientList>('/api/patients/', () =>
         HttpResponse.json({ count: 0, next: null, previous: null, results: [] }),
       ),
+      http.get<PathParams, never, ReminderRule[]>('/api/reminder-rules/', () => HttpResponse.json([])),
     )
   })
 

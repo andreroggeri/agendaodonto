@@ -10,6 +10,7 @@ api_patterns = [
     path("", include("dental_plans.urls")),
     path("", include("patients.urls")),
     path("", include("appointments.urls")),
+    path("", include("reminders.urls")),
 ]
 
 internal_patterns = [

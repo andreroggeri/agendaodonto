@@ -54,6 +54,7 @@ class TestList:
             "start": "2026-12-01T08:30:00-03:00",
             "duration": 60,
             "status": "confirmed",
+            "reminders": [],
         }
 
     def test_includes_the_patients_dental_plan_name(self, api):
