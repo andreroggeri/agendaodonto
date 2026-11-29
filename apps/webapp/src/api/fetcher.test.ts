@@ -41,16 +41,15 @@ afterEach(() => {
 
 describe('apiFetch', () => {
   it('sends cookies and does not follow redirects', async () => {
-    let received: Request | undefined
-    server.use(
-      http.get('/api/me/', ({ request }) => {
-        received = request
-        return HttpResponse.json({ email: 'dentist@example.com' })
-      }),
-    )
+    answerMe(() => HttpResponse.json({ email: 'dentist@example.com' }))
+    // MSW 3 intercepts below fetch, so the request it sees has neither the credentials nor the
+    // redirect mode. Check the RequestInit our fetcher builds; the spy calls through to MSW.
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
     await apiFetch('/api/me/', { method: 'GET' })
-    expect(received?.credentials).toBe('include')
-    expect(received?.redirect).toBe('manual')
+    expect(fetchSpy).toHaveBeenCalledWith(
+      '/api/me/',
+      expect.objectContaining({ credentials: 'include', redirect: 'manual' }),
+    )
   })
 
   it('returns the parsed body', async () => {
