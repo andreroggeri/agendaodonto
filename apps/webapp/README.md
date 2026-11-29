@@ -16,7 +16,7 @@ Node 24 (see `.nvmrc`).
 |---|---|---|
 | `VITE_API_URL` | build | empty (same origin). Set to `https://api.agendaodonto.com` for production. |
 | `API_PROXY_TARGET` | `npm run dev` | `http://localhost:8000` |
-| `DEV_REMOTE_EMAIL` | `npm run dev` | `dentist@example.com` (matches `DENTIST_EMAIL` in the root `docker-compose.yml`) |
+| `DEV_REMOTE_EMAIL` | `npm run dev` | `dentist@example.com`. Any email works; the backend creates the user on first request. |
 
 ## Design tokens
 
