@@ -1,9 +1,16 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { http, HttpResponse, type PathParams } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Appointment, AppointmentRequest, Patient } from '../api/generated/model'
-import { fakeApi } from '../test/fake-api'
+import type {
+  Appointment,
+  AppointmentRequest,
+  PaginatedPatientList,
+  PatchedAppointmentRequest,
+  Patient,
+} from '../api/generated/model'
 import { mockScreen, renderApp } from '../test/render'
+import { server } from '../test/server'
 import { media } from '../tokens'
 
 // "Now" is Wednesday 2 December 2026, 10:00, local time.
@@ -33,11 +40,21 @@ const appointment = (id: number, patientId: number, start: Date, extra: Partial<
   }
 }
 
-// Fake /api/appointments/ (date-range filter, create, patch) and /api/patients/ (search).
-function fakeAgenda(initial: Appointment[], { failSave }: { failSave?: [number, unknown] } = {}) {
+type ErrorBody = Record<string, unknown>
+
+// Answers /api/appointments/ (date-range filter, create, patch) and /api/patients/ (search) like the
+// Django API, keeping the Appointments in memory for this test. `failSave` answers every create and
+// patch with that status and body. Returns what the app sent, so tests can check what reached the server.
+function serveAgenda(initial: Appointment[], { failSave }: { failSave?: { status: number; body: ErrorBody } } = {}) {
   let appointments = [...initial]
   let nextId = 100
-  const withPatient = (data: Partial<AppointmentRequest>, base: Partial<Appointment> = {}): Appointment => {
+  const received = {
+    appointmentQueries: [] as URLSearchParams[],
+    patientSearches: [] as string[],
+    created: [] as AppointmentRequest[],
+    updated: [] as { id: number; body: PatchedAppointmentRequest }[],
+  }
+  const withPatient = (data: PatchedAppointmentRequest, base: Partial<Appointment> = {}): Appointment => {
     const merged = { ...base, ...data } as Appointment
     const patient = PATIENTS.find((p) => p.id === merged.patient)!
     return {
@@ -47,33 +64,47 @@ function fakeAgenda(initial: Appointment[], { failSave }: { failSave?: [number, 
       patient_dental_plan_name: patient.dental_plan_name,
     }
   }
-  const calls = fakeApi({
-    'GET /api/appointments/': ({ query }) => {
+  const failure = () => failSave && HttpResponse.json<ErrorBody>(failSave.body, { status: failSave.status })
+
+  server.use(
+    http.get<PathParams, never, Appointment[]>('/api/appointments/', ({ request }) => {
+      const query = new URL(request.url).searchParams
+      received.appointmentQueries.push(query)
       const from = new Date(query.get('start__gte') ?? 0).getTime()
       const to = new Date(query.get('start__lt') ?? 8.64e15).getTime()
       const found = appointments.filter((a) => new Date(a.start).getTime() >= from && new Date(a.start).getTime() < to)
-      return [200, found.sort((a, b) => a.start.localeCompare(b.start))]
-    },
-    'POST /api/appointments/': ({ body }) => {
-      if (failSave) return failSave
-      const created = withPatient({ duration: 30, status: 'pending', ...(body as AppointmentRequest) }, { id: nextId++ })
+      return HttpResponse.json(found.sort((a, b) => a.start.localeCompare(b.start)))
+    }),
+    http.post<PathParams, AppointmentRequest, Appointment | ErrorBody>('/api/appointments/', async ({ request }) => {
+      const body = await request.json()
+      received.created.push(body)
+      const failed = failure()
+      if (failed) return failed
+      const created = withPatient({ duration: 30, status: 'pending', ...body }, { id: nextId++ })
       appointments.push(created)
-      return [201, created]
-    },
-    'PATCH /api/appointments/:id/': ({ body, params }) => {
-      if (failSave) return failSave
-      const id = Number(params[0])
-      const updated = withPatient(body as Partial<AppointmentRequest>, appointments.find((a) => a.id === id))
-      appointments = appointments.map((a) => (a.id === id ? updated : a))
-      return [200, updated]
-    },
-    'GET /api/patients/': ({ query }) => {
-      const search = (query.get('search') ?? '').toLowerCase()
-      const results = PATIENTS.filter((p) => p.name.toLowerCase().includes(search))
-      return [200, { count: results.length, next: null, previous: null, results }]
-    },
-  })
-  return calls
+      return HttpResponse.json(created, { status: 201 })
+    }),
+    http.patch<{ id: string }, PatchedAppointmentRequest, Appointment | ErrorBody>(
+      '/api/appointments/:id/',
+      async ({ request, params }) => {
+        const id = Number(params.id)
+        const body = await request.json()
+        received.updated.push({ id, body })
+        const failed = failure()
+        if (failed) return failed
+        const updated = withPatient(body, appointments.find((a) => a.id === id))
+        appointments = appointments.map((a) => (a.id === id ? updated : a))
+        return HttpResponse.json(updated)
+      },
+    ),
+    http.get<PathParams, never, PaginatedPatientList>('/api/patients/', ({ request }) => {
+      const search = new URL(request.url).searchParams.get('search') ?? ''
+      received.patientSearches.push(search)
+      const results = PATIENTS.filter((p) => p.name.toLowerCase().includes(search.toLowerCase()))
+      return HttpResponse.json({ count: results.length, next: null, previous: null, results })
+    }),
+  )
+  return received
 }
 
 const todayCards = async () => {
@@ -93,7 +124,7 @@ afterEach(() => {
 describe('Agenda, today cards', () => {
   it('shows Próximo first, then the rest of today in time order', async () => {
     mockScreen('laptop')
-    fakeAgenda([
+    serveAgenda([
       appointment(1, 1, at(15)),
       appointment(2, 2, at(8)),
       appointment(3, 3, at(11), { status: 'confirmed' }),
@@ -124,7 +155,7 @@ describe('Agenda, today cards', () => {
   it('uses local midnight for today: late tonight is in, late last night is out', async () => {
     mockScreen('laptop')
     // 22:30 tonight is 01:30 UTC tomorrow; 23:30 last night is 02:30 UTC today.
-    fakeAgenda([appointment(1, 1, at(22, 30)), appointment(2, 2, at(23, 30, 1))])
+    serveAgenda([appointment(1, 1, at(22, 30)), appointment(2, 2, at(23, 30, 1))])
     renderApp()
 
     const cards = await todayCards()
@@ -134,7 +165,7 @@ describe('Agenda, today cards', () => {
 
   it('says so when there is nothing today', async () => {
     mockScreen('laptop')
-    fakeAgenda([])
+    serveAgenda([])
     renderApp()
 
     expect(await screen.findByText('Nenhuma consulta hoje.')).toBeInTheDocument()
@@ -146,7 +177,7 @@ describe('Agenda, today cards', () => {
     ['Cancelar', 'cancelled', 'Cancelada'],
   ])('%s sets the status in one tap', async (button, status, badge) => {
     mockScreen('laptop')
-    const calls = fakeAgenda([appointment(1, 1, at(11))])
+    const received = serveAgenda([appointment(1, 1, at(11))])
     renderApp()
 
     const [card] = await todayCards()
@@ -158,12 +189,12 @@ describe('Agenda, today cards', () => {
       expect(within(updated).getByText(badge, { selector: '.mantine-Badge-label' })).toBeInTheDocument()
       expect(within(updated).getByRole('button', { name: button })).toBeDisabled()
     })
-    expect(calls).toContainEqual({ method: 'PATCH', path: '/api/appointments/1/', body: { status } })
+    expect(received.updated).toEqual([{ id: 1, body: { status } }])
   })
 
   it('shows an error when the status cannot be saved', async () => {
     mockScreen('laptop')
-    fakeAgenda([appointment(1, 1, at(11))], { failSave: [500, { detail: 'Erro.' }] })
+    serveAgenda([appointment(1, 1, at(11))], { failSave: { status: 500, body: { detail: 'Erro.' } } })
     renderApp()
 
     const [card] = await todayCards()
@@ -171,40 +202,38 @@ describe('Agenda, today cards', () => {
 
     expect(await screen.findByText('Não foi possível mudar o status. Tente de novo.')).toBeInTheDocument()
   })
+
 })
 
 describe('Agenda, week calendar', () => {
   // The [from, to) the calendar asked for: the longest range requested (today's cards ask for one day).
-  const requestedWeek = () =>
-    vi
-      .mocked(fetch)
-      .mock.calls.map(([url]) => new URL(String(url), 'http://localhost'))
-      .filter((u) => u.pathname === '/api/appointments/')
-      .map((u) => [new Date(u.searchParams.get('start__gte')!), new Date(u.searchParams.get('start__lt')!)])
+  const requestedWeek = (received: ReturnType<typeof serveAgenda>) =>
+    received.appointmentQueries
+      .map((q) => [new Date(q.get('start__gte')!), new Date(q.get('start__lt')!)])
       .find(([from, to]) => to.getTime() - from.getTime() > 2 * 86_400_000)
 
   it('asks the API for the visible week only', async () => {
     mockScreen('laptop')
-    fakeAgenda([])
+    const received = serveAgenda([])
     renderApp()
 
     // Sunday 29 November to Sunday 6 December: the whole pt-BR week, hidden Sunday included.
-    await waitFor(() => expect(requestedWeek()).toEqual([new Date(2026, 10, 29), new Date(2026, 11, 6)]))
+    await waitFor(() => expect(requestedWeek(received)).toEqual([new Date(2026, 10, 29), new Date(2026, 11, 6)]))
   })
 
   it('opens on the coming week on a Sunday', async () => {
     vi.setSystemTime(at(18, 0, 6)) // Sunday 6 December, 18:00
     mockScreen('laptop')
-    fakeAgenda([])
+    const received = serveAgenda([])
     renderApp()
 
-    await waitFor(() => expect(requestedWeek()).toEqual([new Date(2026, 11, 6), new Date(2026, 11, 13)]))
+    await waitFor(() => expect(requestedWeek(received)).toEqual([new Date(2026, 11, 6), new Date(2026, 11, 13)]))
   })
 
   it('shows the week as events and opens one to edit', async () => {
     mockScreen('laptop')
     // Tomorrow: in the calendar, not in today's cards.
-    fakeAgenda([appointment(1, 3, at(9, 0, 3), { duration: 60 })])
+    serveAgenda([appointment(1, 3, at(9, 0, 3), { duration: 60 })])
     renderApp()
 
     const event = await screen.findByRole('button', { name: /Paciente Gama/ })
@@ -218,7 +247,7 @@ describe('Agenda, week calendar', () => {
 
   it('draws Appointments outside 07:00–20:00 and on Sunday', async () => {
     mockScreen('laptop')
-    fakeAgenda([
+    serveAgenda([
       appointment(1, 1, at(20, 30, 3)),
       appointment(2, 2, at(6, 30, 4)),
       appointment(3, 3, new Date(2026, 10, 29, 10)), // Sunday 29 November, this week
@@ -234,7 +263,7 @@ describe('Agenda, week calendar', () => {
 describe('Agenda, Appointment form', () => {
   it('creates an Appointment with the Patient picker', async () => {
     mockScreen('laptop')
-    const calls = fakeAgenda([])
+    const received = serveAgenda([])
     renderApp()
 
     await userEvent.click(await screen.findByRole('button', { name: 'Consulta' }))
@@ -247,49 +276,38 @@ describe('Agenda, Appointment form', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     // "+ Consulta" starts at the next half hour.
-    expect(calls).toContainEqual({
-      method: 'POST',
-      path: '/api/appointments/',
-      body: { patient: 2, start: at(10, 30).toISOString(), duration: 45, status: 'pending' },
-    })
+    expect(received.created).toEqual([{ patient: 2, start: at(10, 30).toISOString(), duration: 45, status: 'pending' }])
     const cards = await todayCards()
     expect(cards[0]).toHaveAccessibleName('10:30, Paciente Beta')
   })
 
   it('searches Patients on the server', async () => {
     mockScreen('laptop')
-    fakeAgenda([])
+    const received = serveAgenda([])
     renderApp()
 
     await userEvent.click(await screen.findByRole('button', { name: 'Consulta' }))
     await userEvent.type(await screen.findByRole('combobox', { name: 'Paciente' }), 'gam')
 
-    await waitFor(() => {
-      const searches = vi
-        .mocked(fetch)
-        .mock.calls.map(([url]) => new URL(String(url), 'http://localhost'))
-        .filter((u) => u.pathname === '/api/patients/')
-        .map((u) => u.searchParams.get('search'))
-      expect(searches).toContain('gam')
-    })
+    await waitFor(() => expect(received.patientSearches).toContain('gam'))
     await waitFor(() => expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([expect.stringContaining('Paciente Gama')]))
   })
 
   it('asks for a Patient before saving', async () => {
     mockScreen('laptop')
-    const calls = fakeAgenda([])
+    const received = serveAgenda([])
     renderApp()
 
     await userEvent.click(await screen.findByRole('button', { name: 'Consulta' }))
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Salvar' }))
 
     expect(await screen.findByText('Escolha o paciente.')).toBeInTheDocument()
-    expect(calls.filter((c) => c.method === 'POST')).toEqual([])
+    expect(received.created).toEqual([])
   })
 
   it('edits an Appointment from its card', async () => {
     mockScreen('laptop')
-    const calls = fakeAgenda([appointment(1, 1, at(11))])
+    const received = serveAgenda([appointment(1, 1, at(11))])
     renderApp()
 
     const [card] = await todayCards()
@@ -302,16 +320,14 @@ describe('Agenda, Appointment form', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }))
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(calls).toContainEqual({
-      method: 'PATCH',
-      path: '/api/appointments/1/',
-      body: { patient: 1, start: at(14, 30).toISOString(), duration: 30, status: 'pending' },
-    })
+    expect(received.updated).toEqual([
+      { id: 1, body: { patient: 1, start: at(14, 30).toISOString(), duration: 30, status: 'pending' } },
+    ])
   })
 
   it('keeps the chosen Patient when a new search does not list them', async () => {
     mockScreen('laptop')
-    const calls = fakeAgenda([appointment(1, 1, at(11))])
+    const received = serveAgenda([appointment(1, 1, at(11))])
     renderApp()
 
     const [card] = await todayCards()
@@ -334,13 +350,13 @@ describe('Agenda, Appointment form', () => {
     await waitFor(() => expect(picker).toHaveValue('Paciente Alfa'))
     await userEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(calls).toContainEqual(expect.objectContaining({ method: 'PATCH', body: expect.objectContaining({ patient: 1 }) }))
+    expect(received.updated).toEqual([{ id: 1, body: expect.objectContaining({ patient: 1 }) }])
   })
 
   it('puts server field errors under their fields', async () => {
     mockScreen('laptop')
-    fakeAgenda([appointment(1, 1, at(11))], {
-      failSave: [400, { start: ['Informe uma data e hora válidas.'], duration: ['Máximo de 480.'] }],
+    serveAgenda([appointment(1, 1, at(11))], {
+      failSave: { status: 400, body: { start: ['Informe uma data e hora válidas.'], duration: ['Máximo de 480.'] } },
     })
     renderApp()
 
@@ -356,7 +372,7 @@ describe('Agenda, Appointment form', () => {
 
   it('shows other server errors on the form', async () => {
     mockScreen('laptop')
-    fakeAgenda([appointment(1, 1, at(11))], { failSave: [400, { non_field_errors: ['Horário indisponível.'] }] })
+    serveAgenda([appointment(1, 1, at(11))], { failSave: { status: 400, body: { non_field_errors: ['Horário indisponível.'] } } })
     renderApp()
 
     const [card] = await todayCards()
@@ -378,7 +394,7 @@ describe('Agenda, phone', () => {
   it('switches layout at the breakpoint', async () => {
     expect(media.phone).toBe('(max-width: 768px)')
     mockScreen('phone')
-    fakeAgenda([])
+    serveAgenda([])
     const phone = renderApp()
 
     expect(await strip()).toBeInTheDocument()
@@ -393,7 +409,7 @@ describe('Agenda, phone', () => {
 
   it('shows the week with how many Patients come each day, cancelled left out', async () => {
     mockScreen('phone')
-    fakeAgenda([
+    serveAgenda([
       appointment(1, 1, at(11)),
       appointment(2, 2, at(15)),
       appointment(3, 3, at(16), { status: 'cancelled' }),
@@ -418,7 +434,7 @@ describe('Agenda, phone', () => {
 
   it('shows Sunday when it has Appointments', async () => {
     mockScreen('phone')
-    fakeAgenda([appointment(1, 1, new Date(2026, 10, 29, 10))])
+    serveAgenda([appointment(1, 1, new Date(2026, 10, 29, 10))])
     renderApp()
 
     await waitFor(async () => expect(await dayButtons()).toHaveLength(7))
@@ -427,7 +443,7 @@ describe('Agenda, phone', () => {
 
   it('lists the chosen day', async () => {
     mockScreen('phone')
-    fakeAgenda([appointment(1, 1, at(11)), appointment(2, 2, at(9, 0, 3)), appointment(3, 3, at(8, 0, 3))])
+    serveAgenda([appointment(1, 1, at(11)), appointment(2, 2, at(9, 0, 3)), appointment(3, 3, at(8, 0, 3))])
     renderApp()
 
     expect((await dayCards()).map((c) => c.getAttribute('aria-label'))).toEqual(['11:00, Paciente Alfa'])
@@ -447,7 +463,7 @@ describe('Agenda, phone', () => {
 
   it('moves a week with the arrows and with a swipe', async () => {
     mockScreen('phone')
-    fakeAgenda([appointment(1, 1, at(9, 0, 9))])
+    serveAgenda([appointment(1, 1, at(9, 0, 9))])
     renderApp()
 
     await userEvent.click(await screen.findByRole('button', { name: 'Próxima semana' }))
@@ -472,7 +488,7 @@ describe('Agenda, phone', () => {
 
   it('shows the day as a timetable with Horários', async () => {
     mockScreen('phone')
-    fakeAgenda([appointment(1, 1, at(11)), appointment(2, 2, at(9, 0, 3))])
+    serveAgenda([appointment(1, 1, at(11)), appointment(2, 2, at(9, 0, 3))])
     renderApp()
 
     await dayCards()
@@ -488,7 +504,7 @@ describe('Agenda, phone', () => {
 
   it('links Ligar to the dialer and WhatsApp to a chat, only for E.164 phones', async () => {
     mockScreen('phone')
-    fakeAgenda([appointment(1, 1, at(11)), appointment(2, 4, at(14))])
+    serveAgenda([appointment(1, 1, at(11)), appointment(2, 4, at(14))])
     renderApp()
 
     const [alfa, delta] = await dayCards()
@@ -506,7 +522,7 @@ describe('Agenda, phone', () => {
     vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
     vi.setSystemTime(at(23, 59))
     mockScreen('phone')
-    fakeAgenda([appointment(1, 1, at(11)), appointment(2, 2, at(9, 0, 3))])
+    serveAgenda([appointment(1, 1, at(11)), appointment(2, 2, at(9, 0, 3))])
     renderApp()
 
     expect((await dayCards()).map((c) => c.getAttribute('aria-label'))).toEqual(['11:00, Paciente Alfa'])
@@ -531,7 +547,7 @@ describe('Agenda, phone', () => {
 
   it('opens the new Appointment form full screen from "+"', async () => {
     mockScreen('phone')
-    fakeAgenda([])
+    serveAgenda([])
     renderApp()
 
     await userEvent.click(await screen.findByRole('button', { name: 'Nova consulta' }))

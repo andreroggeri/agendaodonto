@@ -1,7 +1,9 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { http, HttpResponse } from 'msw'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { mockScreen, renderApp } from '../test/render'
+import { server } from '../test/server'
 
 const LABELS = ['Agenda', 'Pacientes', 'Convênios', 'Lembretes', 'WhatsApp']
 // Each screen's page title. Agenda's is the day it shows.
@@ -9,6 +11,15 @@ const TITLES: Record<string, string> = { Agenda: 'Hoje' }
 const titleOf = (label: string) => TITLES[label] ?? label
 
 describe('AppShell', () => {
+  // Screens load their data on open; answer with empty lists.
+  beforeEach(() => {
+    server.use(
+      http.get('/api/appointments/', () => HttpResponse.json([])),
+      http.get('/api/dental-plans/', () => HttpResponse.json([])),
+      http.get('/api/patients/', () => HttpResponse.json({ count: 0, next: null, previous: null, results: [] })),
+    )
+  })
+
   it('shows the top nav on a laptop', async () => {
     mockScreen('laptop')
     renderApp()

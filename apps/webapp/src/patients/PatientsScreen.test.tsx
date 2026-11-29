@@ -1,13 +1,14 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
-import type { Patient, PatientRequest } from '../api/generated/model'
-import { fakeApi } from '../test/fake-api'
+import { delay, http, HttpResponse, type PathParams } from 'msw'
+import { describe, expect, it } from 'vitest'
+import type { DentalPlan, PaginatedPatientList, Patient, PatientRequest } from '../api/generated/model'
 import { mockScreen, renderApp } from '../test/render'
+import { server } from '../test/server'
 import { PAGE_SIZE } from './PatientsScreen'
 
 const PHONE_ERROR = { phone: ['Telefone inválido. Use DDD e número, ex.: (11) 91234-5678.'] }
-const PLANS = [
+const PLANS: DentalPlan[] = [
   { id: 1, name: 'Plano Alfa' },
   { id: 2, name: 'Plano Beta' },
 ]
@@ -23,27 +24,34 @@ const patient = (id: number, name: string, extra: Partial<Patient> = {}): Patien
   ...extra,
 })
 
-// Fake /api/patients/ and /api/dental-plans/: search by name or phone digits, and a rough
-// E.164 normalization so saved phones look like the server's.
-function fakePatients(initial: Patient[]) {
+type FieldErrors = Record<string, string[]>
+
+// Answers /api/patients/ and /api/dental-plans/ like the Django API, keeping the Patients in
+// memory for this test: search by name or phone digits, and a rough E.164 normalization so saved
+// phones look like the server's. Returns what the app sent, so tests can check what reached the server.
+function servePatients(initial: Patient[]) {
   let patients = [...initial]
-  const listQueries: URLSearchParams[] = []
+  const received = {
+    listQueries: [] as URLSearchParams[],
+    created: [] as PatientRequest[],
+    updated: [] as { id: number; body: PatientRequest }[],
+  }
   let nextId = 100
   const withPlan = (data: PatientRequest) => ({
     dental_plan_name: PLANS.find((p) => p.id === data.dental_plan)?.name ?? null,
   })
-  // The saved fields, or a 400 for a bad phone.
-  const save = (body: unknown): Patient | [number, unknown] => {
-    const data = body as PatientRequest
+  // The saved fields, or undefined for a bad phone.
+  const save = (data: PatientRequest): Omit<Patient, 'id'> | undefined => {
     const digits = data.phone.replace(/\D/g, '')
-    if (digits.length < 10) return [400, PHONE_ERROR]
-    return { ...data, phone: `+55${digits.slice(-11)}`, ...withPlan(data) } as Patient
+    if (digits.length < 10) return undefined
+    return { ...data, phone: `+55${digits.slice(-11)}`, ...withPlan(data) } as Omit<Patient, 'id'>
   }
 
-  const calls = fakeApi({
-    'GET /api/dental-plans/': () => [200, PLANS],
-    'GET /api/patients/': ({ query }) => {
-      listQueries.push(query)
+  server.use(
+    http.get<PathParams, never, DentalPlan[]>('/api/dental-plans/', () => HttpResponse.json(PLANS)),
+    http.get<PathParams, never, PaginatedPatientList>('/api/patients/', ({ request }) => {
+      const query = new URL(request.url).searchParams
+      received.listQueries.push(query)
       const search = (query.get('search') ?? '').toLowerCase()
       const digits = search.replace(/\D/g, '')
       const page = Number(query.get('page') ?? 1)
@@ -52,24 +60,34 @@ function fakePatients(initial: Patient[]) {
       const found = patients
         .filter((p) => !search || p.name.toLowerCase().includes(search) || (digits.length >= 4 && p.phone.includes(digits)))
         .sort((a, b) => a.name.localeCompare(b.name))
-      return [200, { count: found.length, next: null, previous: null, results: found.slice((page - 1) * pageSize, page * pageSize) }]
-    },
-    'POST /api/patients/': ({ body }) => {
+      return HttpResponse.json({
+        count: found.length,
+        next: null,
+        previous: null,
+        results: found.slice((page - 1) * pageSize, page * pageSize),
+      })
+    }),
+    http.post<PathParams, PatientRequest, Patient | FieldErrors>('/api/patients/', async ({ request }) => {
+      const body = await request.json()
+      received.created.push(body)
       const saved = save(body)
-      if (Array.isArray(saved)) return saved
+      if (!saved) return HttpResponse.json(PHONE_ERROR, { status: 400 })
       const created = { ...saved, id: nextId++ }
       patients.push(created)
-      return [201, created]
-    },
-    'PATCH /api/patients/:id/': ({ body, params }) => {
+      return HttpResponse.json(created, { status: 201 })
+    }),
+    http.patch<{ id: string }, PatientRequest, Patient | FieldErrors>('/api/patients/:id/', async ({ request, params }) => {
+      const id = Number(params.id)
+      const body = await request.json()
+      received.updated.push({ id, body })
       const saved = save(body)
-      if (Array.isArray(saved)) return saved
-      const id = Number(params[0])
-      patients = patients.map((p) => (p.id === id ? { ...p, ...saved, id } : p))
-      return [200, patients.find((p) => p.id === id)]
-    },
-  })
-  return { calls, listQueries }
+      if (!saved) return HttpResponse.json(PHONE_ERROR, { status: 400 })
+      const updated = { ...saved, id }
+      patients = patients.map((p) => (p.id === id ? updated : p))
+      return HttpResponse.json(updated)
+    }),
+  )
+  return received
 }
 
 async function shownPatients() {
@@ -91,7 +109,7 @@ describe.each(['laptop', 'phone'] as const)('Pacientes screen (%s)', (kind) => {
   }
 
   it('lists Patients with phone in national format and plan', async () => {
-    fakePatients([
+    servePatients([
       patient(1, 'Paciente Teste', { phone: '+5511912345678', dental_plan: 1, dental_plan_name: 'Plano Alfa' }),
       patient(2, 'Ana Exemplo'),
     ])
@@ -100,7 +118,7 @@ describe.each(['laptop', 'phone'] as const)('Pacientes screen (%s)', (kind) => {
   })
 
   it('searches as the Dentist types', async () => {
-    const { calls } = fakePatients([patient(1, 'Paciente Teste'), patient(2, 'Ana Exemplo')])
+    const received = servePatients([patient(1, 'Paciente Teste'), patient(2, 'Ana Exemplo')])
     open()
     await shownPatients()
 
@@ -108,12 +126,11 @@ describe.each(['laptop', 'phone'] as const)('Pacientes screen (%s)', (kind) => {
 
     await waitFor(async () => expect(await shownPatients()).toEqual(['AEAna Exemplo(11) 90000-0000']))
     // Debounced: one request for the whole word, not one per letter.
-    const searches = calls.filter((c) => c.method === 'GET' && c.path === '/api/patients/')
-    expect(searches).toHaveLength(2)
+    expect(received.listQueries.map((q) => q.get('search') ?? '')).toEqual(['', 'ana'])
   })
 
   it('says when a search finds nothing', async () => {
-    fakePatients([patient(1, 'Paciente Teste')])
+    servePatients([patient(1, 'Paciente Teste')])
     open()
     await shownPatients()
 
@@ -123,7 +140,7 @@ describe.each(['laptop', 'phone'] as const)('Pacientes screen (%s)', (kind) => {
   })
 
   it('adds a Patient with a Dental plan', async () => {
-    const { calls } = fakePatients([])
+    const received = servePatients([])
     open()
     await screen.findByText('Nenhum paciente cadastrado.')
 
@@ -137,16 +154,14 @@ describe.each(['laptop', 'phone'] as const)('Pacientes screen (%s)', (kind) => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }))
 
     await waitFor(async () => expect(await shownPatients()).toEqual(['PTPaciente Teste(11) 91234-5678 · Plano Beta']))
-    expect(calls).toContainEqual({
-      method: 'POST',
-      path: '/api/patients/',
-      body: { name: 'Paciente Teste', phone: '(11) 91234-5678', sex: 'M', dental_plan: 2, card_number: '000123' },
-    })
+    expect(received.created).toEqual([
+      { name: 'Paciente Teste', phone: '(11) 91234-5678', sex: 'M', dental_plan: 2, card_number: '000123' },
+    ])
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
   it('offers the Dental plans from the Convênios screen', async () => {
-    fakePatients([])
+    servePatients([])
     open()
     await userEvent.click(await screen.findByRole('button', { name: 'Novo paciente' }))
     await screen.findByRole('dialog', { name: 'Novo paciente' })
@@ -158,7 +173,7 @@ describe.each(['laptop', 'phone'] as const)('Pacientes screen (%s)', (kind) => {
   })
 
   it('edits a Patient, starting from the saved values', async () => {
-    const { calls } = fakePatients([
+    const received = servePatients([
       patient(1, 'Paciente Teste', { phone: '+5511912345678', dental_plan: 1, dental_plan_name: 'Plano Alfa', card_number: '42' }),
     ])
     open()
@@ -175,15 +190,13 @@ describe.each(['laptop', 'phone'] as const)('Pacientes screen (%s)', (kind) => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }))
 
     await waitFor(async () => expect(await shownPatients()).toEqual(['PEPaciente Editado(11) 91234-5678 · Plano Alfa']))
-    expect(calls).toContainEqual({
-      method: 'PATCH',
-      path: '/api/patients/1/',
-      body: { name: 'Paciente Editado', phone: '(11) 91234-5678', sex: 'F', dental_plan: 1, card_number: '42' },
-    })
+    expect(received.updated).toEqual([
+      { id: 1, body: { name: 'Paciente Editado', phone: '(11) 91234-5678', sex: 'F', dental_plan: 1, card_number: '42' } },
+    ])
   })
 
   it('shows the server phone error under the phone field', async () => {
-    fakePatients([])
+    servePatients([])
     open()
     await userEvent.click(await screen.findByRole('button', { name: 'Novo paciente' }))
     const dialog = await screen.findByRole('dialog', { name: 'Novo paciente' })
@@ -200,7 +213,7 @@ describe.each(['laptop', 'phone'] as const)('Pacientes screen (%s)', (kind) => {
   })
 
   it('shows a raw imported phone as stored and asks to fix it on save', async () => {
-    fakePatients([patient(1, 'Paciente Teste', { phone: '(11) 1234' })])
+    servePatients([patient(1, 'Paciente Teste', { phone: '(11) 1234' })])
     open()
 
     await userEvent.click(await screen.findByRole('button', { name: 'Editar Paciente Teste' }))
@@ -214,7 +227,7 @@ describe.each(['laptop', 'phone'] as const)('Pacientes screen (%s)', (kind) => {
   })
 
   it('checks required fields before calling the API', async () => {
-    const { calls } = fakePatients([])
+    const received = servePatients([])
     open()
     await userEvent.click(await screen.findByRole('button', { name: 'Novo paciente' }))
     const dialog = await screen.findByRole('dialog', { name: 'Novo paciente' })
@@ -224,7 +237,7 @@ describe.each(['laptop', 'phone'] as const)('Pacientes screen (%s)', (kind) => {
     expect(within(dialog).getByLabelText('Nome')).toHaveAccessibleDescription('Informe o nome do paciente.')
     expect(within(dialog).getByLabelText('Telefone')).toHaveAccessibleDescription('Informe o telefone.')
     expect(within(dialog).getByText('Informe o sexo.')).toBeInTheDocument()
-    expect(calls.some((c) => c.method === 'POST')).toBe(false)
+    expect(received.created).toEqual([])
   })
 })
 
@@ -232,7 +245,7 @@ describe('Pacientes screen states', () => {
   it('pages through many Patients', async () => {
     mockScreen('laptop')
     const many = Array.from({ length: PAGE_SIZE + 1 }, (_, i) => patient(i + 1, `Paciente ${String(i).padStart(3, '0')}`))
-    const { listQueries } = fakePatients(many)
+    const received = servePatients(many)
     renderApp('/pacientes')
 
     expect(await shownPatients()).toHaveLength(PAGE_SIZE)
@@ -240,13 +253,13 @@ describe('Pacientes screen states', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Próxima página' }))
 
     await waitFor(async () => expect(await shownPatients()).toEqual([`PAPaciente 0${PAGE_SIZE}(11) 90000-0000`]))
-    expect(listQueries.every((q) => q.get('page_size') === String(PAGE_SIZE))).toBe(true)
+    expect(received.listQueries.every((q) => q.get('page_size') === String(PAGE_SIZE))).toBe(true)
   })
 
   it('goes back to page 1 when the search changes', async () => {
     mockScreen('laptop')
     const many = Array.from({ length: PAGE_SIZE + 1 }, (_, i) => patient(i + 1, `Paciente ${String(i).padStart(3, '0')}`))
-    const { listQueries } = fakePatients(many)
+    const received = servePatients(many)
     renderApp('/pacientes')
     await shownPatients()
     await userEvent.click(screen.getByRole('button', { name: 'Próxima página' }))
@@ -255,13 +268,13 @@ describe('Pacientes screen states', () => {
     await userEvent.type(screen.getByRole('searchbox', { name: 'Buscar paciente' }), 'Paciente 001')
 
     await waitFor(async () => expect(await shownPatients()).toEqual(['PAPaciente 001(11) 90000-0000']))
-    const last = listQueries[listQueries.length - 1]
+    const last = received.listQueries[received.listQueries.length - 1]
     expect([last.get('search'), last.get('page')]).toEqual(['Paciente 001', '1'])
   })
 
   it('shows a loading state', async () => {
     mockScreen('laptop')
-    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
+    server.use(http.get('/api/patients/', () => delay('infinite')))
     renderApp('/pacientes')
     expect(await screen.findByLabelText('Carregando pacientes')).toBeInTheDocument()
   })
@@ -269,9 +282,13 @@ describe('Pacientes screen states', () => {
   it('shows an error with a retry when the list fails', async () => {
     mockScreen('laptop')
     let fail = true
-    fakeApi({
-      'GET /api/patients/': () => (fail ? [403, { detail: 'Proibido.' }] : [200, { count: 0, next: null, previous: null, results: [] }]),
-    })
+    server.use(
+      http.get('/api/patients/', () =>
+        fail
+          ? HttpResponse.json({ detail: 'Proibido.' }, { status: 403 })
+          : HttpResponse.json({ count: 0, next: null, previous: null, results: [] }),
+      ),
+    )
     renderApp('/pacientes')
 
     expect(await screen.findByText('Não foi possível carregar os pacientes.')).toBeInTheDocument()
