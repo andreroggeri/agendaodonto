@@ -5,4 +5,7 @@
  * OpenAPI spec version: 1.0.0
  */
 
+export * from './dentalPlan';
+export * from './dentalPlanRequest';
 export * from './me';
+export * from './patchedDentalPlanRequest';
