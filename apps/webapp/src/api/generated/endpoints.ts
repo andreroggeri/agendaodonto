@@ -544,7 +544,7 @@ export const getApiMeRetrieveUrl = () => {
 }
 
 /**
- * The signed-in Dentist.
+ * The signed-in user.
  */
 export const apiMeRetrieve = async ( options?: Parameters<typeof apiFetch>[1]): Promise<Me> => {
 
@@ -590,7 +590,7 @@ export type ApiMeRetrieveQueryResult = NonNullable<Awaited<ReturnType<typeof api
 export type ApiMeRetrieveQueryError = ErrorType<unknown>
 
 
-/** The signed-in Dentist. */
+/** The signed-in user. */
 export function useApiMeRetrieve<TData = Awaited<ReturnType<typeof apiMeRetrieve>>, TError = ErrorType<unknown>>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiMeRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -601,7 +601,7 @@ export function useApiMeRetrieve<TData = Awaited<ReturnType<typeof apiMeRetrieve
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** The signed-in Dentist. */
+/** The signed-in user. */
 export function useApiMeRetrieve<TData = Awaited<ReturnType<typeof apiMeRetrieve>>, TError = ErrorType<unknown>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiMeRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -612,12 +612,12 @@ export function useApiMeRetrieve<TData = Awaited<ReturnType<typeof apiMeRetrieve
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** The signed-in Dentist. */
+/** The signed-in user. */
 export function useApiMeRetrieve<TData = Awaited<ReturnType<typeof apiMeRetrieve>>, TError = ErrorType<unknown>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiMeRetrieve>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** The signed-in Dentist. */
+/** The signed-in user. */
 export function useApiMeRetrieve<TData = Awaited<ReturnType<typeof apiMeRetrieve>>, TError = ErrorType<unknown>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiMeRetrieve>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient

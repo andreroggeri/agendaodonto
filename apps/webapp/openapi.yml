@@ -129,7 +129,7 @@ paths:
   /api/me/:
     get:
       operationId: api_me_retrieve
-      description: The signed-in Dentist.
+      description: The signed-in user.
       tags:
       - api
       security:
