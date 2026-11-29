@@ -25,6 +25,7 @@ const patient = (id: number, name: string, extra: Partial<Patient> = {}): Patien
 })
 
 type FieldErrors = Record<string, string[]>
+type ErrorDetail = { detail: string }
 
 // Answers /api/patients/ and /api/dental-plans/ like the Django API, keeping the Patients in
 // memory for this test: search by name or phone digits, and a rough E.164 normalization so saved
@@ -274,7 +275,7 @@ describe('Pacientes screen states', () => {
 
   it('shows a loading state', async () => {
     mockScreen('laptop')
-    server.use(http.get('/api/patients/', () => delay('infinite')))
+    server.use(http.get<PathParams, never, PaginatedPatientList>('/api/patients/', () => delay('infinite')))
     renderApp('/pacientes')
     expect(await screen.findByLabelText('Carregando pacientes')).toBeInTheDocument()
   })
@@ -283,7 +284,7 @@ describe('Pacientes screen states', () => {
     mockScreen('laptop')
     let fail = true
     server.use(
-      http.get('/api/patients/', () =>
+      http.get<PathParams, never, PaginatedPatientList | ErrorDetail>('/api/patients/', () =>
         fail
           ? HttpResponse.json({ detail: 'Proibido.' }, { status: 403 })
           : HttpResponse.json({ count: 0, next: null, previous: null, results: [] }),
