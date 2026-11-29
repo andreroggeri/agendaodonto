@@ -1,4 +1,6 @@
+import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { server } from '../test/server'
 
 // Fresh module per test: the fetcher remembers that a reload is under way.
 let apiFetch: typeof import('./fetcher').apiFetch
@@ -6,55 +8,70 @@ let ApiError: typeof import('./fetcher').ApiError
 
 const reload = vi.fn()
 
-function respondWith(response: Response | Partial<Response>) {
-  const fetchMock = vi.fn().mockResolvedValue(response)
-  vi.stubGlobal('fetch', fetchMock)
-  return fetchMock
+function answerMe(response: () => Response) {
+  server.use(http.get('/api/me/', response))
 }
 
-const loggedOut = {
-  redirect: () => ({ type: 'opaqueredirect', status: 0, ok: false }) as Partial<Response>,
-  '401': () => new Response('', { status: 401 }),
+const unauthorized = () => new HttpResponse(null, { status: 401 })
+
+// tinyauth answers an expired login with a redirect. A browser hands `redirect: 'manual'` fetches
+// an `opaqueredirect` response, but Node's fetch (undici) never does: it returns the plain 302,
+// and MSW rebuilds any response we hand it. So this one case stubs fetch itself.
+function answerWithOpaqueRedirect() {
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue({ type: 'opaqueredirect', status: 0, ok: false } as Response)
+}
+
+async function freshFetcher() {
+  vi.resetModules()
+  ;({ apiFetch, ApiError } = await import('./fetcher'))
 }
 
 beforeEach(async () => {
-  vi.resetModules()
-  ;({ apiFetch, ApiError } = await import('./fetcher'))
+  await freshFetcher()
   sessionStorage.clear()
+  // jsdom cannot reload the page.
   vi.stubGlobal('location', { ...window.location, reload })
 })
 
 afterEach(() => {
   vi.useRealTimers()
+  vi.restoreAllMocks()
   reload.mockReset()
 })
 
 describe('apiFetch', () => {
   it('sends cookies and does not follow redirects', async () => {
-    const fetchMock = respondWith(new Response('{"email":"dentist@example.com"}', { status: 200 }))
-    await apiFetch('/api/me/', { method: 'GET' })
-    expect(fetchMock).toHaveBeenCalledWith(
-      '/api/me/',
-      expect.objectContaining({ credentials: 'include', redirect: 'manual' }),
+    let received: Request | undefined
+    server.use(
+      http.get('/api/me/', ({ request }) => {
+        received = request
+        return HttpResponse.json({ email: 'dentist@example.com' })
+      }),
     )
+    await apiFetch('/api/me/', { method: 'GET' })
+    expect(received?.credentials).toBe('include')
+    expect(received?.redirect).toBe('manual')
   })
 
   it('returns the parsed body', async () => {
-    respondWith(new Response('{"email":"dentist@example.com"}', { status: 200 }))
+    answerMe(() => HttpResponse.json({ email: 'dentist@example.com' }))
     await expect(apiFetch('/api/me/')).resolves.toEqual({ email: 'dentist@example.com' })
   })
 
-  it.each(Object.keys(loggedOut) as (keyof typeof loggedOut)[])(
-    'reloads the page when logged out (%s)',
-    async (kind) => {
-      respondWith(loggedOut[kind]())
-      void apiFetch('/api/me/')
-      await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce())
-    },
-  )
+  it('reloads the page when logged out (401)', async () => {
+    answerMe(unauthorized)
+    void apiFetch('/api/me/')
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce())
+  })
+
+  it('reloads the page when logged out (redirect to the login page)', async () => {
+    answerWithOpaqueRedirect()
+    void apiFetch('/api/me/')
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce())
+  })
 
   it('reloads once when several requests are logged out at the same time', async () => {
-    respondWith(loggedOut['401']())
+    answerMe(unauthorized)
     const settled = vi.fn()
     apiFetch('/api/me/').then(settled, settled)
     apiFetch('/api/me/').then(settled, settled)
@@ -66,29 +83,24 @@ describe('apiFetch', () => {
 
   it('throws instead of reloading again within 10 seconds of the last reload', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
-    respondWith(loggedOut['401']())
+    answerMe(unauthorized)
     void apiFetch('/api/me/')
     await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce())
 
     // The page reloaded: a fresh module, same sessionStorage.
-    vi.resetModules()
-    ;({ apiFetch } = await import('./fetcher'))
-
+    await freshFetcher()
     vi.advanceTimersByTime(5_000)
-    respondWith(loggedOut.redirect())
     await expect(apiFetch('/api/me/')).rejects.toMatchObject({ status: 401 })
     expect(reload).toHaveBeenCalledOnce()
 
+    await freshFetcher()
     vi.advanceTimersByTime(10_000)
-    vi.resetModules()
-    ;({ apiFetch } = await import('./fetcher'))
-    respondWith(loggedOut['401']())
     void apiFetch('/api/me/')
     await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(2))
   })
 
   it.each([400, 403, 404, 500])('throws ApiError with the body on %i and does not reload', async (status) => {
-    respondWith(new Response('{"name":["Obrigatório."]}', { status }))
+    answerMe(() => HttpResponse.json({ name: ['Obrigatório.'] }, { status }))
     const error = await apiFetch('/api/me/').catch((e: unknown) => e)
     expect(error).toBeInstanceOf(ApiError)
     expect(error).toMatchObject({ status, data: { name: ['Obrigatório.'] } })

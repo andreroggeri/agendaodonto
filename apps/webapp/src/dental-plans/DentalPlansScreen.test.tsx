@@ -1,42 +1,53 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
-import type { DentalPlan } from '../api/generated/model'
-import { fakeApi } from '../test/fake-api'
+import { delay, http, HttpResponse, type PathParams } from 'msw'
+import { describe, expect, it } from 'vitest'
+import type { DentalPlan, DentalPlanRequest } from '../api/generated/model'
 import { mockScreen, renderApp } from '../test/render'
+import { server } from '../test/server'
+
+type FieldErrors = Record<string, string[]>
 
 const DUPLICATE = { name: ['Já existe um convênio com este nome.'] }
 
-// An in-memory /api/dental-plans/ that behaves like the Django one.
-function fakeDentalPlans(initial: string[]) {
+// Answers /api/dental-plans/ like the Django API, keeping the plans in memory for this test.
+// Returns the bodies the app sent, so tests can check what reached the server.
+function serveDentalPlans(initial: string[]) {
   let nextId = 1
   let plans: DentalPlan[] = initial.map((name) => ({ id: nextId++, name }))
   const taken = (name: string, exceptId?: number) =>
     plans.some((p) => p.id !== exceptId && p.name.toLowerCase() === name.toLowerCase())
   const sorted = () => [...plans].sort((a, b) => a.name.localeCompare(b.name))
+  const received = { created: [] as DentalPlanRequest[], deleted: [] as number[] }
 
-  const calls = fakeApi({
-    'GET /api/dental-plans/': () => [200, sorted()],
-    'POST /api/dental-plans/': ({ body }) => {
-      const { name } = body as { name: string }
-      if (taken(name)) return [400, DUPLICATE]
-      const plan = { id: nextId++, name }
+  server.use(
+    http.get<PathParams, never, DentalPlan[]>('/api/dental-plans/', () => HttpResponse.json(sorted())),
+    http.post<PathParams, DentalPlanRequest, DentalPlan | FieldErrors>('/api/dental-plans/', async ({ request }) => {
+      const body = await request.json()
+      received.created.push(body)
+      if (taken(body.name)) return HttpResponse.json(DUPLICATE, { status: 400 })
+      const plan = { id: nextId++, name: body.name }
       plans.push(plan)
-      return [201, plan]
-    },
-    'PATCH /api/dental-plans/:id/': ({ body, params }) => {
-      const { name } = body as { name: string }
-      const id = Number(params[0])
-      if (taken(name, id)) return [400, DUPLICATE]
-      plans = plans.map((p) => (p.id === id ? { ...p, name } : p))
-      return [200, plans.find((p) => p.id === id)]
-    },
-    'DELETE /api/dental-plans/:id/': ({ params }) => {
-      plans = plans.filter((p) => p.id !== Number(params[0]))
-      return [204]
-    },
-  })
-  return { calls }
+      return HttpResponse.json(plan, { status: 201 })
+    }),
+    http.patch<{ id: string }, DentalPlanRequest, DentalPlan | FieldErrors>(
+      '/api/dental-plans/:id/',
+      async ({ request, params }) => {
+        const { name } = await request.json()
+        const id = Number(params.id)
+        if (taken(name, id)) return HttpResponse.json(DUPLICATE, { status: 400 })
+        const plan = { id, name }
+        plans = plans.map((p) => (p.id === id ? plan : p))
+        return HttpResponse.json(plan)
+      },
+    ),
+    http.delete<{ id: string }>('/api/dental-plans/:id/', ({ params }) => {
+      received.deleted.push(Number(params.id))
+      plans = plans.filter((p) => p.id !== Number(params.id))
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  return received
 }
 
 async function shownPlans() {
@@ -53,13 +64,13 @@ describe.each(['laptop', 'phone'] as const)('Convênios screen (%s)', (kind) => 
   }
 
   it('lists the plans', async () => {
-    fakeDentalPlans(['Plano Teste', 'Plano Alfa'])
+    serveDentalPlans(['Plano Teste', 'Plano Alfa'])
     open()
     expect(await shownPlans()).toEqual(['Plano Alfa', 'Plano Teste'])
   })
 
   it('adds a plan', async () => {
-    const { calls } = fakeDentalPlans(['Plano Teste'])
+    const received = serveDentalPlans(['Plano Teste'])
     open()
     await shownPlans()
 
@@ -67,12 +78,12 @@ describe.each(['laptop', 'phone'] as const)('Convênios screen (%s)', (kind) => 
     await userEvent.click(screen.getByRole('button', { name: 'Adicionar' }))
 
     await waitFor(async () => expect(await shownPlans()).toEqual(['Plano Novo', 'Plano Teste']))
-    expect(calls).toContainEqual({ method: 'POST', path: '/api/dental-plans/', body: { name: 'Plano Novo' } })
+    expect(received.created).toEqual([{ name: 'Plano Novo' }])
     expect(screen.getByLabelText('Novo convênio')).toHaveValue('')
   })
 
   it('renames a plan', async () => {
-    fakeDentalPlans(['Plano Teste'])
+    serveDentalPlans(['Plano Teste'])
     open()
 
     await userEvent.click(await screen.findByRole('button', { name: 'Renomear Plano Teste' }))
@@ -85,12 +96,12 @@ describe.each(['laptop', 'phone'] as const)('Convênios screen (%s)', (kind) => 
   })
 
   it('deletes a plan after confirming', async () => {
-    const { calls } = fakeDentalPlans(['Plano Teste', 'Plano Outro'])
+    const received = serveDentalPlans(['Plano Teste', 'Plano Outro'])
     open()
 
     await userEvent.click(await screen.findByRole('button', { name: 'Excluir Plano Teste' }))
     const dialog = await screen.findByRole('dialog', { name: 'Excluir convênio' })
-    expect(calls.some((c) => c.method === 'DELETE')).toBe(false)
+    expect(received.deleted).toEqual([])
     await userEvent.click(within(dialog).getByRole('button', { name: 'Excluir' }))
 
     await waitFor(async () => expect(await shownPlans()).toEqual(['Plano Outro']))
@@ -98,7 +109,7 @@ describe.each(['laptop', 'phone'] as const)('Convênios screen (%s)', (kind) => 
   })
 
   it('keeps the plan when the delete is cancelled', async () => {
-    const { calls } = fakeDentalPlans(['Plano Teste'])
+    const received = serveDentalPlans(['Plano Teste'])
     open()
 
     await userEvent.click(await screen.findByRole('button', { name: 'Excluir Plano Teste' }))
@@ -106,12 +117,12 @@ describe.each(['laptop', 'phone'] as const)('Convênios screen (%s)', (kind) => 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }))
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(calls.some((c) => c.method === 'DELETE')).toBe(false)
+    expect(received.deleted).toEqual([])
     expect(await shownPlans()).toEqual(['Plano Teste'])
   })
 
   it('shows a server field error under the add field', async () => {
-    fakeDentalPlans(['Plano Teste'])
+    serveDentalPlans(['Plano Teste'])
     open()
     await shownPlans()
 
@@ -125,7 +136,7 @@ describe.each(['laptop', 'phone'] as const)('Convênios screen (%s)', (kind) => 
   })
 
   it('shows a server field error under the rename field', async () => {
-    fakeDentalPlans(['Plano Teste', 'Plano Outro'])
+    serveDentalPlans(['Plano Teste', 'Plano Outro'])
     open()
 
     await userEvent.click(await screen.findByRole('button', { name: 'Renomear Plano Outro' }))
@@ -138,7 +149,7 @@ describe.each(['laptop', 'phone'] as const)('Convênios screen (%s)', (kind) => 
   })
 
   it('checks for a blank name before calling the API', async () => {
-    const { calls } = fakeDentalPlans([])
+    const received = serveDentalPlans([])
     open()
     await screen.findByText('Nenhum convênio cadastrado.')
 
@@ -146,21 +157,21 @@ describe.each(['laptop', 'phone'] as const)('Convênios screen (%s)', (kind) => 
     await userEvent.click(screen.getByRole('button', { name: 'Adicionar' }))
 
     expect(screen.getByLabelText('Novo convênio')).toHaveAccessibleDescription('Informe o nome do convênio.')
-    expect(calls.some((c) => c.method === 'POST')).toBe(false)
+    expect(received.created).toEqual([])
   })
 })
 
 describe('Convênios screen states', () => {
   it('shows the empty state', async () => {
     mockScreen('laptop')
-    fakeDentalPlans([])
+    serveDentalPlans([])
     renderApp('/convenios')
     expect(await screen.findByText('Nenhum convênio cadastrado.')).toBeInTheDocument()
   })
 
   it('shows a loading state', async () => {
     mockScreen('laptop')
-    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
+    server.use(http.get('/api/dental-plans/', () => delay('infinite')))
     renderApp('/convenios')
     expect(await screen.findByLabelText('Carregando convênios')).toBeInTheDocument()
   })
@@ -168,7 +179,11 @@ describe('Convênios screen states', () => {
   it('shows an error with a retry when the list fails', async () => {
     mockScreen('laptop')
     let fail = true
-    fakeApi({ 'GET /api/dental-plans/': () => (fail ? [403, { detail: 'Proibido.' }] : [200, []]) })
+    server.use(
+      http.get('/api/dental-plans/', () =>
+        fail ? HttpResponse.json({ detail: 'Proibido.' }, { status: 403 }) : HttpResponse.json([]),
+      ),
+    )
     renderApp('/convenios')
 
     expect(await screen.findByText('Não foi possível carregar os convênios.')).toBeInTheDocument()
@@ -196,10 +211,12 @@ describe('Convênios screen states', () => {
 
   it('shows a form-level message for errors that belong to no field', async () => {
     mockScreen('laptop')
-    fakeApi({
-      'GET /api/dental-plans/': () => [200, []],
-      'POST /api/dental-plans/': () => [400, { non_field_errors: ['Limite de convênios atingido.'] }],
-    })
+    server.use(
+      http.get('/api/dental-plans/', () => HttpResponse.json([])),
+      http.post('/api/dental-plans/', () =>
+        HttpResponse.json({ non_field_errors: ['Limite de convênios atingido.'] }, { status: 400 }),
+      ),
+    )
     renderApp('/convenios')
     await screen.findByText('Nenhum convênio cadastrado.')
 
