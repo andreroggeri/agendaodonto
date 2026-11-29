@@ -47,7 +47,10 @@ describe('AppShell', () => {
 
   it.each(LABELS)('navigates to %s', async (label) => {
     // Screens load their data on open; answer with empty lists.
-    server.use(http.get('/api/dental-plans/', () => HttpResponse.json([])))
+    server.use(
+      http.get('/api/dental-plans/', () => HttpResponse.json([])),
+      http.get('/api/patients/', () => HttpResponse.json({ count: 0, next: null, previous: null, results: [] })),
+    )
     mockScreen('phone')
     renderApp()
     await userEvent.click(await screen.findByRole('link', { name: label }))

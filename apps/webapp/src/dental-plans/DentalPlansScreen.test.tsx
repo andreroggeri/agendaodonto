@@ -195,10 +195,10 @@ describe('Convênios screen states', () => {
   it('keeps a plan that still has Patients and says why', async () => {
     mockScreen('laptop')
     const detail = 'Este convênio tem 2 pacientes. Troque o convênio desses pacientes antes de excluir.'
-    fakeApi({
-      'GET /api/dental-plans/': () => [200, [{ id: 1, name: 'Plano Teste' }]],
-      'DELETE /api/dental-plans/:id/': () => [409, { detail }],
-    })
+    server.use(
+      http.get('/api/dental-plans/', () => HttpResponse.json([{ id: 1, name: 'Plano Teste' }])),
+      http.delete('/api/dental-plans/:id/', () => HttpResponse.json({ detail }, { status: 409 })),
+    )
     renderApp('/convenios')
 
     await userEvent.click(await screen.findByRole('button', { name: 'Excluir Plano Teste' }))
