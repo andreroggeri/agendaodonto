@@ -9,8 +9,18 @@ from .planning import ReminderStatus
 MAX_LEAD_MINUTES = 30 * 24 * 60
 
 
+class LiveRuleManager(models.Manager):
+    def get_queryset(self):
+        return super().get_queryset().filter(deleted_at__isnull=True)
+
+
 class ReminderRule(models.Model):
-    """When a Reminder goes out (minutes before the Appointment) and what it says."""
+    """When a Reminder goes out (minutes before the Appointment) and what it says.
+
+    Deleting a rule only marks it deleted, so its sent Reminders keep their history.
+    `objects` hides deleted rules, so nothing lists or plans them; `all_objects` and
+    Reminder.rule (Django's base manager) still reach them.
+    """
 
     lead_minutes = models.PositiveIntegerField(
         help_text="Minutes before the Appointment start.",
@@ -18,6 +28,10 @@ class ReminderRule(models.Model):
     )
     # Placeholders {nome}, {data}, {hora}; filled in at send time.
     message = models.TextField()
+    deleted_at = models.DateTimeField(null=True, blank=True, editable=False)
+
+    objects = LiveRuleManager()
+    all_objects = models.Manager()
 
     class Meta:
         ordering = ["-lead_minutes", "id"]
@@ -32,7 +46,7 @@ class Reminder(models.Model):
     Status = ReminderStatus
 
     appointment = models.ForeignKey(Appointment, on_delete=models.CASCADE, related_name="reminders")
-    # PROTECT: deleting a rule must cancel its unsent Reminders and keep sent ones (#223).
+    # PROTECT: rules are soft-deleted (see ReminderRule); a hard delete would lose sent history.
     rule = models.ForeignKey(ReminderRule, on_delete=models.PROTECT, related_name="reminders")
     due_at = models.DateTimeField(db_index=True)
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.PLANNED)

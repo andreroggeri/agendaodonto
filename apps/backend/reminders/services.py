@@ -1,12 +1,13 @@
 """Writes the plan from reminders.planning to the database. Call inside a transaction."""
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from appointments.models import Appointment
 
 from .models import Reminder, ReminderRule
-from .planning import plan_reminders
+from .planning import ReminderChange, ReminderStatus, count_changes, plan_reminders
 
 
 def plan_for_appointment(appointment, now=None):
@@ -14,7 +15,7 @@ def plan_for_appointment(appointment, now=None):
     now = now or timezone.now()
     with transaction.atomic():
         reminders = list(Reminder.objects.select_for_update().filter(appointment=appointment))
-        rules = list(ReminderRule.objects.all())
+        rules = list(ReminderRule.objects.all())  # deleted rules excluded
         _write(appointment, plan_reminders(appointment, rules, reminders, now))
 
 
@@ -22,11 +23,11 @@ def changes_for_rule(rule, now=None, lock=False):
     """What re-planning this rule would change, per future Appointment. Writes nothing.
 
     Returns [(appointment, [ReminderChange, ...]), ...] for Appointments with changes. `rule` may
-    be an unsaved copy with a new lead time (the rule-change preview). With `lock`, the rule's
+    be an unsaved copy with a new lead time, or a new unsaved rule (the previews). With `lock`, the rule's
     Reminders are locked (not their Appointments); call it inside a transaction then.
     """
     now = now or timezone.now()
-    reminders = Reminder.objects.filter(rule=rule, appointment__start__gt=now)
+    reminders = Reminder.objects.filter(rule_id=rule.pk, appointment__start__gt=now)
     if lock:
         reminders = reminders.select_for_update(of=("self",))
     existing = {reminder.appointment_id: reminder for reminder in reminders}
@@ -44,6 +45,37 @@ def plan_for_rule(rule, now=None):
     with transaction.atomic():
         for appointment, changes in changes_for_rule(rule, now, lock=True):
             _write(appointment, changes)
+
+
+def preview_rule(rule, now=None):
+    """Counts per preview bucket (see planning.preview_bucket) for saving `rule`. Writes nothing."""
+    return count_changes([change for _, changes in changes_for_rule(rule, now) for change in changes])
+
+
+def _changes_for_delete(rule, now, lock=False):
+    # Every planned Reminder of the rule, past Appointments included, so none may go out. Skipped
+    # ones never go out; only future ones change, so past Appointments keep their history.
+    reminders = Reminder.objects.filter(
+        Q(status=ReminderStatus.PLANNED) | Q(status=ReminderStatus.SKIPPED, appointment__start__gt=now), rule=rule
+    )
+    if lock:
+        reminders = reminders.select_for_update(of=("self",))
+    return [ReminderChange(rule.pk, r.due_at, ReminderStatus.CANCELLED, r) for r in reminders]
+
+
+def preview_delete(rule, now=None):
+    """Counts per preview bucket for deleting `rule`. Writes nothing."""
+    return count_changes(_changes_for_delete(rule, now or timezone.now()))
+
+
+def delete_rule(rule, now=None):
+    """Cancel the rule's unsent Reminders and mark it deleted. Sent Reminders keep it."""
+    now = now or timezone.now()
+    with transaction.atomic():
+        unsent = [change.before.pk for change in _changes_for_delete(rule, now, lock=True)]
+        Reminder.objects.filter(pk__in=unsent).update(status=ReminderStatus.CANCELLED)
+        rule.deleted_at = now
+        rule.save(update_fields=["deleted_at"])
 
 
 def _write(appointment, changes):

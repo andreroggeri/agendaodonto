@@ -22,6 +22,7 @@ export * from './patient';
 export * from './patientRequest';
 export * from './reminder';
 export * from './reminderRule';
+export * from './reminderRulePreview';
 export * from './reminderRuleRequest';
 export * from './reminderStatusEnum';
 export * from './sexEnum';

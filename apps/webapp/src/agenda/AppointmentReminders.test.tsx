@@ -98,6 +98,16 @@ describe('Reminder count on the Appointment card', () => {
     expect(screen.getByText('· 2 lembretes (2 sem WhatsApp)')).toHaveAttribute('data-attention', 'no_whatsapp')
   })
 
+  it('leaves cancelled Reminders out, like those of a deleted rule', () => {
+    // "1 hora antes" deleted (its Reminder cancelled), "2 horas antes" added.
+    card([reminder(1, 'planned'), reminder(2, 'cancelled', 60), reminder(3, 'planned', 120)])
+    expect(screen.getByText('· 2 lembretes')).toBeInTheDocument()
+  })
+
+  it('shows nothing when every Reminder is cancelled', () => {
+    expect(card([reminder(1, 'cancelled')])).not.toHaveTextContent('lembrete')
+  })
+
   it('shows nothing without Reminders', () => {
     expect(card([])).not.toHaveTextContent('lembrete')
   })
