@@ -17,6 +17,7 @@ describe('AppShell', () => {
       http.get('/api/appointments/', () => HttpResponse.json([])),
       http.get('/api/dental-plans/', () => HttpResponse.json([])),
       http.get('/api/patients/', () => HttpResponse.json({ count: 0, next: null, previous: null, results: [] })),
+      http.get('/api/reminder-rules/', () => HttpResponse.json([])),
     )
   })
 
