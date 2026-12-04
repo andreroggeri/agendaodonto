@@ -253,6 +253,35 @@ describe.skipIf(!hasDb)('same reference twice (needs DATABASE_URL)', () => {
     expect(calls).toBe(1);
   });
 
+  it('gives up on a reference stuck in progress for over 10 minutes', async () => {
+    await db.outgoingMessage.create({ data: { reference, phone: PHONE_DIGITS, status: 'in_progress' } });
+    await db.$executeRaw`UPDATE "OutgoingMessage" SET "updatedAt" = now() - interval '11 minutes' WHERE "reference" = ${reference}`;
+    expect(await send()).toEqual({ status: 504, body: { status: 'failed', reason: 'timeout' } });
+    expect(await send()).toEqual({ status: 504, body: { status: 'failed', reason: 'timeout' } });
+    expect(whatsapp.sent).toEqual([]);
+  });
+
+  it('keeps a recent in-progress reference at 409', async () => {
+    await db.outgoingMessage.create({ data: { reference, phone: PHONE_DIGITS, status: 'in_progress' } });
+    await db.$executeRaw`UPDATE "OutgoingMessage" SET "updatedAt" = now() - interval '9 minutes' WHERE "reference" = ${reference}`;
+    expect(await send()).toEqual({ status: 409, body: { status: 'in_progress' } });
+    expect(whatsapp.sent).toEqual([]);
+  });
+
+  it('sends once when a failed reference is retried twice at the same time', async () => {
+    whatsapp.sendError = new Error('boom');
+    expect((await send()).status).toBe(502);
+    whatsapp.sendError = null;
+    const original = whatsapp.sendText;
+    whatsapp.sendText = async (jid, text) => {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      return await original(jid, text);
+    };
+    const results = await Promise.all([send(), send(), send()]);
+    expect(whatsapp.sent).toHaveLength(1);
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409, 409]);
+  });
+
   it('sends once when the same reference arrives twice at the same time', async () => {
     const original = whatsapp.sendText;
     whatsapp.sendText = async (jid, text) => {

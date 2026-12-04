@@ -44,7 +44,8 @@ Request: `{"phone": "+5511900000000", "message": "text", "reference": "reminder-
 
 - `phone`: E.164, must start with `+`. Spaces, dashes and parentheses are ignored.
 - `reference`: the caller's id for this message (Django sends the Reminder id). Non-empty, at most 100 characters.
-  **A reference is sent at most once.** The first request's phone and message win; later ones only read the result.
+  **A reference is sent at most once.** Once a reference is sent, has no WhatsApp or timed out, later requests only
+  read the result. A retry after `not_connected` or `send_error` uses the new request's phone and message.
 
 | Result | Status | Body |
 | --- | --- | --- |
@@ -69,8 +70,11 @@ How a reference works:
    - finished as `failed/not_connected` or `failed/send_error`: tries again (nothing reached WhatsApp), and the new result replaces the old one.
 
 So the caller can retry any request with the same reference, including after its own timeout or a dropped
-connection, and the message is still sent at most once. If messaging restarts mid-send, the reference stays
-`in_progress` (`409`) for good; that needs a person to look.
+connection, and the message is still sent at most once.
+
+A reference stuck `in_progress` for over 10 minutes (messaging restarted mid-send, or the result could not be stored)
+turns into `failed/timeout` (`504`) on the next repeat: final, maybe sent. If the original send still finishes, its
+result replaces that.
 
 ### `GET /session/status`
 

@@ -14,6 +14,12 @@ export type Claim = { claimed: true } | { claimed: false; existing: LedgerEntry 
 /** Failures that happened before anything reached WhatsApp: the same reference may try again. */
 const RETRYABLE: FailReason[] = ['not_connected', 'send_error'];
 
+/**
+ * An in_progress row older than this is given up on (restart mid-send, or the result could not be stored).
+ * Well above the 20s send timeout. It becomes failed/timeout: final, maybe sent.
+ */
+export const STALE_IN_PROGRESS_MS = 10 * 60_000;
+
 function toEntry(row: OutgoingMessage): LedgerEntry {
   switch (row.status) {
     case 'sent':
@@ -49,6 +55,11 @@ export class SendLedger {
       data: { phone, status: 'in_progress', reason: null, messageId: null },
     });
     if (retried.count === 1) return { claimed: true };
+
+    await this.db.outgoingMessage.updateMany({
+      where: { reference, status: 'in_progress', updatedAt: { lt: new Date(Date.now() - STALE_IN_PROGRESS_MS) } },
+      data: { status: 'failed', reason: 'timeout' },
+    });
 
     const row = await this.db.outgoingMessage.findUniqueOrThrow({ where: { reference } });
     return { claimed: false, existing: toEntry(row) };
