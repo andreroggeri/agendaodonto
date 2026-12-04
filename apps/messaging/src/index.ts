@@ -4,6 +4,7 @@ import { buildApp } from './http/app';
 import logger from './logging';
 import { loadSettings } from './settings';
 import { PrismaMessageStore } from './store/message-store';
+import { SendLedger } from './store/send-ledger';
 import { BaileysWhatsApp } from './whatsapp/baileys';
 
 void (async () => {
@@ -17,7 +18,7 @@ void (async () => {
   });
   await whatsapp.start();
 
-  buildApp({ whatsapp, token: settings.token }).listen(settings.port, () => {
+  buildApp({ whatsapp, ledger: new SendLedger(db), token: settings.token }).listen(settings.port, () => {
     logger.info(`Messaging is listening on :${settings.port}`);
   });
 })().catch((err) => {

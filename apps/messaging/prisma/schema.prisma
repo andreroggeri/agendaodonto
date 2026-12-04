@@ -30,3 +30,23 @@ model Message {
   @@id([remoteJid, id, fromMe])
   @@index([remoteJid, timestamp])
 }
+
+enum OutgoingStatus {
+  in_progress
+  sent
+  no_whatsapp
+  failed
+}
+
+/// One outgoing message per caller reference (Django sends the Reminder id).
+/// The row is claimed before talking to WhatsApp, so a reference is never sent twice.
+model OutgoingMessage {
+  reference String         @id
+  phone     String
+  status    OutgoingStatus
+  /// For failed: not_connected | send_error | timeout
+  reason    String?
+  messageId String?
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+}

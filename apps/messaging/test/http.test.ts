@@ -1,7 +1,9 @@
 import { AddressInfo } from 'net';
 import { Server } from 'http';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { PrismaClient } from '@prisma/client';
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/http/app';
+import { SendLedger } from '../src/store/send-ledger';
 import { FakeWhatsApp } from './fake-whatsapp';
 
 const TOKEN = 'test-token';
@@ -10,6 +12,12 @@ const PHONE = '+55 11 90000-0000';
 const PHONE_DIGITS = '5511900000000';
 // WhatsApp may return a different JID than the digits sent (e.g. Brazilian 9th digit dropped).
 const JID = '551190000000@s.whatsapp.net';
+
+const hasDb = Boolean(process.env.DATABASE_URL);
+const db = new PrismaClient();
+const REF_PREFIX = 'test-http-';
+let refCounter = 0;
+let reference: string;
 
 let whatsapp: FakeWhatsApp;
 let server: Server;
@@ -37,7 +45,8 @@ async function call(method: string, path: string, opts: { token?: string | null;
 beforeEach(async () => {
   whatsapp = new FakeWhatsApp();
   whatsapp.accounts.set(PHONE_DIGITS, JID);
-  server = buildApp({ whatsapp, token: TOKEN, sendTimeoutMs: 100 }).listen(0);
+  reference = `${REF_PREFIX}${++refCounter}`;
+  server = buildApp({ whatsapp, ledger: new SendLedger(db), token: TOKEN, sendTimeoutMs: 100 }).listen(0);
   await new Promise((resolve) => server.once('listening', resolve));
   baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
@@ -45,6 +54,35 @@ beforeEach(async () => {
 afterEach(async () => {
   await new Promise((resolve) => server.close(resolve));
 });
+
+afterAll(async () => {
+  if (hasDb) await db.outgoingMessage.deleteMany({ where: { reference: { startsWith: REF_PREFIX } } });
+  await db.$disconnect();
+});
+
+async function send(body: Record<string, unknown> = {}) {
+  return await call('POST', '/messages', { body: { phone: PHONE, message: 'Olá', reference, ...body } });
+}
+
+/** Waits until the background attempt has recorded its result. */
+async function waitForStatus(ref: string, status: string) {
+  for (let i = 0; i < 50; i++) {
+    const row = await db.outgoingMessage.findUnique({ where: { reference: ref } });
+    if (row?.status === status) return;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  throw new Error(`reference ${ref} never reached ${status}`);
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (err: Error) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
 
 describe('auth', () => {
   const routes: Array<[string, string]> = [
@@ -80,33 +118,50 @@ describe('auth', () => {
   });
 });
 
-describe('POST /messages', () => {
+describe('POST /messages validation', () => {
   it('returns JSON 400 for malformed JSON', async () => {
     const res = await callRaw('/messages', '{not json', TOKEN);
     expect(res).toEqual({ status: 400, body: { error: 'invalid_request', detail: 'body is not valid JSON' } });
   });
 
-  it('returns failed/timeout when WhatsApp does not answer in time', async () => {
-    whatsapp.sendText = async () => await new Promise<string>(() => {});
-    const res = await call('POST', '/messages', { body: { phone: PHONE, message: 'Olá' } });
-    expect(res).toEqual({ status: 504, body: { status: 'failed', reason: 'timeout' } });
+  it.each([
+    [{ phone: undefined }],
+    [{ message: undefined }],
+    [{ phone: 'abc' }],
+    [{ phone: '123' }],
+    [{ phone: '11 90000-0000' }],
+    [{ phone: '5511900000000' }],
+    [{ message: '   ' }],
+    [{ phone: 5511900000000 }],
+    [{ reference: undefined }],
+    [{ reference: '' }],
+    [{ reference: '   ' }],
+    [{ reference: 42 }],
+    [{ reference: 'x'.repeat(101) }],
+  ])('rejects %j with 400', async (override) => {
+    const res = await send(override);
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('invalid_request');
+    expect(whatsapp.sent).toEqual([]);
   });
+});
 
+describe.skipIf(!hasDb)('POST /messages (needs DATABASE_URL)', () => {
   it('sends to the JID WhatsApp returns', async () => {
-    const res = await call('POST', '/messages', { body: { phone: PHONE, message: 'Olá' } });
+    const res = await send();
     expect(res).toEqual({ status: 200, body: { status: 'sent', messageId: 'FAKE-1' } });
     expect(whatsapp.sent).toEqual([{ jid: JID, text: 'Olá' }]);
   });
 
   it('returns no_whatsapp when the number is not on WhatsApp', async () => {
-    const res = await call('POST', '/messages', { body: { phone: '+5511900000001', message: 'Olá' } });
+    const res = await send({ phone: '+5511900000001' });
     expect(res).toEqual({ status: 422, body: { status: 'no_whatsapp' } });
     expect(whatsapp.sent).toEqual([]);
   });
 
   it('returns failed when sending throws', async () => {
     whatsapp.sendError = new Error('boom');
-    const res = await call('POST', '/messages', { body: { phone: PHONE, message: 'Olá' } });
+    const res = await send();
     expect(res).toEqual({ status: 502, body: { status: 'failed', reason: 'send_error' } });
   });
 
@@ -114,30 +169,99 @@ describe('POST /messages', () => {
     whatsapp.lookup = async () => {
       throw new Error('timeout');
     };
-    const res = await call('POST', '/messages', { body: { phone: PHONE, message: 'Olá' } });
+    const res = await send();
     expect(res).toEqual({ status: 502, body: { status: 'failed', reason: 'send_error' } });
   });
 
   it('returns failed when the session is not connected', async () => {
     whatsapp.sessionStatus = { state: 'qr', phone: null };
-    const res = await call('POST', '/messages', { body: { phone: PHONE, message: 'Olá' } });
+    const res = await send();
     expect(res).toEqual({ status: 503, body: { status: 'failed', reason: 'not_connected' } });
     expect(whatsapp.sent).toEqual([]);
   });
 
-  it.each([
-    [{ message: 'Olá' }],
-    [{ phone: PHONE }],
-    [{ phone: 'abc', message: 'Olá' }],
-    [{ phone: '123', message: 'Olá' }],
-    [{ phone: '11 90000-0000', message: 'Olá' }],
-    [{ phone: '5511900000000', message: 'Olá' }],
-    [{ phone: PHONE, message: '   ' }],
-    [{ phone: 5511900000000, message: 'Olá' }],
-  ])('rejects invalid body %j with 400', async (body) => {
-    const res = await call('POST', '/messages', { body });
-    expect(res.status).toBe(400);
-    expect(res.body.error).toBe('invalid_request');
+  it('returns failed/timeout when WhatsApp does not answer in time', async () => {
+    whatsapp.sendText = async () => await new Promise<string>(() => {});
+    const res = await send();
+    expect(res).toEqual({ status: 504, body: { status: 'failed', reason: 'timeout' } });
+  });
+});
+
+describe.skipIf(!hasDb)('same reference twice (needs DATABASE_URL)', () => {
+  it('returns the stored result and does not send again after sent', async () => {
+    expect(await send()).toEqual({ status: 200, body: { status: 'sent', messageId: 'FAKE-1' } });
+    expect(await send()).toEqual({ status: 200, body: { status: 'sent', messageId: 'FAKE-1' } });
+    expect(whatsapp.sent).toHaveLength(1);
+  });
+
+  it('returns the stored no_whatsapp with the same status code', async () => {
+    const phone = '+5511900000001';
+    expect((await send({ phone })).status).toBe(422);
+    whatsapp.accounts.set('5511900000001', '5511900000001@s.whatsapp.net');
+    expect(await send({ phone })).toEqual({ status: 422, body: { status: 'no_whatsapp' } });
+    expect(whatsapp.sent).toEqual([]);
+  });
+
+  it('returns 409 while the first attempt is still in progress', async () => {
+    const pending = deferred<string>();
+    whatsapp.sendText = async () => await pending.promise;
+    const first = send();
+    await waitForStatus(reference, 'in_progress');
+    expect(await send()).toEqual({ status: 409, body: { status: 'in_progress' } });
+    pending.resolve('FAKE-SLOW');
+    expect(await first).toEqual({ status: 200, body: { status: 'sent', messageId: 'FAKE-SLOW' } });
+  });
+
+  it('retries after a failure before sending (send_error, not_connected)', async () => {
+    whatsapp.sendError = new Error('boom');
+    expect((await send()).status).toBe(502);
+    whatsapp.sendError = null;
+    whatsapp.sessionStatus = { state: 'connecting', phone: null };
+    expect((await send()).status).toBe(503);
+    whatsapp.sessionStatus = { state: 'connected', phone: '5500000000000' };
+    expect(await send()).toEqual({ status: 200, body: { status: 'sent', messageId: 'FAKE-1' } });
+    expect(await send()).toEqual({ status: 200, body: { status: 'sent', messageId: 'FAKE-1' } });
+    expect(whatsapp.sent).toHaveLength(1);
+  });
+
+  it('does not retry after a timeout; records the late result', async () => {
+    const pending = deferred<string>();
+    let calls = 0;
+    whatsapp.sendText = async () => {
+      calls++;
+      return await pending.promise;
+    };
+    expect(await send()).toEqual({ status: 504, body: { status: 'failed', reason: 'timeout' } });
+    expect(await send()).toEqual({ status: 409, body: { status: 'in_progress' } });
+    pending.resolve('FAKE-LATE');
+    await waitForStatus(reference, 'sent');
+    expect(await send()).toEqual({ status: 200, body: { status: 'sent', messageId: 'FAKE-LATE' } });
+    expect(calls).toBe(1);
+  });
+
+  it('keeps a timed-out attempt that later fails as timeout, not retryable', async () => {
+    const pending = deferred<string>();
+    let calls = 0;
+    whatsapp.sendText = async () => {
+      calls++;
+      return await pending.promise;
+    };
+    expect((await send()).status).toBe(504);
+    pending.reject(new Error('late failure'));
+    await waitForStatus(reference, 'failed');
+    expect(await send()).toEqual({ status: 504, body: { status: 'failed', reason: 'timeout' } });
+    expect(calls).toBe(1);
+  });
+
+  it('sends once when the same reference arrives twice at the same time', async () => {
+    const original = whatsapp.sendText;
+    whatsapp.sendText = async (jid, text) => {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      return await original(jid, text);
+    };
+    const results = await Promise.all([send(), send(), send()]);
+    expect(whatsapp.sent).toHaveLength(1);
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409, 409]);
   });
 });
 
