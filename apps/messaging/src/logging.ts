@@ -1,6 +1,6 @@
 import { createLogger, format } from 'winston';
 import { Console } from 'winston/lib/winston/transports';
-import { settings } from './settings';
+import { logLevel } from './settings';
 
 const messageFormatter = format.printf((info) => {
   const { timestamp, service, level, message, ...meta } = info as { [key: string]: string };
@@ -10,7 +10,7 @@ const localFormats = format.combine(format.json(), format.colorize(), format.tim
 const remoteFormats = format.combine(format.timestamp(), format.json());
 
 const logger = createLogger({
-  level: settings.logLevel,
+  level: logLevel,
   transports: [
     new Console({
       format: process.env.NODE_ENV === 'production' ? remoteFormats : localFormats,

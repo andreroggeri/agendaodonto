@@ -1,10 +1,11 @@
 #!/bin/bash
+set -e
 
 if [ $# -eq 0 ]; then
-    echo "Starting chatbot"
-    exec node bot.js
+    echo "Applying database migrations"
+    npx prisma migrate deploy
+    echo "Starting messaging"
+    exec node dist/index.js
 else
-    echo "Running command $@"
-    cd .. # change to root directory
     exec "$@"
 fi

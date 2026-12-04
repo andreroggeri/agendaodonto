@@ -1,8 +1,8 @@
 import { PrismaClient } from '@prisma/client';
-import { settings } from './settings';
+import { prismaLogLevel } from './settings';
 
 const db = new PrismaClient({
-  log: settings.prismaLogLevel,
+  log: prismaLogLevel,
 });
 
 export default db;
