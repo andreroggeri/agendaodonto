@@ -1,8 +1,9 @@
 # Messaging
 
 WhatsApp layer for Agenda Odonto, built on [Baileys](https://github.com/WhiskeySockets/Baileys).
-It sends messages for Django, keeps the WhatsApp session, and stores every message
-(the pairing history sync plus live messages) in its own Postgres database.
+It sends messages for Django, keeps the WhatsApp session, and stores messages
+(live messages plus the small recent batch WhatsApp sends on pairing) in its own Postgres database.
+Full history sync is off in Phase 1.
 
 It is never exposed to the web. Only Django calls it, over the internal network.
 
@@ -39,8 +40,11 @@ A missing or wrong token returns `401 {"error": "unauthorized"}`.
 
 ### `POST /messages`
 
-Request: `{"phone": "+5511900000000", "message": "text"}`.
-`phone` is E.164 and must start with `+`; spaces, dashes and parentheses are ignored.
+Request: `{"phone": "+5511900000000", "message": "text", "reference": "reminder-123"}`.
+
+- `phone`: E.164, must start with `+`. Spaces, dashes and parentheses are ignored.
+- `reference`: the caller's id for this message (Django sends the Reminder id). Non-empty, at most 100 characters.
+  **A reference is sent at most once.** The first request's phone and message win; later ones only read the result.
 
 | Result | Status | Body |
 | --- | --- | --- |
@@ -49,14 +53,24 @@ Request: `{"phone": "+5511900000000", "message": "text"}`.
 | Session not connected | `503` | `{"status": "failed", "reason": "not_connected"}` |
 | WhatsApp error | `502` | `{"status": "failed", "reason": "send_error"}` |
 | Lookup + send took over 20s | `504` | `{"status": "failed", "reason": "timeout"}` |
+| Same reference still in progress | `409` | `{"status": "in_progress"}` |
 | Bad body or malformed JSON | `400` | `{"error": "invalid_request", "detail": "..."}` |
+| Messaging database down | `500` | `{"error": "store_unavailable"}` (nothing sent) |
 
-Retrying:
+How a reference works:
 
-- `400` and `422 no_whatsapp` are final.
-- `502` and `503` are safe to retry: nothing was sent.
-- `504 timeout`, a client-side timeout or a dropped connection mean **maybe sent**. Do not retry blindly,
-  or the Patient may get the message twice. Set the caller's timeout above 20s so messaging answers first.
+1. Messaging claims the reference in its database (`in_progress`) before talking to WhatsApp.
+   The claim uses a unique key, so two requests at the same time cannot both send.
+2. It looks up and sends, then stores the result on the reference.
+3. A repeat with the same reference:
+   - finished as `sent`, `no_whatsapp` or `failed/timeout`: returns the stored result with the same status code. Nothing is sent.
+   - still `in_progress`: `409`. This includes a request that got `504`: its send may still finish.
+     When it does, the result is stored (`sent`, `no_whatsapp`, or `failed/timeout` if it failed) and repeats return it.
+   - finished as `failed/not_connected` or `failed/send_error`: tries again (nothing reached WhatsApp), and the new result replaces the old one.
+
+So the caller can retry any request with the same reference, including after its own timeout or a dropped
+connection, and the message is still sent at most once. If messaging restarts mid-send, the reference stays
+`in_progress` (`409`) for good; that needs a person to look.
 
 ### `GET /session/status`
 
@@ -83,6 +97,10 @@ pairing, so poll it. `null` when connected or not ready yet.
 ## Storage
 
 - Session: Baileys multi-file auth state in `WHATSAPP_AUTH_DIR`. Survives restarts as long as the folder is on a volume.
-- Messages: table `Message`, keyed by chat, WhatsApp message id and direction. History and live events can
-  repeat a message; repeats are skipped. `raw` keeps the full Baileys message as JSON for later use.
+- Outgoing: table `OutgoingMessage`, one row per `reference`, with its status and result.
+- Messages: table `Message`, keyed by chat, WhatsApp message id and direction. Live messages, our own sent ones,
+  and the small batch WhatsApp sends on pairing (`messaging-history.set`). History and live events can
+  repeat a message; repeats are skipped, except that a copy with content fills in one stored without (failed decryption). `raw` keeps the full Baileys message as JSON for later use.
   Status broadcasts are not stored.
+- Full history sync is off in Phase 1 (`syncFullHistory: false`). A one-time full history pull is a separate,
+  later feature (for the "talk like me" learning); it will reuse the same `messaging-history.set` storing code.

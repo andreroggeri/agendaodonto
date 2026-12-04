@@ -1,5 +1,4 @@
 import makeWASocket, {
-  Browsers,
   ConnectionState,
   DisconnectReason,
   WASocket,
@@ -40,9 +39,10 @@ export class BaileysWhatsApp implements WhatsApp {
     const socket = makeWASocket({
       version,
       auth: state,
-      // A desktop browser is needed for WhatsApp to send the full history.
-      browser: Browsers.macOS('Desktop'),
-      syncFullHistory: true,
+      // Full history is off in Phase 1. WhatsApp still sends a small recent batch on pairing,
+      // stored through messaging-history.set below. A later one-time full pull will reuse that path
+      // (it needs syncFullHistory: true and browser: Browsers.macOS('Desktop')).
+      syncFullHistory: false,
       markOnlineOnConnect: false,
       logger: pino({ level: this.options.baileysLogLevel }),
       msgRetryCounterCache: new RetryCounterCache(),

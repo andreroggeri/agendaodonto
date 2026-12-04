@@ -84,9 +84,9 @@ From [Auth gate](https://github.com/andreroggeri/agendaodonto/issues/196).
 From [Messaging service](https://github.com/andreroggeri/agendaodonto/issues/192).
 
 - Baileys, stripped to a WhatsApp layer: send, receive, store. The old button auto-reply flows are removed.
-- **Django → messaging:** `POST /messages {phone, message}` with a shared token. Response tells Django sent / no WhatsApp / failed.
+- **Django → messaging:** `POST /messages {phone, message, reference}` with a shared token. Response tells Django sent / no WhatsApp / failed. `reference` is the Reminder id: messaging claims it in its own DB before sending, so a reference is never sent twice; a repeat returns the stored result (409 while still in progress).
 - **Session:** owned by messaging, on a persistent volume. Exposes status, current QR code and logout to Django only. Django passes them to the WhatsApp page, and the app shows a banner when the session drops.
-- **History:** full history sync on. Store the pairing batch plus every live message in messaging's own database. Not used in Phase 1; it feeds the later AI features.
+- **History:** full history sync is off in Phase 1. Store every live message plus the small batch WhatsApp sends on pairing in messaging's own database. Not used in Phase 1. A one-time full history pull (for the "talk like me" learning) is a separate, later feature that reuses the same storing code.
 - Never exposed to the web.
 
 ### Frontend
