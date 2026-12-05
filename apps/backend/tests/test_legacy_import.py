@@ -221,6 +221,13 @@ def test_rerun_wipes_and_reloads(run_import):
     assert Reminder.objects.count() == 3
 
 
+def test_wipe_includes_deleted_reminder_rules(run_import):
+    ReminderRule.all_objects.create(lead_minutes=120, message="Oi {nome}", deleted_at=timezone.now())
+    run_import()
+    rule = ReminderRule.all_objects.get()
+    assert (rule.lead_minutes, rule.deleted_at) == (60, None)
+
+
 def test_verify_passes_after_import(run_import, source_url, capsys):
     run_import()
     call_command("verify_legacy_import", f"--source-url={source_url}", f"--skip-dentist-email={TEST_DENTIST}")
