@@ -5,7 +5,7 @@ import requests
 import responses
 
 from core import messaging
-from core.messaging import MessagingError, MessagingUnavailable, SendResult, SendStatus
+from core.messaging import MessagingError, MessagingMaybeSent, MessagingUnavailable, SendResult, SendStatus
 
 URL = "http://messaging.test"
 PHONE = "+5511999999999"
@@ -38,7 +38,6 @@ class TestSendMessage:
         [
             (502, {"status": "failed", "reason": "send_error"}),
             (503, {"status": "failed", "reason": "not_connected"}),
-            (504, {"status": "failed", "reason": "timeout"}),
             (500, {"error": "store_unavailable"}),
             (409, {"status": "in_progress"}),
         ],
@@ -47,6 +46,12 @@ class TestSendMessage:
         mocked.post(f"{URL}/messages", status=status, json=body)
 
         with pytest.raises(MessagingUnavailable):
+            messaging.send_message(PHONE, "Olá", "reminder-1")
+
+    def test_timeout_on_messaging_side_may_have_sent(self, mocked):
+        mocked.post(f"{URL}/messages", status=504, json={"status": "failed", "reason": "timeout"})
+
+        with pytest.raises(MessagingMaybeSent):
             messaging.send_message(PHONE, "Olá", "reminder-1")
 
     @pytest.mark.parametrize(

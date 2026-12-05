@@ -5,6 +5,8 @@ Messaging checks `Authorization: Bearer <MESSAGING_TOKEN>` on every call.
 Errors:
 - `MessagingUnavailable`: worth retrying later. Network errors, timeouts, 5xx, and a send
   for the same reference that is still running (409).
+- `MessagingMaybeSent`: the send timed out on messaging's side (504). Final: messaging
+  will not send that reference again, and the message may already have been delivered.
 - `MessagingError` (the base class): retrying won't help, e.g. a bad token (401) or a
   request messaging rejects (400).
 """
@@ -28,6 +30,10 @@ class MessagingUnavailable(MessagingError):
     """Messaging could not be reached or failed for now. Retry later."""
 
 
+class MessagingMaybeSent(MessagingError):
+    """The send timed out; the message may have been delivered. Do not retry."""
+
+
 class SendStatus(StrEnum):
     SENT = "sent"
     NO_WHATSAPP = "no_whatsapp"
@@ -40,7 +46,7 @@ class SendResult:
     message_id: str | None = None
 
 
-def _call(method, path, *, timeout, json=None):
+def _call(method, path, *, timeout, json=None, maybe_sent_on_504=False):
     try:
         response = requests.request(
             method,
@@ -51,6 +57,8 @@ def _call(method, path, *, timeout, json=None):
         )
     except requests.RequestException as exc:
         raise MessagingUnavailable(f"{method} {path}: {exc}") from exc
+    if maybe_sent_on_504 and response.status_code == 504:
+        raise MessagingMaybeSent(f"{method} {path}: send timed out, the message may have been delivered")
     if response.status_code >= 500:
         raise MessagingUnavailable(f"{method} {path}: {response.status_code} {response.text[:200]}")
     return response
@@ -83,6 +91,7 @@ def send_message(phone, text, reference):
         "/messages",
         timeout=SEND_TIMEOUT,
         json={"phone": phone, "message": text, "reference": reference},
+        maybe_sent_on_504=True,
     )
     if response.status_code == 200:
         return SendResult(SendStatus.SENT, _body(response).get("messageId"))
