@@ -32,7 +32,7 @@ One line per item: name, what it does, link. Move items between sections as thei
 
 ## In progress
 
-- **Helm chart and image builds**: chart in `deploy/` with web, worker, beat, messaging. ([#228](https://github.com/andreroggeri/agendaodonto/issues/228), PRs [#285](https://github.com/andreroggeri/agendaodonto/pull/285), [#288](https://github.com/andreroggeri/agendaodonto/pull/288))
+- **Helm chart and image builds**: chart in `deploy/` runs web, worker, beat, messaging, webapp, two CNPG DBs and Redis; CI builds the backend, messaging and webapp images. ([#228](https://github.com/andreroggeri/agendaodonto/issues/228), PRs [#285](https://github.com/andreroggeri/agendaodonto/pull/285), [#288](https://github.com/andreroggeri/agendaodonto/pull/288), [#289](https://github.com/andreroggeri/agendaodonto/pull/289))
 
 ## Planned
 
