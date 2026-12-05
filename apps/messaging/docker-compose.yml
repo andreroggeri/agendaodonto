@@ -1,36 +1,41 @@
-version: '3.4'
-
+# Local run of the messaging service with its own database.
+# Pair by fetching the QR code: curl -H "Authorization: Bearer $MESSAGING_TOKEN" localhost:3000/session/qr
 services:
-  chatbot:
+  messaging:
     build: .
     environment:
-      - TEST_MODE=true
-      - REDIS_URL=redis:6379
-    restart: always
-    volumes:
-      - ./baileys_auth_info:/app/dist/baileys_auth_info
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://chatbot:3000/healthcheck"]
-      interval: 10s
-      timeout: 10s
-      retries: 1
-      start_period: 10s
-
-  redis:
-    image: redis
+      - MESSAGING_TOKEN=${MESSAGING_TOKEN:-local-dev-token}
+      - DATABASE_URL=postgresql://postgres:postgres@messaging-db:5432/messaging
+      - WHATSAPP_AUTH_DIR=/data/whatsapp-session
     ports:
-      - 6379:6379
+      - 127.0.0.1:3000:3000
+    volumes:
+      - whatsapp_session:/data/whatsapp-session
+    depends_on:
+      messaging-db:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
 
-  postgres:
-    image: postgres
+  messaging-db:
+    image: postgres:16
     environment:
       - POSTGRES_USER=postgres
       - POSTGRES_PASSWORD=postgres
       - POSTGRES_DB=messaging
-    ports:
-      - 5432:5432
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - messaging_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d messaging"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
 volumes:
-  postgres_data:
+  whatsapp_session:
+  messaging_db:
