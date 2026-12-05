@@ -1,6 +1,6 @@
 import type { UseFormReturnType } from '@mantine/form'
 import { useState } from 'react'
-import { applyApiErrors } from './form-errors'
+import { applyApiErrors, type FieldMap } from './form-errors'
 
 // Submit handler for a @mantine/form form that saves through the API. Runs `save` with the
 // validated values; if it throws, DRF field errors go onto the fields and the rest comes back
@@ -11,6 +11,7 @@ import { applyApiErrors } from './form-errors'
 export function useApiSubmit<Values extends object, TransformedValues = Values>(
   form: UseFormReturnType<Values, TransformedValues>,
   save: (values: TransformedValues) => Promise<unknown>,
+  fieldMap?: FieldMap,
 ) {
   const [formError, setFormError] = useState<string | null>(null)
   const onSubmit = form.onSubmit(async (values) => {
@@ -18,7 +19,7 @@ export function useApiSubmit<Values extends object, TransformedValues = Values>(
     try {
       await save(values)
     } catch (error) {
-      setFormError(applyApiErrors(form, error))
+      setFormError(applyApiErrors(form, error, fieldMap))
     }
   })
   return { onSubmit, formError }

@@ -1,0 +1,241 @@
+/* Layout D: today's list beside the week calendar; one column on a phone. */
+.page {
+  display: grid;
+  grid-template-columns: var(--ao-agenda-list) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--ao-space-xl);
+}
+
+.page[data-phone] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.today {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ao-space-md);
+  min-width: 0;
+}
+
+.heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--ao-space-lg);
+  margin-bottom: var(--ao-space-xs);
+}
+
+.date::first-letter {
+  text-transform: uppercase;
+}
+
+/* Today's cards */
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ao-space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  padding: var(--ao-space-md);
+  border: var(--ao-border-hairline) solid var(--ao-border);
+  border-radius: var(--ao-radius-lg);
+  background: var(--ao-surface);
+}
+
+.page[data-phone] .card {
+  padding: var(--ao-space-sm);
+}
+
+.card[data-status='cancelled'] {
+  opacity: 0.55;
+}
+
+/* Próximo: the next Patient today, the one terracotta mark in the list. */
+.card[data-next] {
+  padding: var(--ao-space-lg);
+  border-color: var(--ao-accent-border);
+  background: var(--ao-accent-soft);
+}
+
+.cardTop {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ao-space-lg);
+}
+
+.time {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  width: var(--ao-agenda-time);
+  text-align: right;
+}
+
+.timeValue {
+  font-size: var(--ao-fs-lg);
+  font-weight: var(--ao-fw-bold);
+  line-height: 1.3;
+}
+
+.caption {
+  color: var(--ao-text-muted);
+  font-size: var(--ao-fs-caption);
+}
+
+.cardMain {
+  flex: 1;
+  min-width: 0;
+}
+
+.nameRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ao-space-sm);
+}
+
+.name {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--ao-fs-md);
+  font-weight: var(--ao-fw-medium);
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.name:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--ao-border-strong);
+  text-underline-offset: 0.2em;
+}
+
+.card[data-next] .name {
+  font-family: var(--ao-font-heading);
+  font-size: var(--ao-fs-title);
+  line-height: 1.3;
+}
+
+.details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--ao-space-xs);
+  margin: 0;
+  color: var(--ao-text-muted);
+  font-size: var(--ao-fs-sm);
+}
+
+.nextWhen {
+  color: var(--ao-accent-text);
+  font-weight: var(--ao-fw-medium);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ao-space-xs);
+  margin-top: var(--ao-space-md);
+  /* Lined up under the name, past the time column. */
+  padding-left: calc(var(--ao-agenda-time) + var(--ao-space-lg));
+}
+
+.actions[data-next],
+.page[data-phone] .actions {
+  padding-left: 0;
+}
+
+.page[data-phone] .actions > * {
+  flex: 1;
+}
+
+.badge {
+  flex-shrink: 0;
+  font-weight: var(--ao-fw-medium);
+  text-transform: none;
+}
+
+.badge[data-status='pending'] {
+  background: var(--ao-status-pending-bg);
+  color: var(--ao-status-pending-fg);
+}
+
+.badge[data-status='confirmed'] {
+  background: var(--ao-status-confirmed-bg);
+  color: var(--ao-status-confirmed-fg);
+}
+
+.badge[data-status='no_show'] {
+  background: var(--ao-status-no-show-bg);
+  color: var(--ao-status-no-show-fg);
+}
+
+.badge[data-status='cancelled'] {
+  background: var(--ao-status-cancelled-bg);
+  color: var(--ao-status-cancelled-fg);
+}
+
+.message {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ao-space-sm);
+  padding: var(--ao-space-xl) var(--ao-space-lg);
+  border: var(--ao-border-hairline) solid var(--ao-border);
+  border-radius: var(--ao-radius-lg);
+  background: var(--ao-surface);
+}
+
+/* Week calendar */
+.calendar {
+  min-width: 0;
+  padding: var(--ao-space-md);
+  font-variant-numeric: tabular-nums;
+}
+
+.calendarError {
+  margin-bottom: var(--ao-space-sm);
+}
+
+.cancelledEvent {
+  opacity: 0.55;
+}
+
+/* Appointment form */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ao-space-lg);
+}
+
+.formRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--ao-space-md);
+}
+
+.patientOption {
+  display: flex;
+  flex-direction: column;
+}
+
+.formActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--ao-space-sm);
+  margin-top: var(--ao-space-sm);
+}
+
+:global([data-phone]) .formActions > * {
+  flex: 1;
+}
