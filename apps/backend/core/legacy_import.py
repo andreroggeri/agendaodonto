@@ -312,7 +312,7 @@ def load(result, now=None):
         Appointment.objects.all().delete()
         Patient.objects.all().delete()
         DentalPlan.objects.all().delete()
-        ReminderRule.objects.all().delete()
+        ReminderRule.all_objects.all().delete()
 
         plans = {key: DentalPlan(name=name) for key, name in result.plans.items()}
         DentalPlan.objects.bulk_create(plans.values())
