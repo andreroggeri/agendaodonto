@@ -67,12 +67,9 @@ services:
       DATABASE_URL: postgresql://agendaodonto:agendaodonto@postgres:5432/agendaodonto?schema=messaging
     ports:
       - "127.0.0.1:3000:3000"
-    volumes:
-      - whatsapp_session:/data/whatsapp-session
     depends_on:
       postgres:
         condition: service_healthy
 
 volumes:
   postgres_data:
-  whatsapp_session:
