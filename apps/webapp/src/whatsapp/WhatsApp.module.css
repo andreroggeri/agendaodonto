@@ -59,12 +59,6 @@
   margin-top: var(--ao-space-sm);
 }
 
-/* The QR needs a white quiet zone to scan, so it keeps its own white background. */
-.qr svg {
-  display: block;
-  border-radius: var(--ao-radius-md);
-}
-
 .banner {
   display: flex;
   flex-wrap: wrap;

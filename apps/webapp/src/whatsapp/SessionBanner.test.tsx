@@ -17,18 +17,12 @@ describe('SessionBanner', () => {
     server.use(http.get<PathParams, never, DentalPlan[]>('/api/dental-plans/', () => HttpResponse.json([])))
   })
 
-  it('stays hidden while WhatsApp is connected', async () => {
+  // "connecting" is a routine reconnect, back in seconds.
+  it.each(['connected', 'connecting'] as const)('stays hidden while WhatsApp is %s', async (state) => {
+    serveStatus({ state, phone: null })
     renderApp('/convenios')
     await screen.findByRole('heading', { level: 1, name: 'Convênios' })
     // Let the status request settle before checking nothing showed up.
-    await new Promise((resolve) => setTimeout(resolve, 50))
-    expect(screen.queryByText(BANNER)).not.toBeInTheDocument()
-  })
-
-  it('stays hidden during a routine reconnect', async () => {
-    serveStatus({ state: 'connecting', phone: null })
-    renderApp('/convenios')
-    await screen.findByRole('heading', { level: 1, name: 'Convênios' })
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(screen.queryByText(BANNER)).not.toBeInTheDocument()
   })
