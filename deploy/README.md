@@ -51,6 +51,6 @@ The chart creates the rest:
 
 - CNPG cluster `app-db`: the operator writes secret `app-db-app` (`username`, `password`) and Service `app-db-rw`.
 - CNPG cluster `messaging-db`: the operator writes secret `messaging-db-app` (`uri`).
-- Redis Deployment and Service `redis`: Celery broker only, no volume. Queued tasks are lost on restart.
+- Redis Deployment and Service `redis`: Celery broker only, no volume. Queued tasks are lost on restart. A plain Deployment (not the Opstree Redis operator paperless uses), so no Redis operator is needed.
 
 DB volumes carry the Longhorn backup labels when `postgres.backup` is true.
