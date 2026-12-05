@@ -38,7 +38,7 @@
     "ioredis": "^4.28.0",
     "object-hash": "^3.0.0",
     "slugify": "^1.6.5",
-    "winston": "^3.10.0"
+    "winston": "^3.19.0"
   },
   "devDependencies": {
     "@types/express": "^4.17.14",
