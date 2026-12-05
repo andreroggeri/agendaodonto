@@ -50,3 +50,14 @@ model OutgoingMessage {
   createdAt DateTime       @default(now())
   updatedAt DateTime       @updatedAt
 }
+
+/// The Baileys WhatsApp session: the creds (type "creds") and the Signal keys, one row per key.
+/// value is the Baileys data serialized with BufferJSON, so binary buffers survive as base64.
+model WhatsAppAuth {
+  type      String
+  id        String
+  value     Json
+  updatedAt DateTime @updatedAt
+
+  @@id([type, id])
+}

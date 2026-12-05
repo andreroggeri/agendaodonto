@@ -9,10 +9,10 @@ import { BaileysWhatsApp } from './whatsapp/baileys';
 
 void (async () => {
   const settings = loadSettings();
-  logger.info('Starting messaging', { port: settings.port, authDir: settings.authDir });
+  logger.info('Starting messaging', { port: settings.port });
 
   const whatsapp = new BaileysWhatsApp({
-    authDir: settings.authDir,
+    db,
     store: new PrismaMessageStore(db),
     baileysLogLevel: settings.baileysLogLevel,
   });
