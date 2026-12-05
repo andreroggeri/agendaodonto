@@ -17,6 +17,12 @@ The migration Job must run after the in-chart app DB is up.
 - **ArgoCD**: DBs and Redis are sync wave -1. The Job is a `Sync` hook in wave 0. Web, worker and beat are wave 1, so new code starts only after migrations pass.
 - **Plain `helm install`**: the Job is a `post-install` hook (the DB is created by the same install) and a `pre-upgrade` hook after that. An init container waits until the DB accepts connections.
 
+  The first Postgres start can take longer than Helm's 5-minute hook timeout, so give the first install more time:
+
+  ```sh
+  helm install agendaodonto deploy --timeout 10m
+  ```
+
 ## Render locally
 
 ```sh
