@@ -26,7 +26,7 @@
   "homepage": "https://github.com/andreroggeri/agendaodonto#readme",
   "dependencies": {
     "@adiwajshing/keyed-db": "^0.2.4",
-    "@google-cloud/vision": "^3.0.1",
+    "@google-cloud/vision": "^6.2.0",
     "@prisma/client": "^5.4.2",
     "@rodrigogs/baileys-store": "^1.0.1",
     "@whiskeysockets/baileys": "^6.7.18",
