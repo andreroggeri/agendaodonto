@@ -25,6 +25,14 @@ describe('SessionBanner', () => {
     expect(screen.queryByText(BANNER)).not.toBeInTheDocument()
   })
 
+  it('stays hidden during a routine reconnect', async () => {
+    serveStatus({ state: 'connecting', phone: null })
+    renderApp('/convenios')
+    await screen.findByRole('heading', { level: 1, name: 'Convênios' })
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(screen.queryByText(BANNER)).not.toBeInTheDocument()
+  })
+
   it('shows on other screens when the session dropped, linking to the WhatsApp page', async () => {
     serveStatus({ state: 'qr', phone: null })
     renderApp('/convenios')

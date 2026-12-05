@@ -2,13 +2,14 @@ import { Link, useLocation } from '@tanstack/react-router'
 import { BANNER_POLL_MS, useWhatsAppStatus } from './queries'
 import classes from './WhatsApp.module.css'
 
-// Shown on every screen while WhatsApp is not connected, since Reminders stop going out.
+// Shown on every screen while WhatsApp needs pairing or messaging is down, since Reminders stop
+// going out. "connecting" is a routine reconnect, back in seconds, so it doesn't count.
 // Stays quiet until the first answer arrives, so it never flashes on load.
 export function SessionBanner() {
   const status = useWhatsAppStatus(BANNER_POLL_MS)
   const onWhatsAppPage = useLocation({ select: (location) => location.pathname === '/whatsapp' })
 
-  const down = status.isError || (status.isSuccess && status.data.state !== 'connected')
+  const down = status.isError || (status.isSuccess && status.data.state === 'qr')
   if (!down || onWhatsAppPage) return null
 
   return (
