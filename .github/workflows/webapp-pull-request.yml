@@ -1,0 +1,77 @@
+name: Webapp - Pull Request checks
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches:
+      - main
+    paths:
+      - apps/webapp/**
+      # A backend change can change the API schema; the api-client job checks the client is regenerated.
+      - apps/backend/**
+      - .github/workflows/webapp-pull-request.yml
+  push:
+    branches:
+      - main
+    paths:
+      - apps/webapp/**
+      # A backend change can change the API schema; the api-client job checks the client is regenerated.
+      - apps/backend/**
+      - .github/workflows/webapp-pull-request.yml
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/webapp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: apps/webapp/.nvmrc
+          cache: npm
+          cache-dependency-path: apps/webapp/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Test
+        run: npm test
+      - name: Build
+        run: npm run build
+
+  # openapi.yml and the Orval client are generated from the Django backend and committed.
+  # Fails when either is stale: run `npm run api:generate` in apps/webapp and commit the result.
+  api-client:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/webapp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: apps/webapp/.nvmrc
+          cache: npm
+          cache-dependency-path: apps/webapp/package-lock.json
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.9.22"
+          enable-cache: true
+          cache-dependency-glob: apps/backend/uv.lock
+      - name: Install webapp dependencies
+        run: npm ci
+      - name: Install backend dependencies
+        run: uv sync --frozen
+        working-directory: apps/backend
+      - name: Regenerate the API schema and client
+        run: npm run api:generate
+      - name: Fail if the committed schema or client is stale
+        run: |
+          git diff --exit-code -- openapi.yml src/api/generated
+          untracked=$(git ls-files --others --exclude-standard -- openapi.yml src/api/generated)
+          if [ -n "$untracked" ]; then echo "New generated files not committed:"; echo "$untracked"; exit 1; fi

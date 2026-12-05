@@ -1,0 +1,24 @@
+/* Browser surfaces themed from the --ao-* variables that theme.ts emits. */
+body {
+  background: var(--ao-page);
+  color: var(--ao-text);
+}
+
+::selection {
+  background: var(--ao-primary-soft);
+  color: var(--ao-text);
+}
+
+:focus-visible {
+  outline: var(--ao-border-focus) solid var(--ao-focus);
+  outline-offset: var(--ao-border-focus);
+}
+
+html {
+  scrollbar-color: var(--ao-border-strong) transparent;
+  caret-color: var(--ao-primary);
+}
+
+.ao-num {
+  font-variant-numeric: tabular-nums;
+}

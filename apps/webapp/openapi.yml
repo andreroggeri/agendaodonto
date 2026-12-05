@@ -1,0 +1,35 @@
+openapi: 3.0.3
+info:
+  title: Agenda Odonto API
+  version: 1.0.0
+paths:
+  /api/me/:
+    get:
+      operationId: api_me_retrieve
+      description: The signed-in user.
+      tags:
+      - api
+      security:
+      - remoteEmail: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+          description: ''
+components:
+  schemas:
+    Me:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+      required:
+      - email
+  securitySchemes:
+    remoteEmail:
+      type: apiKey
+      in: header
+      name: Remote-Email
