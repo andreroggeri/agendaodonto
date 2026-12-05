@@ -20,13 +20,15 @@ const TOOLBAR = { left: 'prev,next today', center: 'title', right: 'timeGridDay,
 const SNAP_MINUTES = 15
 
 type Props = {
+  // The phone's Horários: just this day, without the toolbar and day header.
+  day?: Date
   onCreate: (start: Date, duration?: number) => void
   onEdit: (appointment: Appointment) => void
 }
 
 // The week (or day) calendar. It asks the API for the visible range only; drag to move and
 // resize, click an empty slot (or drag over several) to create, click an event to edit.
-export function WeekCalendar({ onCreate, onEdit }: Props) {
+export function WeekCalendar({ day, onCreate, onEdit }: Props) {
   const [range, setRange] = useState<{ start: string; end: string } | null>(null)
   const appointments = useApiAppointmentsList(range ? { start__gte: range.start, start__lt: range.end } : undefined, {
     query: { enabled: range !== null, placeholderData: keepPreviousData },
@@ -39,7 +41,11 @@ export function WeekCalendar({ onCreate, onEdit }: Props) {
     () => (appointments.data ?? []).map((a) => toCalendarEvent(a, classes.cancelledEvent)),
     [appointments.data],
   )
-  const bounds = useMemo(() => calendarBounds(appointments.data ?? []), [appointments.data])
+  const bounds = useMemo(() => {
+    const { hiddenDays, ...hours } = calendarBounds(appointments.data ?? [])
+    // A day view must not hide its own day (a Sunday).
+    return day ? hours : { ...hours, hiddenDays }
+  }, [appointments.data, day])
 
   // The whole week (or day), Sunday included even while hidden, so a Sunday Appointment is
   // loaded and makes Sunday show.
@@ -66,14 +72,18 @@ export function WeekCalendar({ onCreate, onEdit }: Props) {
         <Text role="alert" size="sm" c="var(--mantine-color-error)" className={classes.calendarError}>
           {moveFailed
             ? 'Não foi possível mudar o horário. A consulta voltou para onde estava.'
-            : 'Não foi possível carregar as consultas da semana.'}
+            : `Não foi possível carregar as consultas ${day ? 'do dia' : 'da semana'}.`}
         </Text>
       )}
       <FullCalendar
+        // initialDate is read once, so a new day is a new calendar.
+        key={day?.getTime()}
         plugins={PLUGINS}
         locale={ptBr}
-        initialView="timeGridWeek"
-        headerToolbar={TOOLBAR}
+        initialView={day ? 'timeGridDay' : 'timeGridWeek'}
+        initialDate={day}
+        headerToolbar={day ? false : TOOLBAR}
+        dayHeaders={!day}
         {...bounds}
         snapDuration={{ minutes: SNAP_MINUTES }}
         allDaySlot={false}

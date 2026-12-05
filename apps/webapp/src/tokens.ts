@@ -73,7 +73,7 @@ export const radius = { sm: 6, md: 10, lg: 16, pill: 999 } as const
 
 export const borderWidth = { hairline: 1, focus: 2 } as const
 
-export const iconSize = { sm: 14, md: 18, tab: 22 } as const
+export const iconSize = { sm: 14, md: 18, tab: 22, fab: 26 } as const
 
 // Only for things that float over content (the phone + button, chart tooltips).
 export const shadow = { float: '0 4px 12px rgba(45, 42, 38, 0.18)' } as const
@@ -90,6 +90,7 @@ export const layout = {
   pageWidth: { dentalPlans: 560, patients: 760, reminders: 860 },
   agendaList: 420, // today's Appointments beside the week calendar
   agendaTime: 56, // time column of an Appointment card
+  fab: 56, // the phone's floating + (new Appointment) button
 } as const
 
 export const media = {

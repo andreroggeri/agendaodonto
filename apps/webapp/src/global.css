@@ -27,6 +27,9 @@ html {
    also covers controls in portals (modals, Select and Menu dropdowns). */
 [data-phone] .mantine-Button-root {
   --button-height: var(--ao-touch-target);
+  /* A size prop (size="xs") sets --button-height from these inline, so they grow too. */
+  --button-height-xs: var(--ao-touch-target);
+  --button-height-sm: var(--ao-touch-target);
 }
 
 [data-phone] .mantine-ActionIcon-root {

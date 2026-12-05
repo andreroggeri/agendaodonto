@@ -1,5 +1,6 @@
 import { Button } from '@mantine/core'
 import { Check, Phone, UserX, X } from 'lucide-react'
+import type { ReactNode } from 'react'
 import type { Appointment } from '../api/generated/model'
 import { formatPhone } from '../patients/phone'
 import { iconSize } from '../tokens'
@@ -22,9 +23,11 @@ type Props = {
   saving?: Status
   onStatus: (status: Status) => void
   onEdit: () => void
+  // A row under the status buttons (the phone's Ligar and WhatsApp).
+  contact?: ReactNode
 }
 
-export function AppointmentCard({ appointment, next = false, saving, onStatus, onEdit }: Props) {
+export function AppointmentCard({ appointment, next = false, saving, onStatus, onEdit, contact }: Props) {
   const status = statusOf(appointment)
   const time = formatTime(startOf(appointment))
   const duration = `${durationOf(appointment)} min`
@@ -77,6 +80,7 @@ export function AppointmentCard({ appointment, next = false, saving, onStatus, o
           </Button>
         ))}
       </div>
+      {contact}
     </article>
   )
 }
