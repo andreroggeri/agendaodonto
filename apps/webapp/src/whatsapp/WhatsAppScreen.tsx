@@ -12,6 +12,12 @@ const QR_SIZE = 240
 export function WhatsAppScreen() {
   // Poll fast until paired, then slowly to notice a drop.
   const status = useWhatsAppStatus((query) => (isConnected(query) ? BANNER_POLL_MS : PAIRING_POLL_MS), { retry: false })
+  // Spin only on a manual retry, not on every background poll.
+  const [retrying, setRetrying] = useState(false)
+  const retry = () => {
+    setRetrying(true)
+    void status.refetch().finally(() => setRetrying(false))
+  }
 
   return (
     <div className={classes.page}>
@@ -30,7 +36,7 @@ export function WhatsAppScreen() {
           <div className={classes.section} role="alert">
             <StateTitle tone="down">WhatsApp indisponível</StateTitle>
             <Text size="sm">{messagingErrorText(status.error)}</Text>
-            <Button variant="default" onClick={() => void status.refetch()} loading={status.isFetching}>
+            <Button variant="default" onClick={retry} loading={retrying}>
               Tentar de novo
             </Button>
           </div>
