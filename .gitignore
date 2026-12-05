@@ -1,2 +1,4 @@
 *.DS_Store
 **/.scannerwork
+# Legacy import reports hold patient data (see apps/backend/README.md).
+*legacy-import-report*
