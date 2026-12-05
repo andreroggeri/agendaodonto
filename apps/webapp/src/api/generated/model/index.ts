@@ -5,7 +5,13 @@
  * OpenAPI spec version: 1.0.0
  */
 
+export * from './apiPatientsListParams';
 export * from './dentalPlan';
 export * from './dentalPlanRequest';
 export * from './me';
+export * from './paginatedPatientList';
 export * from './patchedDentalPlanRequest';
+export * from './patchedPatientRequest';
+export * from './patient';
+export * from './patientRequest';
+export * from './sexEnum';

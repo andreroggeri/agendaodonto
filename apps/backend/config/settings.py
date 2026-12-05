@@ -42,12 +42,14 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "django.contrib.postgres",
     "corsheaders",
     "rest_framework",
     "django_filters",
     "drf_spectacular",
     "core",
     "dental_plans",
+    "patients",
 ]
 
 MIDDLEWARE = [

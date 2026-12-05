@@ -111,6 +111,7 @@ export const aoVariables: Record<string, string> = {
   '--ao-tab-bar-height': px(layout.tabBarHeight),
   '--ao-tab-indicator-pad-x': px(layout.tabIndicatorPadX),
   '--ao-touch-target': px(layout.touchTarget),
+  '--ao-avatar': px(layout.avatar),
   ...prefixed('page-width-', layout.pageWidth),
 }
 
