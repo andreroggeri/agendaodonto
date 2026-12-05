@@ -22,6 +22,15 @@ class ReminderRuleSerializer(serializers.ModelSerializer):
         return message
 
 
+class ReminderRulePreviewSerializer(serializers.Serializer):
+    """How many Reminders a rule change would touch. Buckets: reminders.planning.preview_bucket."""
+
+    planned = serializers.IntegerField(help_text="New Reminders, or unsent ones that will now go out.")
+    rescheduled = serializers.IntegerField(help_text="Planned Reminders that move to a new time.")
+    skipped = serializers.IntegerField(help_text="Reminders that are now too late to go out.")
+    cancelled = serializers.IntegerField(help_text="Planned Reminders that will no longer go out.")
+
+
 class ReminderSerializer(serializers.ModelSerializer):
     """A Reminder as shown on its Appointment."""
 

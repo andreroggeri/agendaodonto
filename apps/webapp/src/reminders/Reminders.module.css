@@ -82,10 +82,20 @@
 
 .formActions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--ao-space-sm);
 }
 
+.deleteAction {
+  margin-right: auto;
+}
+
 :global([data-phone]) .formActions > * {
   flex: 1;
+}
+
+:global([data-phone]) .deleteAction {
+  flex-basis: 100%;
+  order: 1;
 }

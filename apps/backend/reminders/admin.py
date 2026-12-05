@@ -14,3 +14,5 @@ class ReminderAdmin(admin.ModelAdmin):
     list_filter = ["status", "rule"]
     date_hierarchy = "due_at"
     raw_id_fields = ["appointment"]
+    # The rule may be deleted (hidden from the default manager), so it cannot be a choice here.
+    readonly_fields = ["rule"]

@@ -39,6 +39,7 @@ import type {
   Patient,
   PatientRequest,
   ReminderRule,
+  ReminderRulePreview,
   ReminderRuleRequest
 } from './model';
 
@@ -1458,6 +1459,10 @@ export const getApiReminderRulesListUrl = () => {
   return `/api/reminder-rules/`
 }
 
+/**
+ * Reminder rules. Saving or deleting one re-plans its Reminders; the preview actions show
+ * what that would change, without writing, so the page can ask the Dentist to confirm.
+ */
 export const apiReminderRulesList = async ( options?: Parameters<typeof apiFetch>[1]): Promise<ReminderRule[]> => {
 
   return apiFetch<ReminderRule[]>(getApiReminderRulesListUrl(),
@@ -1502,6 +1507,10 @@ export type ApiReminderRulesListQueryResult = NonNullable<Awaited<ReturnType<typ
 export type ApiReminderRulesListQueryError = ErrorType<unknown>
 
 
+/**
+ * Reminder rules. Saving or deleting one re-plans its Reminders; the preview actions show
+ * what that would change, without writing, so the page can ask the Dentist to confirm.
+ */
 export function useApiReminderRulesList<TData = Awaited<ReturnType<typeof apiReminderRulesList>>, TError = ErrorType<unknown>>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiReminderRulesList>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -1512,6 +1521,10 @@ export function useApiReminderRulesList<TData = Awaited<ReturnType<typeof apiRem
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Reminder rules. Saving or deleting one re-plans its Reminders; the preview actions show
+ * what that would change, without writing, so the page can ask the Dentist to confirm.
+ */
 export function useApiReminderRulesList<TData = Awaited<ReturnType<typeof apiReminderRulesList>>, TError = ErrorType<unknown>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiReminderRulesList>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -1522,10 +1535,18 @@ export function useApiReminderRulesList<TData = Awaited<ReturnType<typeof apiRem
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Reminder rules. Saving or deleting one re-plans its Reminders; the preview actions show
+ * what that would change, without writing, so the page can ask the Dentist to confirm.
+ */
 export function useApiReminderRulesList<TData = Awaited<ReturnType<typeof apiReminderRulesList>>, TError = ErrorType<unknown>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiReminderRulesList>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Reminder rules. Saving or deleting one re-plans its Reminders; the preview actions show
+ * what that would change, without writing, so the page can ask the Dentist to confirm.
+ */
 export function useApiReminderRulesList<TData = Awaited<ReturnType<typeof apiReminderRulesList>>, TError = ErrorType<unknown>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiReminderRulesList>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
@@ -1552,6 +1573,10 @@ export const getApiReminderRulesCreateUrl = () => {
   return `/api/reminder-rules/`
 }
 
+/**
+ * Reminder rules. Saving or deleting one re-plans its Reminders; the preview actions show
+ * what that would change, without writing, so the page can ask the Dentist to confirm.
+ */
 export const apiReminderRulesCreate = async (reminderRuleRequest: ReminderRuleRequest, options?: Parameters<typeof apiFetch>[1]): Promise<ReminderRule> => {
 
   return apiFetch<ReminderRule>(getApiReminderRulesCreateUrl(),
@@ -1601,7 +1626,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ApiReminderRulesCreateMutationError = ErrorType<unknown>
     export type ApiReminderRulesCreateMutationVariables = {data: BodyType<ReminderRuleRequest>}
 
-    export const useApiReminderRulesCreate = <TError = ErrorType<unknown>,
+    /**
+ * Reminder rules. Saving or deleting one re-plans its Reminders; the preview actions show
+ * what that would change, without writing, so the page can ask the Dentist to confirm.
+ */
+export const useApiReminderRulesCreate = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiReminderRulesCreate>>, TError,ApiReminderRulesCreateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof apiReminderRulesCreate>>,
@@ -1620,6 +1649,10 @@ export const getApiReminderRulesRetrieveUrl = (id: number,) => {
   return `/api/reminder-rules/${id}/`
 }
 
+/**
+ * Reminder rules. Saving or deleting one re-plans its Reminders; the preview actions show
+ * what that would change, without writing, so the page can ask the Dentist to confirm.
+ */
 export const apiReminderRulesRetrieve = async (id: number, options?: Parameters<typeof apiFetch>[1]): Promise<ReminderRule> => {
 
   return apiFetch<ReminderRule>(getApiReminderRulesRetrieveUrl(id),
@@ -1664,6 +1697,10 @@ export type ApiReminderRulesRetrieveQueryResult = NonNullable<Awaited<ReturnType
 export type ApiReminderRulesRetrieveQueryError = ErrorType<unknown>
 
 
+/**
+ * Reminder rules. Saving or deleting one re-plans its Reminders; the preview actions show
+ * what that would change, without writing, so the page can ask the Dentist to confirm.
+ */
 export function useApiReminderRulesRetrieve<TData = Awaited<ReturnType<typeof apiReminderRulesRetrieve>>, TError = ErrorType<unknown>>(
  id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiReminderRulesRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -1674,6 +1711,10 @@ export function useApiReminderRulesRetrieve<TData = Awaited<ReturnType<typeof ap
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Reminder rules. Saving or deleting one re-plans its Reminders; the preview actions show
+ * what that would change, without writing, so the page can ask the Dentist to confirm.
+ */
 export function useApiReminderRulesRetrieve<TData = Awaited<ReturnType<typeof apiReminderRulesRetrieve>>, TError = ErrorType<unknown>>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiReminderRulesRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -1684,10 +1725,18 @@ export function useApiReminderRulesRetrieve<TData = Awaited<ReturnType<typeof ap
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Reminder rules. Saving or deleting one re-plans its Reminders; the preview actions show
+ * what that would change, without writing, so the page can ask the Dentist to confirm.
+ */
 export function useApiReminderRulesRetrieve<TData = Awaited<ReturnType<typeof apiReminderRulesRetrieve>>, TError = ErrorType<unknown>>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiReminderRulesRetrieve>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Reminder rules. Saving or deleting one re-plans its Reminders; the preview actions show
+ * what that would change, without writing, so the page can ask the Dentist to confirm.
+ */
 export function useApiReminderRulesRetrieve<TData = Awaited<ReturnType<typeof apiReminderRulesRetrieve>>, TError = ErrorType<unknown>>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiReminderRulesRetrieve>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
@@ -1714,6 +1763,10 @@ export const getApiReminderRulesUpdateUrl = (id: number,) => {
   return `/api/reminder-rules/${id}/`
 }
 
+/**
+ * Reminder rules. Saving or deleting one re-plans its Reminders; the preview actions show
+ * what that would change, without writing, so the page can ask the Dentist to confirm.
+ */
 export const apiReminderRulesUpdate = async (id: number,
     reminderRuleRequest: ReminderRuleRequest, options?: Parameters<typeof apiFetch>[1]): Promise<ReminderRule> => {
 
@@ -1764,7 +1817,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ApiReminderRulesUpdateMutationError = ErrorType<unknown>
     export type ApiReminderRulesUpdateMutationVariables = {id: number;data: BodyType<ReminderRuleRequest>}
 
-    export const useApiReminderRulesUpdate = <TError = ErrorType<unknown>,
+    /**
+ * Reminder rules. Saving or deleting one re-plans its Reminders; the preview actions show
+ * what that would change, without writing, so the page can ask the Dentist to confirm.
+ */
+export const useApiReminderRulesUpdate = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiReminderRulesUpdate>>, TError,ApiReminderRulesUpdateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof apiReminderRulesUpdate>>,
@@ -1783,6 +1840,10 @@ export const getApiReminderRulesPartialUpdateUrl = (id: number,) => {
   return `/api/reminder-rules/${id}/`
 }
 
+/**
+ * Reminder rules. Saving or deleting one re-plans its Reminders; the preview actions show
+ * what that would change, without writing, so the page can ask the Dentist to confirm.
+ */
 export const apiReminderRulesPartialUpdate = async (id: number,
     patchedReminderRuleRequest?: PatchedReminderRuleRequest, options?: Parameters<typeof apiFetch>[1]): Promise<ReminderRule> => {
 
@@ -1833,7 +1894,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ApiReminderRulesPartialUpdateMutationError = ErrorType<unknown>
     export type ApiReminderRulesPartialUpdateMutationVariables = {id: number;data?: BodyType<PatchedReminderRuleRequest>}
 
-    export const useApiReminderRulesPartialUpdate = <TError = ErrorType<unknown>,
+    /**
+ * Reminder rules. Saving or deleting one re-plans its Reminders; the preview actions show
+ * what that would change, without writing, so the page can ask the Dentist to confirm.
+ */
+export const useApiReminderRulesPartialUpdate = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiReminderRulesPartialUpdate>>, TError,ApiReminderRulesPartialUpdateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof apiReminderRulesPartialUpdate>>,
@@ -1842,5 +1907,327 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getApiReminderRulesPartialUpdateMutationOptions(options), queryClient);
+    }
+
+export const getApiReminderRulesDestroyUrl = (id: number,) => {
+
+
+
+
+  return `/api/reminder-rules/${id}/`
+}
+
+/**
+ * Reminder rules. Saving or deleting one re-plans its Reminders; the preview actions show
+ * what that would change, without writing, so the page can ask the Dentist to confirm.
+ */
+export const apiReminderRulesDestroy = async (id: number, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getApiReminderRulesDestroyUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getApiReminderRulesDestroyMutationKey = () => ['apiReminderRulesDestroy'] as const;
+
+export const getApiReminderRulesDestroyMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiReminderRulesDestroy>>, TError,ApiReminderRulesDestroyMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof apiReminderRulesDestroy>>, TError,ApiReminderRulesDestroyMutationVariables, TContext> => {
+
+const mutationKey = getApiReminderRulesDestroyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof apiReminderRulesDestroy>>, ApiReminderRulesDestroyMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  apiReminderRulesDestroy(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApiReminderRulesDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof apiReminderRulesDestroy>>>
+
+    export type ApiReminderRulesDestroyMutationError = ErrorType<unknown>
+    export type ApiReminderRulesDestroyMutationVariables = {id: number}
+
+    /**
+ * Reminder rules. Saving or deleting one re-plans its Reminders; the preview actions show
+ * what that would change, without writing, so the page can ask the Dentist to confirm.
+ */
+export const useApiReminderRulesDestroy = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiReminderRulesDestroy>>, TError,ApiReminderRulesDestroyMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof apiReminderRulesDestroy>>,
+        TError,
+        ApiReminderRulesDestroyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApiReminderRulesDestroyMutationOptions(options), queryClient);
+    }
+
+export const getApiReminderRulesPreviewDeleteUrl = (id: number,) => {
+
+
+
+
+  return `/api/reminder-rules/${id}/delete-preview/`
+}
+
+/**
+ * What deleting the rule would change. Writes nothing.
+ */
+export const apiReminderRulesPreviewDelete = async (id: number, options?: Parameters<typeof apiFetch>[1]): Promise<ReminderRulePreview> => {
+
+  return apiFetch<ReminderRulePreview>(getApiReminderRulesPreviewDeleteUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getApiReminderRulesPreviewDeleteQueryKey = (id: number,) => {
+    return [
+    `/api/reminder-rules/${id}/delete-preview/`
+    ] as const;
+    }
+
+
+export const getApiReminderRulesPreviewDeleteQueryOptions = <TData = Awaited<ReturnType<typeof apiReminderRulesPreviewDelete>>, TError = ErrorType<unknown>>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiReminderRulesPreviewDelete>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getApiReminderRulesPreviewDeleteQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof apiReminderRulesPreviewDelete>>> = ({ signal }) => apiReminderRulesPreviewDelete(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof apiReminderRulesPreviewDelete>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ApiReminderRulesPreviewDeleteQueryResult = NonNullable<Awaited<ReturnType<typeof apiReminderRulesPreviewDelete>>>
+export type ApiReminderRulesPreviewDeleteQueryError = ErrorType<unknown>
+
+
+/** What deleting the rule would change. Writes nothing. */
+export function useApiReminderRulesPreviewDelete<TData = Awaited<ReturnType<typeof apiReminderRulesPreviewDelete>>, TError = ErrorType<unknown>>(
+ id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiReminderRulesPreviewDelete>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof apiReminderRulesPreviewDelete>>,
+          TError,
+          Awaited<ReturnType<typeof apiReminderRulesPreviewDelete>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** What deleting the rule would change. Writes nothing. */
+export function useApiReminderRulesPreviewDelete<TData = Awaited<ReturnType<typeof apiReminderRulesPreviewDelete>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiReminderRulesPreviewDelete>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof apiReminderRulesPreviewDelete>>,
+          TError,
+          Awaited<ReturnType<typeof apiReminderRulesPreviewDelete>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** What deleting the rule would change. Writes nothing. */
+export function useApiReminderRulesPreviewDelete<TData = Awaited<ReturnType<typeof apiReminderRulesPreviewDelete>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiReminderRulesPreviewDelete>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** What deleting the rule would change. Writes nothing. */
+export function useApiReminderRulesPreviewDelete<TData = Awaited<ReturnType<typeof apiReminderRulesPreviewDelete>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiReminderRulesPreviewDelete>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getApiReminderRulesPreviewDeleteQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getApiReminderRulesPreviewChangeUrl = (id: number,) => {
+
+
+
+
+  return `/api/reminder-rules/${id}/preview/`
+}
+
+/**
+ * What saving these values on the rule would change. Writes nothing.
+ */
+export const apiReminderRulesPreviewChange = async (id: number,
+    reminderRuleRequest: ReminderRuleRequest, options?: Parameters<typeof apiFetch>[1]): Promise<ReminderRulePreview> => {
+
+  return apiFetch<ReminderRulePreview>(getApiReminderRulesPreviewChangeUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(reminderRuleRequest)
+  }
+);}
+
+
+
+
+
+export const getApiReminderRulesPreviewChangeMutationKey = () => ['apiReminderRulesPreviewChange'] as const;
+
+export const getApiReminderRulesPreviewChangeMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiReminderRulesPreviewChange>>, TError,ApiReminderRulesPreviewChangeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof apiReminderRulesPreviewChange>>, TError,ApiReminderRulesPreviewChangeMutationVariables, TContext> => {
+
+const mutationKey = getApiReminderRulesPreviewChangeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof apiReminderRulesPreviewChange>>, ApiReminderRulesPreviewChangeMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  apiReminderRulesPreviewChange(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApiReminderRulesPreviewChangeMutationResult = NonNullable<Awaited<ReturnType<typeof apiReminderRulesPreviewChange>>>
+    export type ApiReminderRulesPreviewChangeMutationBody = BodyType<ReminderRuleRequest>
+    export type ApiReminderRulesPreviewChangeMutationError = ErrorType<unknown>
+    export type ApiReminderRulesPreviewChangeMutationVariables = {id: number;data: BodyType<ReminderRuleRequest>}
+
+    /** What saving these values on the rule would change. Writes nothing. */
+export const useApiReminderRulesPreviewChange = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiReminderRulesPreviewChange>>, TError,ApiReminderRulesPreviewChangeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof apiReminderRulesPreviewChange>>,
+        TError,
+        ApiReminderRulesPreviewChangeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApiReminderRulesPreviewChangeMutationOptions(options), queryClient);
+    }
+
+export const getApiReminderRulesPreviewNewUrl = () => {
+
+
+
+
+  return `/api/reminder-rules/preview/`
+}
+
+/**
+ * What creating this rule would change. Writes nothing.
+ */
+export const apiReminderRulesPreviewNew = async (reminderRuleRequest: ReminderRuleRequest, options?: Parameters<typeof apiFetch>[1]): Promise<ReminderRulePreview> => {
+
+  return apiFetch<ReminderRulePreview>(getApiReminderRulesPreviewNewUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(reminderRuleRequest)
+  }
+);}
+
+
+
+
+
+export const getApiReminderRulesPreviewNewMutationKey = () => ['apiReminderRulesPreviewNew'] as const;
+
+export const getApiReminderRulesPreviewNewMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiReminderRulesPreviewNew>>, TError,ApiReminderRulesPreviewNewMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof apiReminderRulesPreviewNew>>, TError,ApiReminderRulesPreviewNewMutationVariables, TContext> => {
+
+const mutationKey = getApiReminderRulesPreviewNewMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof apiReminderRulesPreviewNew>>, ApiReminderRulesPreviewNewMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  apiReminderRulesPreviewNew(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApiReminderRulesPreviewNewMutationResult = NonNullable<Awaited<ReturnType<typeof apiReminderRulesPreviewNew>>>
+    export type ApiReminderRulesPreviewNewMutationBody = BodyType<ReminderRuleRequest>
+    export type ApiReminderRulesPreviewNewMutationError = ErrorType<unknown>
+    export type ApiReminderRulesPreviewNewMutationVariables = {data: BodyType<ReminderRuleRequest>}
+
+    /** What creating this rule would change. Writes nothing. */
+export const useApiReminderRulesPreviewNew = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiReminderRulesPreviewNew>>, TError,ApiReminderRulesPreviewNewMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof apiReminderRulesPreviewNew>>,
+        TError,
+        ApiReminderRulesPreviewNewMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApiReminderRulesPreviewNewMutationOptions(options), queryClient);
     }
 

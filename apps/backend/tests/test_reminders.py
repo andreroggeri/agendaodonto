@@ -93,12 +93,6 @@ class TestRulesApi:
         assert response.status_code == 400
         assert "message" in response.json()
 
-    def test_rules_are_not_deleted_yet(self, api):
-        # Deleting cancels unsent Reminders; that comes with the rule-change preview (#223).
-        rule = make_rule()
-
-        assert api.delete(f"{RULES_URL}{rule.pk}/").status_code == 405
-
     def test_any_user_sees_the_shared_rules(self, client, as_other_user):
         rule = make_rule()
 
@@ -150,6 +144,183 @@ def test_changes_for_rule_previews_a_new_lead_time_without_writing():
     assert changed == appointment
     assert (change.due_at, change.status) == (appointment.start - timedelta(hours=2), "planned")
     assert reminder(appointment, rule).due_at == before
+
+
+NO_CHANGES = {"planned": 0, "rescheduled": 0, "skipped": 0, "cancelled": 0}
+
+
+def snapshot():
+    return sorted(Reminder.objects.values_list("id", "rule_id", "due_at", "status"))
+
+
+class TestPreview:
+    def test_new_rule_counts_planned_and_skipped_without_writing(self, api):
+        make_appointment(in_days(3))
+        make_appointment(in_days(4))
+        make_appointment(in_days(0, hours=2))  # closer than the lead time
+        make_appointment(in_days(-3))  # past: untouched
+
+        response = api.post(f"{RULES_URL}preview/", {"lead_minutes": 24 * 60, "message": "Oi {nome}"})
+
+        assert response.status_code == 200
+        assert response.json() == {**NO_CHANGES, "planned": 2, "skipped": 1}
+        assert not ReminderRule.objects.exists()
+        assert not Reminder.objects.exists()
+
+    def test_lead_time_change_counts_each_bucket_without_writing(self, api):
+        rule = make_rule(60)
+        moved = [make_appointment(in_days(3)), make_appointment(in_days(4))]
+        too_late = make_appointment(in_days(0, hours=5))  # planned an hour before; a day is too late
+        was_skipped = make_appointment(in_days(0, hours=5))
+        sent = make_appointment(in_days(2))
+        for appointment in [*moved, too_late, was_skipped, sent]:
+            plan_for_appointment(appointment)
+        Reminder.objects.filter(appointment=was_skipped).update(status="skipped")
+        Reminder.objects.filter(appointment=sent).update(status="sent")
+        before = snapshot()
+
+        response = api.post(f"{RULES_URL}{rule.pk}/preview/", {"lead_minutes": 24 * 60})
+
+        assert response.status_code == 200
+        assert response.json() == {**NO_CHANGES, "rescheduled": 2, "skipped": 1}
+        assert snapshot() == before
+        assert ReminderRule.objects.get().lead_minutes == 60
+
+    def test_message_only_change_has_no_changes(self, api):
+        rule = make_rule()
+        plan_for_appointment(make_appointment(in_days(3)))
+
+        response = api.post(f"{RULES_URL}{rule.pk}/preview/", {"message": "Novo texto, {nome}."})
+
+        assert response.json() == NO_CHANGES
+        assert ReminderRule.objects.get().message != "Novo texto, {nome}."
+
+    def test_invalid_values_are_field_errors(self, api):
+        rule = make_rule()
+
+        response = api.post(f"{RULES_URL}{rule.pk}/preview/", {"lead_minutes": 0, "message": "Oi {paciente}"})
+
+        assert response.status_code == 400
+        assert set(response.json()) == {"lead_minutes", "message"}
+
+    def test_apply_matches_the_preview(self, api):
+        rule = make_rule(60)
+        moved = make_appointment(in_days(3))
+        too_late = make_appointment(in_days(0, hours=5))
+        for appointment in [moved, too_late]:
+            plan_for_appointment(appointment)
+
+        preview = api.post(f"{RULES_URL}{rule.pk}/preview/", {"lead_minutes": 24 * 60}).json()
+        api.patch(f"{RULES_URL}{rule.pk}/", {"lead_minutes": 24 * 60})
+
+        assert preview == {**NO_CHANGES, "rescheduled": 1, "skipped": 1}
+        assert reminder(moved, rule).due_at == moved.start - timedelta(days=1)
+        assert reminder(too_late, rule).status == "skipped"
+
+
+class TestDelete:
+    def setup_rule_with_reminders(self):
+        rule = make_rule()
+        planned, skipped, sent = (make_appointment(in_days(d)) for d in (3, 4, 5))
+        past = make_appointment(in_days(-3))
+        for appointment in (planned, skipped, sent, past):
+            plan_for_appointment(appointment)
+        Reminder.objects.filter(appointment=skipped).update(status="skipped")
+        Reminder.objects.filter(appointment__in=[sent, past]).update(status="sent")
+        return rule, planned, skipped, sent, past
+
+    def test_preview_counts_planned_reminders_without_writing(self, api):
+        rule, *_ = self.setup_rule_with_reminders()
+        before = snapshot()
+
+        response = api.get(f"{RULES_URL}{rule.pk}/delete-preview/")
+
+        assert response.json() == {**NO_CHANGES, "cancelled": 1}
+        assert snapshot() == before
+
+    def test_cancels_unsent_reminders_and_keeps_sent_ones(self, api):
+        rule, planned, skipped, sent, past = self.setup_rule_with_reminders()
+
+        response = api.delete(f"{RULES_URL}{rule.pk}/")
+
+        assert response.status_code == 204
+        assert [reminder(a, rule).status for a in (planned, skipped, sent, past)] == [
+            "cancelled",
+            "cancelled",
+            "sent",
+            "sent",
+        ]
+        assert ReminderRule.all_objects.get(pk=rule.pk).deleted_at is not None
+
+    def test_deleted_rule_leaves_the_list_and_the_api(self, api):
+        rule, *_ = self.setup_rule_with_reminders()
+        kept = make_rule(60)
+
+        api.delete(f"{RULES_URL}{rule.pk}/")
+
+        assert [r["id"] for r in api.get(RULES_URL).json()] == [kept.pk]
+        assert api.patch(f"{RULES_URL}{rule.pk}/", {"lead_minutes": 120}).status_code == 404
+        assert api.get(f"{RULES_URL}{rule.pk}/delete-preview/").status_code == 404
+
+    def test_deleted_rule_is_not_re_planned_on_appointment_save(self, api):
+        rule = make_rule(24 * 60)
+        appointment_id = create_appointment(api, in_days(3)).json()["id"]
+        api.delete(f"{RULES_URL}{rule.pk}/")
+
+        response = api.patch(f"{APPOINTMENTS_URL}{appointment_id}/", {"start": in_days(5).isoformat()})
+
+        assert reminder(appointment_id, rule).status == "cancelled"
+        assert [r["status"] for r in response.json()["reminders"]] == ["cancelled"]
+
+    def test_deleted_rule_plans_nothing_for_new_appointments(self, api):
+        rule = make_rule()
+        api.delete(f"{RULES_URL}{rule.pk}/")
+
+        response = create_appointment(api, in_days(3))
+
+        assert response.json()["reminders"] == []
+
+    def test_skipped_reminder_of_a_past_appointment_keeps_its_status(self, api):
+        rule = make_rule()
+        past_skipped, past_planned = make_appointment(in_days(-3)), make_appointment(in_days(-2))
+        for appointment in (past_skipped, past_planned):
+            plan_for_appointment(appointment)
+        Reminder.objects.filter(appointment=past_skipped).update(status="skipped")
+        Reminder.objects.filter(appointment=past_planned).update(status="planned")
+
+        api.delete(f"{RULES_URL}{rule.pk}/")
+
+        assert reminder(past_skipped, rule).status == "skipped"
+        assert reminder(past_planned, rule).status == "cancelled"
+
+    def test_admin_edits_a_reminder_of_a_deleted_rule(self, api, client, as_dentist):
+        rule, _, _, sent, _ = self.setup_rule_with_reminders()
+        api.delete(f"{RULES_URL}{rule.pk}/")
+        sent_reminder = reminder(sent, rule)
+        url = f"/admin/reminders/reminder/{sent_reminder.pk}/change/"
+        due = timezone.localtime(sent_reminder.due_at)
+
+        assert client.get(url, headers=as_dentist).status_code == 200
+        response = client.post(
+            url,
+            {
+                "appointment": sent.pk,
+                "due_at_0": due.strftime("%d/%m/%Y"),
+                "due_at_1": due.strftime("%H:%M:%S"),
+                "status": "sent",
+                "detail": "Nota",
+            },
+            headers=as_dentist,
+        )
+
+        assert response.status_code == 302, response.content
+        assert reminder(sent, rule).detail == "Nota"
+
+    def test_sent_reminder_still_shows_its_deleted_rule(self, api):
+        rule, _, _, sent, _ = self.setup_rule_with_reminders()
+        api.delete(f"{RULES_URL}{rule.pk}/")
+
+        assert reminder(sent, rule).rule.lead_minutes == rule.lead_minutes
 
 
 class TestAppointmentWrites:

@@ -90,3 +90,33 @@ def _status(appointment, before, due_at, now):
         return ReminderStatus.PLANNED
     # Never send late.
     return ReminderStatus.SKIPPED if due_at < now else ReminderStatus.PLANNED
+
+
+# What a rule change does to the Dentist's Reminders, as counted in its preview. A change lands
+# in a bucket only when it changes whether or when a Reminder goes out:
+#   planned      new, or skipped/cancelled before, and now goes out
+#   rescheduled  was planned, still goes out, at a new time
+#   skipped      new, or was planned, and now too late to go out
+#   cancelled    was planned, and now will not go out (cancelled Appointment, deleted rule)
+# Other changes (a skipped or cancelled Reminder that stays unsent) are written but not counted.
+PREVIEW_BUCKETS = ("planned", "rescheduled", "skipped", "cancelled")
+
+
+def preview_bucket(change: ReminderChange) -> str | None:
+    was_planned = change.before is not None and change.before.status == ReminderStatus.PLANNED
+    if change.status == ReminderStatus.PLANNED:
+        return "rescheduled" if was_planned else "planned"
+    if change.status == ReminderStatus.SKIPPED and (was_planned or change.before is None):
+        return "skipped"
+    if change.status == ReminderStatus.CANCELLED and was_planned:
+        return "cancelled"
+    return None
+
+
+def count_changes(changes: list[ReminderChange]) -> dict[str, int]:
+    counts = dict.fromkeys(PREVIEW_BUCKETS, 0)
+    for change in changes:
+        bucket = preview_bucket(change)
+        if bucket:
+            counts[bucket] += 1
+    return counts

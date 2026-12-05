@@ -48,7 +48,9 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 
 // "· 2 lembretes" for an Appointment card. Tinted, with the problem spelled out, when a Reminder
 // failed or the Patient has no WhatsApp, so the Dentist sees it without opening the Appointment.
-export function ReminderCount({ reminders }: { reminders: readonly Reminder[] }) {
+// Cancelled Reminders (cancelled Appointment, deleted rule) never go out, so they are not counted.
+export function ReminderCount({ reminders: all }: { reminders: readonly Reminder[] }) {
+  const reminders = all.filter((r) => r.status !== 'cancelled')
   if (reminders.length === 0) return null
   const failed = reminders.filter((r) => r.status === 'failed').length
   const noWhatsapp = reminders.filter((r) => r.status === 'no_whatsapp').length

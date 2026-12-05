@@ -393,6 +393,9 @@ paths:
   /api/reminder-rules/:
     get:
       operationId: api_reminder_rules_list
+      description: |-
+        Reminder rules. Saving or deleting one re-plans its Reminders; the preview actions show
+        what that would change, without writing, so the page can ask the Dentist to confirm.
       tags:
       - api
       security:
@@ -408,6 +411,9 @@ paths:
           description: ''
     post:
       operationId: api_reminder_rules_create
+      description: |-
+        Reminder rules. Saving or deleting one re-plans its Reminders; the preview actions show
+        what that would change, without writing, so the page can ask the Dentist to confirm.
       tags:
       - api
       requestBody:
@@ -428,6 +434,9 @@ paths:
   /api/reminder-rules/{id}/:
     get:
       operationId: api_reminder_rules_retrieve
+      description: |-
+        Reminder rules. Saving or deleting one re-plans its Reminders; the preview actions show
+        what that would change, without writing, so the page can ask the Dentist to confirm.
       parameters:
       - in: path
         name: id
@@ -448,6 +457,9 @@ paths:
           description: ''
     put:
       operationId: api_reminder_rules_update
+      description: |-
+        Reminder rules. Saving or deleting one re-plans its Reminders; the preview actions show
+        what that would change, without writing, so the page can ask the Dentist to confirm.
       parameters:
       - in: path
         name: id
@@ -474,6 +486,9 @@ paths:
           description: ''
     patch:
       operationId: api_reminder_rules_partial_update
+      description: |-
+        Reminder rules. Saving or deleting one re-plans its Reminders; the preview actions show
+        what that would change, without writing, so the page can ask the Dentist to confirm.
       parameters:
       - in: path
         name: id
@@ -496,6 +511,96 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ReminderRule'
+          description: ''
+    delete:
+      operationId: api_reminder_rules_destroy
+      description: |-
+        Reminder rules. Saving or deleting one re-plans its Reminders; the preview actions show
+        what that would change, without writing, so the page can ask the Dentist to confirm.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este reminder rule.
+        required: true
+      tags:
+      - api
+      security:
+      - remoteEmail: []
+      responses:
+        '204':
+          description: No response body
+  /api/reminder-rules/{id}/delete-preview/:
+    get:
+      operationId: api_reminder_rules_preview_delete
+      description: What deleting the rule would change. Writes nothing.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este reminder rule.
+        required: true
+      tags:
+      - api
+      security:
+      - remoteEmail: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReminderRulePreview'
+          description: ''
+  /api/reminder-rules/{id}/preview/:
+    post:
+      operationId: api_reminder_rules_preview_change
+      description: What saving these values on the rule would change. Writes nothing.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este reminder rule.
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReminderRuleRequest'
+        required: true
+      security:
+      - remoteEmail: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReminderRulePreview'
+          description: ''
+  /api/reminder-rules/preview/:
+    post:
+      operationId: api_reminder_rules_preview_new
+      description: What creating this rule would change. Writes nothing.
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReminderRuleRequest'
+        required: true
+      security:
+      - remoteEmail: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReminderRulePreview'
           description: ''
 components:
   schemas:
@@ -771,6 +876,27 @@ components:
       - id
       - lead_minutes
       - message
+    ReminderRulePreview:
+      type: object
+      description: 'How many Reminders a rule change would touch. Buckets: reminders.planning.preview_bucket.'
+      properties:
+        planned:
+          type: integer
+          description: New Reminders, or unsent ones that will now go out.
+        rescheduled:
+          type: integer
+          description: Planned Reminders that move to a new time.
+        skipped:
+          type: integer
+          description: Reminders that are now too late to go out.
+        cancelled:
+          type: integer
+          description: Planned Reminders that will no longer go out.
+      required:
+      - cancelled
+      - planned
+      - rescheduled
+      - skipped
     ReminderRuleRequest:
       type: object
       properties:
