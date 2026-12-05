@@ -33,12 +33,12 @@ One line per item: name, what it does, link. Move items between sections as thei
 ## In progress
 
 - **Reminder sending**: Celery beat every 5 minutes, retries, result stored on each Reminder. ([#226](https://github.com/andreroggeri/agendaodonto/issues/226), PR [#284](https://github.com/andreroggeri/agendaodonto/pull/284))
+- **WhatsApp page**: session status, QR code to pair, disconnect, banner when the session drops. ([#225](https://github.com/andreroggeri/agendaodonto/issues/225), PR [#286](https://github.com/andreroggeri/agendaodonto/pull/286))
 
 ## Planned
 
 Rest of Phase 1.
 
-- **WhatsApp page**: session status, QR code to pair, disconnect, banner when the session drops. ([#225](https://github.com/andreroggeri/agendaodonto/issues/225))
 - **Helm chart and image builds**. ([#228](https://github.com/andreroggeri/agendaodonto/issues/228))
 - **Infra repo changes**: ArgoCD, tinyauth, tunnel, DNS. ([#229](https://github.com/andreroggeri/agendaodonto/issues/229))
 - **Lockdown, backups, monitoring**: NetworkPolicy, restic to B2, Uptime Kuma. ([#230](https://github.com/andreroggeri/agendaodonto/issues/230))
