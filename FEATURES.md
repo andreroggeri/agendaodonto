@@ -24,12 +24,14 @@ One line per item: name, what it does, link. Move items between sections as thei
 - **Reminder rules and planning**: several rules, one Reminder per Appointment per rule, skipped if past due. ([#241](https://github.com/andreroggeri/agendaodonto/pull/241))
 - **Rule change preview**: preview and confirm Reminder rule changes; deleted rules are soft-deleted. ([#242](https://github.com/andreroggeri/agendaodonto/pull/242))
 - **PR size limit**: CI blocks PRs over 500 lines or 19 files. ([#246](https://github.com/andreroggeri/agendaodonto/pull/246))
+- **Agenda on phone**: week strip, day list and timetable. ([#221](https://github.com/andreroggeri/agendaodonto/issues/221), PRs [#260](https://github.com/andreroggeri/agendaodonto/pull/260), [#263](https://github.com/andreroggeri/agendaodonto/pull/263))
+- **Messaging service**: old chatbot removed; send, receive and store messages; WhatsApp session API; wired into Docker and CI. ([#224](https://github.com/andreroggeri/agendaodonto/issues/224), PRs [#264](https://github.com/andreroggeri/agendaodonto/pull/264)–[#269](https://github.com/andreroggeri/agendaodonto/pull/269))
+- **Legacy import tooling**: `import_legacy`, report, `verify_legacy_import`. Not yet run to matching counts against the prod copy. ([#227](https://github.com/andreroggeri/agendaodonto/issues/227), PRs [#261](https://github.com/andreroggeri/agendaodonto/pull/261), [#262](https://github.com/andreroggeri/agendaodonto/pull/262))
+- **WhatsApp session in Postgres**: messaging keeps the WhatsApp login in its database, not on a volume. ([#283](https://github.com/andreroggeri/agendaodonto/pull/283))
+- **Feature list**: this file and the rule to keep it updated. ([#274](https://github.com/andreroggeri/agendaodonto/pull/274))
 
 ## In progress
 
-- **Agenda on phone**: week strip and day list. ([#221](https://github.com/andreroggeri/agendaodonto/issues/221), PRs [#260](https://github.com/andreroggeri/agendaodonto/pull/260), [#263](https://github.com/andreroggeri/agendaodonto/pull/263))
-- **Messaging service**: old chatbot removed, send/receive/store, session in Postgres. ([#224](https://github.com/andreroggeri/agendaodonto/issues/224), PRs [#264](https://github.com/andreroggeri/agendaodonto/pull/264)–[#269](https://github.com/andreroggeri/agendaodonto/pull/269), [#272](https://github.com/andreroggeri/agendaodonto/pull/272))
-- **Legacy import**: `import_legacy`, report, `verify_legacy_import`. ([#227](https://github.com/andreroggeri/agendaodonto/issues/227), PRs [#261](https://github.com/andreroggeri/agendaodonto/pull/261), [#262](https://github.com/andreroggeri/agendaodonto/pull/262))
 - **Reminder sending**: Celery beat every 5 minutes, retries, result stored on each Reminder. ([#226](https://github.com/andreroggeri/agendaodonto/issues/226), PR [#284](https://github.com/andreroggeri/agendaodonto/pull/284))
 
 ## Planned

@@ -10,7 +10,6 @@ export function loadSettings() {
   return {
     port: parseInt(process.env.PORT ?? '3000', 10),
     token: required('MESSAGING_TOKEN'),
-    authDir: process.env.WHATSAPP_AUTH_DIR ?? './whatsapp-session',
     baileysLogLevel: process.env.BAILEYS_LOG_LEVEL ?? 'warn',
   };
 }

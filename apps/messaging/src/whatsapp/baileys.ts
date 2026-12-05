@@ -3,20 +3,19 @@ import makeWASocket, {
   DisconnectReason,
   WASocket,
   fetchLatestBaileysVersion,
-  useMultiFileAuthState,
 } from '@whiskeysockets/baileys';
-import { mkdir, readdir, rm } from 'fs/promises';
-import { join } from 'path';
+import { PrismaClient } from '@prisma/client';
 import pino from 'pino';
 import logger from '../logging';
 import { MessageSource, MessageStore } from '../store/message-store';
+import { clearPostgresAuthState, usePostgresAuthState } from './pg-auth-state';
 import { RetryCounterCache } from './retry-counter-cache';
 import { SessionState, SessionStatus, WhatsApp } from './types';
 
 const RECONNECT_DELAY_MS = 3_000;
 
 interface Options {
-  authDir: string;
+  db: PrismaClient;
   store: MessageStore;
   baileysLogLevel: string;
 }
@@ -30,8 +29,7 @@ export class BaileysWhatsApp implements WhatsApp {
   constructor(private readonly options: Options) {}
 
   async start(): Promise<void> {
-    await mkdir(this.options.authDir, { recursive: true });
-    const { state, saveCreds } = await useMultiFileAuthState(this.options.authDir);
+    const { state, saveCreds } = await usePostgresAuthState(this.options.db);
     const { version } = await fetchLatestBaileysVersion();
     this.state = 'connecting';
     this.currentQr = null;
@@ -138,10 +136,8 @@ export class BaileysWhatsApp implements WhatsApp {
     }
   }
 
-  /** Empties the auth folder. Keeps the folder itself, since it is usually a mounted volume. */
   private async clearSession(): Promise<void> {
-    const entries = await readdir(this.options.authDir).catch(() => []);
-    await Promise.all(entries.map(async (e) => await rm(join(this.options.authDir, e), { recursive: true, force: true })));
+    await clearPostgresAuthState(this.options.db);
     logger.info('WhatsApp session cleared');
   }
 }
