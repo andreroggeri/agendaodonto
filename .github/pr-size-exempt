@@ -1,0 +1,22 @@
+# Paths the PR size check does not count (one extended regex per line).
+# Only generated or machine-written files belong here.
+
+# Lock files
+(^|/)package-lock\.json$
+(^|/)pnpm-lock\.yaml$
+(^|/)yarn\.lock$
+(^|/)uv\.lock$
+(^|/)poetry\.lock$
+
+# Generated API schema and client
+^apps/webapp/openapi\.yml$
+^apps/webapp/src/api/generated/
+
+# Generated router tree
+(^|/)routeTree\.gen\.ts$
+
+# Database migrations (Django and Prisma)
+(^|/)migrations/
+
+# Test snapshots
+\.snap$
