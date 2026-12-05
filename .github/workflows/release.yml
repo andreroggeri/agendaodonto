@@ -61,6 +61,8 @@ jobs:
   bump-tag:
     name: Point the chart at the new images
     needs: images
+    # A manual run from another branch must not point main at unmerged images.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
