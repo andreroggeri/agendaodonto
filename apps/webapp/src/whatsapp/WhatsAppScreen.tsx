@@ -1,4 +1,4 @@
-import { Button, Paper, Skeleton, Text, Title } from '@mantine/core'
+import { Button, Group, Modal, Paper, Skeleton, Text, Title } from '@mantine/core'
 import { QRCodeSVG } from 'qrcode.react'
 import { useState } from 'react'
 import { useApiWhatsappLogout, useApiWhatsappQr } from '../api/generated/endpoints'
@@ -67,32 +67,38 @@ function Connected({ phone }: { phone: string | null }) {
   const logout = useApiWhatsappLogout()
   const refresh = useRefreshWhatsApp()
 
-  const disconnect = () => logout.mutate(undefined, { onSuccess: () => void refresh() })
+  const close = () => {
+    logout.reset()
+    setConfirming(false)
+  }
+  const disconnect = () =>
+    logout.mutate(undefined, {
+      onSuccess: () => {
+        setConfirming(false)
+        void refresh()
+      },
+    })
 
   return (
     <div className={classes.section}>
       <StateTitle tone="up">Conectado</StateTitle>
       {phone && <Text c="dimmed">{formatPhone(`+${phone}`)}</Text>}
+      <Button variant="default" className={classes.start} onClick={() => setConfirming(true)}>
+        Desconectar
+      </Button>
 
-      {confirming ? (
-        <div className={classes.confirm}>
-          <Text fw={500}>Desconectar este WhatsApp?</Text>
-          <Text size="sm">Os lembretes param de sair até você conectar de novo pelo código QR.</Text>
-          {logout.isError && <FormError message={messagingErrorText(logout.error)} />}
-          <div className={classes.actions}>
-            <Button variant="default" onClick={() => setConfirming(false)}>
-              Voltar
-            </Button>
-            <Button color="red" onClick={disconnect} loading={logout.isPending}>
-              Desconectar
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <Button variant="default" className={classes.start} onClick={() => setConfirming(true)}>
-          Desconectar
-        </Button>
-      )}
+      <Modal opened={confirming} onClose={close} title="Desconectar WhatsApp" centered withCloseButton={false}>
+        <Text>Os lembretes param de sair até você conectar de novo pelo código QR.</Text>
+        {logout.isError && <FormError message={messagingErrorText(logout.error)} />}
+        <Group justify="flex-end" mt="lg" gap="sm">
+          <Button variant="default" onClick={close}>
+            Cancelar
+          </Button>
+          <Button color="var(--ao-danger)" loading={logout.isPending} onClick={disconnect}>
+            Desconectar
+          </Button>
+        </Group>
+      </Modal>
     </div>
   )
 }

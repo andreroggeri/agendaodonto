@@ -47,24 +47,6 @@
   margin-top: var(--ao-space-sm);
 }
 
-.confirm {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ao-space-xs);
-  align-self: stretch;
-  margin-top: var(--ao-space-sm);
-  padding-top: var(--ao-space-md);
-  border-top: var(--ao-border-hairline) solid var(--ao-border);
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--ao-space-sm);
-  margin-top: var(--ao-space-sm);
-}
-
 .steps {
   margin: 0;
   padding-left: var(--ao-space-lg);

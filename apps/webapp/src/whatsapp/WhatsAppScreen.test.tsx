@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -79,20 +79,20 @@ describe('WhatsAppScreen', () => {
     renderApp('/whatsapp')
 
     await userEvent.click(await screen.findByRole('button', { name: 'Desconectar' }))
-    expect(screen.getByText('Desconectar este WhatsApp?')).toBeInTheDocument()
+    const dialog = screen.getByRole('dialog', { name: 'Desconectar WhatsApp' })
     expect(loggedOut).toBe(0)
 
-    await userEvent.click(screen.getByRole('button', { name: 'Desconectar' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Desconectar' }))
     expect(await screen.findByRole('heading', { name: 'Aguardando conexão' })).toBeInTheDocument()
     expect(loggedOut).toBe(1)
   })
 
-  it('does nothing when the Dentist goes back from the confirm step', async () => {
+  it('does nothing when the Dentist cancels the confirm step', async () => {
     serveStatus(CONNECTED)
     renderApp('/whatsapp')
     await userEvent.click(await screen.findByRole('button', { name: 'Desconectar' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Voltar' }))
-    expect(screen.queryByText('Desconectar este WhatsApp?')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(screen.getByRole('heading', { name: 'Conectado' })).toBeInTheDocument()
   })
 
@@ -101,7 +101,7 @@ describe('WhatsAppScreen', () => {
     server.use(http.post('/api/whatsapp/logout/', () => HttpResponse.json(DOWN, { status: 503 })))
     renderApp('/whatsapp')
     await userEvent.click(await screen.findByRole('button', { name: 'Desconectar' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Desconectar' }))
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Desconectar' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(DOWN.detail)
   })
 })
