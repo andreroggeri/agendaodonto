@@ -1,0 +1,96 @@
+name: Release
+
+# A release is a merge to main: build every image, push it to GHCR, then point the chart at it.
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      # The tag bump this workflow pushes. Ignoring it (plus [skip ci]) stops a release loop.
+      - deploy/values.yaml
+      - "**.md"
+  workflow_dispatch:
+
+# One release at a time, in merge order. A queued run waits instead of cancelling the running one.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  images:
+    name: Image (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        name: [backend, messaging, webapp]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Image tag
+        id: tag
+        run: echo "tag=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+      # QEMU emulates arm64 on the amd64 runner.
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: apps/${{ matrix.name }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ghcr.io/andreroggeri/agendaodonto-${{ matrix.name }}:${{ steps.tag.outputs.tag }}
+            ghcr.io/andreroggeri/agendaodonto-${{ matrix.name }}:latest
+          # Links the GHCR package to this repo, so this workflow's token may push to it.
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+  # Runs only when all three images pushed. ArgoCD syncs deploy/ and rolls out the new tag.
+  bump-tag:
+    name: Point the chart at the new images
+    needs: images
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          # main requires a pull request; GITHUB_TOKEN cannot bypass that, an admin token can.
+          token: ${{ secrets.RELEASE_TOKEN || github.token }}
+      - name: Set image.tag in deploy/values.yaml
+        env:
+          FILE: deploy/values.yaml
+        run: |
+          export TAG="sha-${GITHUB_SHA::7}"
+          # yq drops blank lines, so apply only its real change (diff -B) to keep the file's layout.
+          yq '.image.tag = strenv(TAG)' "$FILE" > /tmp/values.yaml
+          diff -B "$FILE" /tmp/values.yaml | patch "$FILE" || true
+          test "$(yq '.image.tag' "$FILE")" = "$TAG"
+          git diff -- "$FILE"
+      - name: Commit and push to main
+        run: |
+          tag="sha-${GITHUB_SHA::7}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add deploy/values.yaml
+          if git diff --cached --quiet; then echo "Already at $tag"; exit 0; fi
+          git commit -m "chore(deploy): release $tag [skip ci]"
+          # Another merge may land meanwhile; rebase onto it and retry.
+          for _ in 1 2 3; do
+            git push origin HEAD:main && exit 0
+            git pull --rebase origin main
+          done
+          exit 1
