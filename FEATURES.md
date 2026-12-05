@@ -30,13 +30,13 @@ One line per item: name, what it does, link. Move items between sections as thei
 - **Agenda on phone**: week strip and day list. ([#221](https://github.com/andreroggeri/agendaodonto/issues/221), PRs [#260](https://github.com/andreroggeri/agendaodonto/pull/260), [#263](https://github.com/andreroggeri/agendaodonto/pull/263))
 - **Messaging service**: old chatbot removed, send/receive/store, session in Postgres. ([#224](https://github.com/andreroggeri/agendaodonto/issues/224), PRs [#264](https://github.com/andreroggeri/agendaodonto/pull/264)–[#269](https://github.com/andreroggeri/agendaodonto/pull/269), [#272](https://github.com/andreroggeri/agendaodonto/pull/272))
 - **Legacy import**: `import_legacy`, report, `verify_legacy_import`. ([#227](https://github.com/andreroggeri/agendaodonto/issues/227), PRs [#261](https://github.com/andreroggeri/agendaodonto/pull/261), [#262](https://github.com/andreroggeri/agendaodonto/pull/262))
+- **Reminder sending**: Celery beat every 5 minutes, retries, result stored on each Reminder. ([#226](https://github.com/andreroggeri/agendaodonto/issues/226), PR [#284](https://github.com/andreroggeri/agendaodonto/pull/284))
 
 ## Planned
 
 Rest of Phase 1.
 
 - **WhatsApp page**: session status, QR code to pair, disconnect, banner when the session drops. ([#225](https://github.com/andreroggeri/agendaodonto/issues/225))
-- **Reminder sending**: Celery beat every 5 minutes, retries, result stored on each Reminder. ([#226](https://github.com/andreroggeri/agendaodonto/issues/226))
 - **Helm chart and image builds**. ([#228](https://github.com/andreroggeri/agendaodonto/issues/228))
 - **Infra repo changes**: ArgoCD, tinyauth, tunnel, DNS. ([#229](https://github.com/andreroggeri/agendaodonto/issues/229))
 - **Lockdown, backups, monitoring**: NetworkPolicy, restic to B2, Uptime Kuma. ([#230](https://github.com/andreroggeri/agendaodonto/issues/230))
