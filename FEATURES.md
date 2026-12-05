@@ -30,7 +30,7 @@ One line per item: name, what it does, link. Move items between sections as thei
 - **Agenda on phone**: week strip and day list. ([#221](https://github.com/andreroggeri/agendaodonto/issues/221), PRs [#260](https://github.com/andreroggeri/agendaodonto/pull/260), [#263](https://github.com/andreroggeri/agendaodonto/pull/263))
 - **Messaging service**: old chatbot removed, send/receive/store, session in Postgres. ([#224](https://github.com/andreroggeri/agendaodonto/issues/224), PRs [#264](https://github.com/andreroggeri/agendaodonto/pull/264)–[#269](https://github.com/andreroggeri/agendaodonto/pull/269), [#272](https://github.com/andreroggeri/agendaodonto/pull/272))
 - **Legacy import**: `import_legacy`, report, `verify_legacy_import`. ([#227](https://github.com/andreroggeri/agendaodonto/issues/227), PRs [#261](https://github.com/andreroggeri/agendaodonto/pull/261), [#262](https://github.com/andreroggeri/agendaodonto/pull/262))
-- **Helm chart and image builds**: chart in `deploy/` with web, worker, beat, messaging. ([#228](https://github.com/andreroggeri/agendaodonto/issues/228), PR [#285](https://github.com/andreroggeri/agendaodonto/pull/285))
+- **Helm chart and image builds**: chart in `deploy/` with web, worker, beat, messaging. ([#228](https://github.com/andreroggeri/agendaodonto/issues/228), PRs [#285](https://github.com/andreroggeri/agendaodonto/pull/285), [#288](https://github.com/andreroggeri/agendaodonto/pull/288))
 
 ## Planned
 
