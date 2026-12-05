@@ -97,6 +97,11 @@ pairing, so poll it. `null` when connected or not ready yet.
 
 `200 {"ok": true}`. No token. For container health checks.
 
+### `GET /openapi.json`
+
+OpenAPI 3.1 spec of the endpoints above, built from the request and response schemas in
+`src/http/app.ts` (Hono + zod). No token. Use it to generate clients.
+
 ## Storage
 
 - Session: table `WhatsAppAuth`, the Baileys creds and Signal keys (one row per key). Logout deletes all rows.

@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { serve } from '@hono/node-server';
 import db from './database';
 import { buildApp } from './http/app';
 import logger from './logging';
@@ -18,7 +19,8 @@ void (async () => {
   });
   await whatsapp.start();
 
-  buildApp({ whatsapp, ledger: new SendLedger(db), token: settings.token }).listen(settings.port, () => {
+  const app = buildApp({ whatsapp, ledger: new SendLedger(db), token: settings.token });
+  serve({ fetch: app.fetch, port: settings.port }, () => {
     logger.info(`Messaging is listening on :${settings.port}`);
   });
 })().catch((err) => {
