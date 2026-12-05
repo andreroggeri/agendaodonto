@@ -47,6 +47,7 @@ INSTALLED_APPS = [
     "django_filters",
     "drf_spectacular",
     "core",
+    "dental_plans",
 ]
 
 MIDDLEWARE = [

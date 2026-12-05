@@ -20,5 +20,7 @@ export default defineConfig({
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
     css: false,
+    // Undo vi.stubGlobal (fetch, matchMedia, location) after every test.
+    unstubGlobals: true,
   },
 })

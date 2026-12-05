@@ -1,6 +1,6 @@
 import { useMediaQuery } from '@mantine/hooks'
 import { Link } from '@tanstack/react-router'
-import type { ReactNode } from 'react'
+import { useLayoutEffect, type ReactNode } from 'react'
 import { iconSize, media } from '../tokens'
 import { NAV_ITEMS } from './nav'
 import classes from './AppShell.module.css'
@@ -9,6 +9,12 @@ const PRACTICE = { full: 'Dra. Luana Elisa Doretto Campos', short: 'Dra. Luana D
 
 export function AppShell({ children }: { children: ReactNode }) {
   const phone = useMediaQuery(media.phone, false, { getInitialValueInEffect: false })
+
+  // Mirrored on <html> so phone styles in global.css also reach portals (dialogs, dropdowns).
+  useLayoutEffect(() => {
+    document.documentElement.toggleAttribute('data-phone', phone)
+    return () => document.documentElement.removeAttribute('data-phone')
+  }, [phone])
 
   return (
     <div className={classes.shell} data-phone={phone || undefined}>

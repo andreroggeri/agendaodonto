@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { Placeholder } from '../components/Placeholder'
+import { DentalPlansScreen } from '../dental-plans/DentalPlansScreen'
 
 export const Route = createFileRoute('/convenios')({
-  component: () => <Placeholder title="Convênios" />,
+  component: DentalPlansScreen,
 })

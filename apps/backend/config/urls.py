@@ -7,6 +7,7 @@ from core import views
 api_patterns = [
     path("me/", views.MeView.as_view(), name="me"),
     path("schema/", SpectacularAPIView.as_view(), name="schema"),
+    path("", include("dental_plans.urls")),
 ]
 
 internal_patterns = [

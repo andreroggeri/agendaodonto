@@ -3,6 +3,129 @@ info:
   title: Agenda Odonto API
   version: 1.0.0
 paths:
+  /api/dental-plans/:
+    get:
+      operationId: api_dental_plans_list
+      tags:
+      - api
+      security:
+      - remoteEmail: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DentalPlan'
+          description: ''
+    post:
+      operationId: api_dental_plans_create
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DentalPlanRequest'
+        required: true
+      security:
+      - remoteEmail: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DentalPlan'
+          description: ''
+  /api/dental-plans/{id}/:
+    get:
+      operationId: api_dental_plans_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este dental plan.
+        required: true
+      tags:
+      - api
+      security:
+      - remoteEmail: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DentalPlan'
+          description: ''
+    put:
+      operationId: api_dental_plans_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este dental plan.
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DentalPlanRequest'
+        required: true
+      security:
+      - remoteEmail: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DentalPlan'
+          description: ''
+    patch:
+      operationId: api_dental_plans_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este dental plan.
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedDentalPlanRequest'
+      security:
+      - remoteEmail: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DentalPlan'
+          description: ''
+    delete:
+      operationId: api_dental_plans_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este dental plan.
+        required: true
+      tags:
+      - api
+      security:
+      - remoteEmail: []
+      responses:
+        '204':
+          description: No response body
   /api/me/:
     get:
       operationId: api_me_retrieve
@@ -20,6 +143,27 @@ paths:
           description: ''
 components:
   schemas:
+    DentalPlan:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 100
+      required:
+      - id
+      - name
+    DentalPlanRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+      required:
+      - name
     Me:
       type: object
       properties:
@@ -28,6 +172,13 @@ components:
           format: email
       required:
       - email
+    PatchedDentalPlanRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
   securitySchemes:
     remoteEmail:
       type: apiKey

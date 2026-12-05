@@ -1,11 +1,12 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { http, HttpResponse, type PathParams } from 'msw'
+import { describe, expect, it } from 'vitest'
+import type { DentalPlan } from '../api/generated/model'
 import { mockScreen, renderApp } from '../test/render'
+import { server } from '../test/server'
 
 const LABELS = ['Agenda', 'Pacientes', 'Convênios', 'Lembretes', 'WhatsApp']
-
-afterEach(() => vi.unstubAllGlobals())
 
 describe('AppShell', () => {
   it('shows the top nav on a laptop', async () => {
@@ -24,6 +25,20 @@ describe('AppShell', () => {
     expect(screen.queryByRole('navigation', { name: 'Menu' })).not.toBeInTheDocument()
   })
 
+  it('marks <html> as phone, so tap-target styles reach portals too', async () => {
+    mockScreen('phone')
+    renderApp()
+    await screen.findByRole('navigation', { name: 'Abas' })
+    expect(document.documentElement).toHaveAttribute('data-phone')
+  })
+
+  it('leaves <html> unmarked on a laptop', async () => {
+    mockScreen('laptop')
+    renderApp()
+    await screen.findByRole('navigation', { name: 'Menu' })
+    expect(document.documentElement).not.toHaveAttribute('data-phone')
+  })
+
   it('opens Agenda first and marks it as the current page', async () => {
     mockScreen('laptop')
     renderApp()
@@ -32,6 +47,8 @@ describe('AppShell', () => {
   })
 
   it.each(LABELS)('navigates to %s', async (label) => {
+    // Screens load their data on open; answer with empty lists.
+    server.use(http.get<PathParams, never, DentalPlan[]>('/api/dental-plans/', () => HttpResponse.json([])))
     mockScreen('phone')
     renderApp()
     await userEvent.click(await screen.findByRole('link', { name: label }))
