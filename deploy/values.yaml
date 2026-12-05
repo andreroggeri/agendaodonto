@@ -65,6 +65,7 @@ backend:
       limits:
         memory: 512Mi
   worker:
+    concurrency: 2
     resources:
       requests:
         cpu: 50m

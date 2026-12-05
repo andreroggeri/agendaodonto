@@ -23,7 +23,8 @@ spec:
         - name: worker
           image: {{ include "agendaodonto.backendImage" . }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
-          command: ["celery", "-A", "config", "worker", "--loglevel", "info"]
+          # Without a fixed concurrency Celery forks one process per node CPU.
+          command: ["celery", "-A", "config", "worker", "--loglevel", "info", "--concurrency", {{ .Values.backend.worker.concurrency | quote }}]
           env:
             {{- include "agendaodonto.backendEnv" . | nindent 12 }}
           resources:
