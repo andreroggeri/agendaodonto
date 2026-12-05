@@ -1,5 +1,7 @@
 from rest_framework import serializers
 
+from reminders.serializers import ReminderSerializer
+
 from .models import Appointment
 
 
@@ -10,7 +12,18 @@ class AppointmentSerializer(serializers.ModelSerializer):
     patient_dental_plan_name = serializers.CharField(
         source="patient.dental_plan.name", read_only=True, allow_null=True
     )
+    reminders = ReminderSerializer(many=True, read_only=True)
 
     class Meta:
         model = Appointment
-        fields = ["id", "patient", "patient_name", "patient_phone", "patient_dental_plan_name", "start", "duration", "status"]
+        fields = [
+            "id",
+            "patient",
+            "patient_name",
+            "patient_phone",
+            "patient_dental_plan_name",
+            "start",
+            "duration",
+            "status",
+            "reminders",
+        ]

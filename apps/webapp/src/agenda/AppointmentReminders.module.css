@@ -1,0 +1,62 @@
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--ao-space-sm);
+  padding: var(--ao-space-xs) 0;
+  font-size: var(--ao-fs-sm);
+}
+
+.due {
+  flex: 1;
+  color: var(--ao-text-muted);
+}
+
+.badge {
+  flex-shrink: 0;
+  font-weight: var(--ao-fw-medium);
+  text-transform: none;
+}
+
+/* Results reuse the fixed status colors: sent is green, failed is brick, no WhatsApp is ochre,
+   skipped and cancelled are gray; planned is sage. */
+.badge[data-status='planned'] {
+  background: var(--ao-primary-soft);
+  color: var(--ao-primary-text);
+}
+
+.badge[data-status='sent'] {
+  background: var(--ao-status-confirmed-bg);
+  color: var(--ao-status-confirmed-fg);
+}
+
+.badge[data-status='no_whatsapp'] {
+  background: var(--ao-status-pending-bg);
+  color: var(--ao-status-pending-fg);
+}
+
+.badge[data-status='failed'] {
+  background: var(--ao-status-no-show-bg);
+  color: var(--ao-status-no-show-fg);
+}
+
+.badge[data-status='skipped'],
+.badge[data-status='cancelled'] {
+  background: var(--ao-status-cancelled-bg);
+  color: var(--ao-status-cancelled-fg);
+}
+
+.count[data-attention='failed'] {
+  color: var(--ao-status-no-show-fg);
+  font-weight: var(--ao-fw-medium);
+}
+
+.count[data-attention='no_whatsapp'] {
+  color: var(--ao-status-pending-fg);
+  font-weight: var(--ao-fw-medium);
+}

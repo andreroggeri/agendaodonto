@@ -390,6 +390,113 @@ paths:
               schema:
                 $ref: '#/components/schemas/Patient'
           description: ''
+  /api/reminder-rules/:
+    get:
+      operationId: api_reminder_rules_list
+      tags:
+      - api
+      security:
+      - remoteEmail: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ReminderRule'
+          description: ''
+    post:
+      operationId: api_reminder_rules_create
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReminderRuleRequest'
+        required: true
+      security:
+      - remoteEmail: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReminderRule'
+          description: ''
+  /api/reminder-rules/{id}/:
+    get:
+      operationId: api_reminder_rules_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este reminder rule.
+        required: true
+      tags:
+      - api
+      security:
+      - remoteEmail: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReminderRule'
+          description: ''
+    put:
+      operationId: api_reminder_rules_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este reminder rule.
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReminderRuleRequest'
+        required: true
+      security:
+      - remoteEmail: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReminderRule'
+          description: ''
+    patch:
+      operationId: api_reminder_rules_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este reminder rule.
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedReminderRuleRequest'
+      security:
+      - remoteEmail: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReminderRule'
+          description: ''
 components:
   schemas:
     Appointment:
@@ -420,12 +527,18 @@ components:
           description: Minutes.
         status:
           $ref: '#/components/schemas/AppointmentStatusEnum'
+        reminders:
+          type: array
+          items:
+            $ref: '#/components/schemas/Reminder'
+          readOnly: true
       required:
       - id
       - patient
       - patient_dental_plan_name
       - patient_name
       - patient_phone
+      - reminders
       - start
     AppointmentRequest:
       type: object
@@ -550,6 +663,17 @@ components:
         card_number:
           type: string
           maxLength: 50
+    PatchedReminderRuleRequest:
+      type: object
+      properties:
+        lead_minutes:
+          type: integer
+          maximum: 43200
+          minimum: 1
+          description: Minutes before the Appointment start.
+        message:
+          type: string
+          minLength: 1
     Patient:
       type: object
       properties:
@@ -603,6 +727,80 @@ components:
       - name
       - phone
       - sex
+    Reminder:
+      type: object
+      description: A Reminder as shown on its Appointment.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        rule:
+          type: integer
+          readOnly: true
+        lead_minutes:
+          type: integer
+          readOnly: true
+        due_at:
+          type: string
+          format: date-time
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ReminderStatusEnum'
+          readOnly: true
+      required:
+      - due_at
+      - id
+      - lead_minutes
+      - rule
+      - status
+    ReminderRule:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        lead_minutes:
+          type: integer
+          maximum: 43200
+          minimum: 1
+          description: Minutes before the Appointment start.
+        message:
+          type: string
+      required:
+      - id
+      - lead_minutes
+      - message
+    ReminderRuleRequest:
+      type: object
+      properties:
+        lead_minutes:
+          type: integer
+          maximum: 43200
+          minimum: 1
+          description: Minutes before the Appointment start.
+        message:
+          type: string
+          minLength: 1
+      required:
+      - lead_minutes
+      - message
+    ReminderStatusEnum:
+      enum:
+      - planned
+      - sent
+      - no_whatsapp
+      - failed
+      - skipped
+      - cancelled
+      type: string
+      description: |-
+        * `planned` - Planejado
+        * `sent` - Enviado
+        * `no_whatsapp` - Sem WhatsApp
+        * `failed` - Falhou
+        * `skipped` - Ignorado
+        * `cancelled` - Cancelado
     SexEnum:
       enum:
       - F

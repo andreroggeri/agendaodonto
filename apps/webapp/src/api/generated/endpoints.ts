@@ -35,8 +35,11 @@ import type {
   PatchedAppointmentRequest,
   PatchedDentalPlanRequest,
   PatchedPatientRequest,
+  PatchedReminderRuleRequest,
   Patient,
-  PatientRequest
+  PatientRequest,
+  ReminderRule,
+  ReminderRuleRequest
 } from './model';
 
 import { apiFetch } from '../fetcher';
@@ -1445,5 +1448,399 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getApiPatientsPartialUpdateMutationOptions(options), queryClient);
+    }
+
+export const getApiReminderRulesListUrl = () => {
+
+
+
+
+  return `/api/reminder-rules/`
+}
+
+export const apiReminderRulesList = async ( options?: Parameters<typeof apiFetch>[1]): Promise<ReminderRule[]> => {
+
+  return apiFetch<ReminderRule[]>(getApiReminderRulesListUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getApiReminderRulesListQueryKey = () => {
+    return [
+    `/api/reminder-rules/`
+    ] as const;
+    }
+
+
+export const getApiReminderRulesListQueryOptions = <TData = Awaited<ReturnType<typeof apiReminderRulesList>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiReminderRulesList>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getApiReminderRulesListQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof apiReminderRulesList>>> = ({ signal }) => apiReminderRulesList({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof apiReminderRulesList>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ApiReminderRulesListQueryResult = NonNullable<Awaited<ReturnType<typeof apiReminderRulesList>>>
+export type ApiReminderRulesListQueryError = ErrorType<unknown>
+
+
+export function useApiReminderRulesList<TData = Awaited<ReturnType<typeof apiReminderRulesList>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiReminderRulesList>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof apiReminderRulesList>>,
+          TError,
+          Awaited<ReturnType<typeof apiReminderRulesList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useApiReminderRulesList<TData = Awaited<ReturnType<typeof apiReminderRulesList>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiReminderRulesList>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof apiReminderRulesList>>,
+          TError,
+          Awaited<ReturnType<typeof apiReminderRulesList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useApiReminderRulesList<TData = Awaited<ReturnType<typeof apiReminderRulesList>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiReminderRulesList>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useApiReminderRulesList<TData = Awaited<ReturnType<typeof apiReminderRulesList>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiReminderRulesList>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getApiReminderRulesListQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getApiReminderRulesCreateUrl = () => {
+
+
+
+
+  return `/api/reminder-rules/`
+}
+
+export const apiReminderRulesCreate = async (reminderRuleRequest: ReminderRuleRequest, options?: Parameters<typeof apiFetch>[1]): Promise<ReminderRule> => {
+
+  return apiFetch<ReminderRule>(getApiReminderRulesCreateUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(reminderRuleRequest)
+  }
+);}
+
+
+
+
+
+export const getApiReminderRulesCreateMutationKey = () => ['apiReminderRulesCreate'] as const;
+
+export const getApiReminderRulesCreateMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiReminderRulesCreate>>, TError,ApiReminderRulesCreateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof apiReminderRulesCreate>>, TError,ApiReminderRulesCreateMutationVariables, TContext> => {
+
+const mutationKey = getApiReminderRulesCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof apiReminderRulesCreate>>, ApiReminderRulesCreateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  apiReminderRulesCreate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApiReminderRulesCreateMutationResult = NonNullable<Awaited<ReturnType<typeof apiReminderRulesCreate>>>
+    export type ApiReminderRulesCreateMutationBody = BodyType<ReminderRuleRequest>
+    export type ApiReminderRulesCreateMutationError = ErrorType<unknown>
+    export type ApiReminderRulesCreateMutationVariables = {data: BodyType<ReminderRuleRequest>}
+
+    export const useApiReminderRulesCreate = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiReminderRulesCreate>>, TError,ApiReminderRulesCreateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof apiReminderRulesCreate>>,
+        TError,
+        ApiReminderRulesCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApiReminderRulesCreateMutationOptions(options), queryClient);
+    }
+
+export const getApiReminderRulesRetrieveUrl = (id: number,) => {
+
+
+
+
+  return `/api/reminder-rules/${id}/`
+}
+
+export const apiReminderRulesRetrieve = async (id: number, options?: Parameters<typeof apiFetch>[1]): Promise<ReminderRule> => {
+
+  return apiFetch<ReminderRule>(getApiReminderRulesRetrieveUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getApiReminderRulesRetrieveQueryKey = (id: number,) => {
+    return [
+    `/api/reminder-rules/${id}/`
+    ] as const;
+    }
+
+
+export const getApiReminderRulesRetrieveQueryOptions = <TData = Awaited<ReturnType<typeof apiReminderRulesRetrieve>>, TError = ErrorType<unknown>>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiReminderRulesRetrieve>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getApiReminderRulesRetrieveQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof apiReminderRulesRetrieve>>> = ({ signal }) => apiReminderRulesRetrieve(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof apiReminderRulesRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ApiReminderRulesRetrieveQueryResult = NonNullable<Awaited<ReturnType<typeof apiReminderRulesRetrieve>>>
+export type ApiReminderRulesRetrieveQueryError = ErrorType<unknown>
+
+
+export function useApiReminderRulesRetrieve<TData = Awaited<ReturnType<typeof apiReminderRulesRetrieve>>, TError = ErrorType<unknown>>(
+ id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiReminderRulesRetrieve>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof apiReminderRulesRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof apiReminderRulesRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useApiReminderRulesRetrieve<TData = Awaited<ReturnType<typeof apiReminderRulesRetrieve>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiReminderRulesRetrieve>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof apiReminderRulesRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof apiReminderRulesRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useApiReminderRulesRetrieve<TData = Awaited<ReturnType<typeof apiReminderRulesRetrieve>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiReminderRulesRetrieve>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useApiReminderRulesRetrieve<TData = Awaited<ReturnType<typeof apiReminderRulesRetrieve>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiReminderRulesRetrieve>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getApiReminderRulesRetrieveQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getApiReminderRulesUpdateUrl = (id: number,) => {
+
+
+
+
+  return `/api/reminder-rules/${id}/`
+}
+
+export const apiReminderRulesUpdate = async (id: number,
+    reminderRuleRequest: ReminderRuleRequest, options?: Parameters<typeof apiFetch>[1]): Promise<ReminderRule> => {
+
+  return apiFetch<ReminderRule>(getApiReminderRulesUpdateUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(reminderRuleRequest)
+  }
+);}
+
+
+
+
+
+export const getApiReminderRulesUpdateMutationKey = () => ['apiReminderRulesUpdate'] as const;
+
+export const getApiReminderRulesUpdateMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiReminderRulesUpdate>>, TError,ApiReminderRulesUpdateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof apiReminderRulesUpdate>>, TError,ApiReminderRulesUpdateMutationVariables, TContext> => {
+
+const mutationKey = getApiReminderRulesUpdateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof apiReminderRulesUpdate>>, ApiReminderRulesUpdateMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  apiReminderRulesUpdate(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApiReminderRulesUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof apiReminderRulesUpdate>>>
+    export type ApiReminderRulesUpdateMutationBody = BodyType<ReminderRuleRequest>
+    export type ApiReminderRulesUpdateMutationError = ErrorType<unknown>
+    export type ApiReminderRulesUpdateMutationVariables = {id: number;data: BodyType<ReminderRuleRequest>}
+
+    export const useApiReminderRulesUpdate = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiReminderRulesUpdate>>, TError,ApiReminderRulesUpdateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof apiReminderRulesUpdate>>,
+        TError,
+        ApiReminderRulesUpdateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApiReminderRulesUpdateMutationOptions(options), queryClient);
+    }
+
+export const getApiReminderRulesPartialUpdateUrl = (id: number,) => {
+
+
+
+
+  return `/api/reminder-rules/${id}/`
+}
+
+export const apiReminderRulesPartialUpdate = async (id: number,
+    patchedReminderRuleRequest?: PatchedReminderRuleRequest, options?: Parameters<typeof apiFetch>[1]): Promise<ReminderRule> => {
+
+  return apiFetch<ReminderRule>(getApiReminderRulesPartialUpdateUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(patchedReminderRuleRequest)
+  }
+);}
+
+
+
+
+
+export const getApiReminderRulesPartialUpdateMutationKey = () => ['apiReminderRulesPartialUpdate'] as const;
+
+export const getApiReminderRulesPartialUpdateMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiReminderRulesPartialUpdate>>, TError,ApiReminderRulesPartialUpdateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof apiReminderRulesPartialUpdate>>, TError,ApiReminderRulesPartialUpdateMutationVariables, TContext> => {
+
+const mutationKey = getApiReminderRulesPartialUpdateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof apiReminderRulesPartialUpdate>>, ApiReminderRulesPartialUpdateMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  apiReminderRulesPartialUpdate(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApiReminderRulesPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof apiReminderRulesPartialUpdate>>>
+    export type ApiReminderRulesPartialUpdateMutationBody = BodyType<PatchedReminderRuleRequest> | undefined
+    export type ApiReminderRulesPartialUpdateMutationError = ErrorType<unknown>
+    export type ApiReminderRulesPartialUpdateMutationVariables = {id: number;data?: BodyType<PatchedReminderRuleRequest>}
+
+    export const useApiReminderRulesPartialUpdate = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiReminderRulesPartialUpdate>>, TError,ApiReminderRulesPartialUpdateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof apiReminderRulesPartialUpdate>>,
+        TError,
+        ApiReminderRulesPartialUpdateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApiReminderRulesPartialUpdateMutationOptions(options), queryClient);
     }
 
