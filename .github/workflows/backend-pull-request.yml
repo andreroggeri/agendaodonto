@@ -1,0 +1,68 @@
+name: Backend - Pull Request checks
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches:
+      - main
+    paths:
+      - apps/backend/**
+      - .github/workflows/backend-pull-request.yml
+  push:
+    branches:
+      - main
+    paths:
+      - apps/backend/**
+      - .github/workflows/backend-pull-request.yml
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/backend
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: agendaodonto
+          POSTGRES_USER: agendaodonto
+          POSTGRES_PASSWORD: agendaodonto
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U agendaodonto"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.9.22"
+          enable-cache: true
+          cache-dependency-glob: apps/backend/uv.lock
+      - name: Install dependencies
+        run: uv sync --frozen
+      - name: Check migrations
+        run: uv run python manage.py makemigrations --check --dry-run
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings_test
+      - name: Run tests
+        run: uv run pytest
+
+  docker-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+      - name: Docker build
+        uses: docker/build-push-action@v5
+        with:
+          context: ./apps/backend
+          push: false
+          tags: backend:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
