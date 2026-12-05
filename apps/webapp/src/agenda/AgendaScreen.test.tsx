@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse, type PathParams } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -11,6 +11,7 @@ import type {
 } from '../api/generated/model'
 import { mockScreen, renderApp } from '../test/render'
 import { server } from '../test/server'
+import { media } from '../tokens'
 
 // "Now" is Wednesday 2 December 2026, 10:00, local time.
 const at = (hour: number, minute = 0, day = 2) => new Date(2026, 11, day, hour, minute)
@@ -20,6 +21,8 @@ const PATIENTS: Patient[] = [
   { id: 1, name: 'Paciente Alfa', phone: '+5511911110001', sex: 'F', dental_plan: null, dental_plan_name: null, card_number: '' },
   { id: 2, name: 'Paciente Beta', phone: '+5511911110002', sex: 'M', dental_plan: null, dental_plan_name: null, card_number: '' },
   { id: 3, name: 'Paciente Gama', phone: '+5511911110003', sex: 'F', dental_plan: 1, dental_plan_name: 'Plano Teste', card_number: '' },
+  // An imported phone that could not be read as E.164.
+  { id: 4, name: 'Paciente Delta', phone: '1234-5678', sex: 'M', dental_plan: null, dental_plan_name: null, card_number: '' },
 ]
 
 const appointment = (id: number, patientId: number, start: Date, extra: Partial<Appointment> = {}): Appointment => {
@@ -201,16 +204,6 @@ describe('Agenda, today cards', () => {
     expect(await screen.findByText('Não foi possível mudar o status. Tente de novo.')).toBeInTheDocument()
   })
 
-  it('shows only the today list on a phone', async () => {
-    mockScreen('phone')
-    const received = serveAgenda([appointment(1, 1, at(11))])
-    renderApp()
-
-    await todayCards()
-
-    expect(received.appointmentQueries).toHaveLength(1)
-    expect(screen.queryByRole('tab', { name: /semana/i })).not.toBeInTheDocument()
-  })
 })
 
 describe('Agenda, week calendar', () => {
@@ -388,5 +381,189 @@ describe('Agenda, Appointment form', () => {
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Salvar' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Horário indisponível.')
+  })
+})
+
+describe('Agenda, phone', () => {
+  const strip = () => screen.findByRole('group', { name: 'Dias da semana' })
+  const dayButtons = async () => within(await strip()).getAllByRole('button')
+  const dayCards = async () => {
+    const list = await screen.findByRole('list', { name: 'Consultas do dia' })
+    return within(list).getAllByRole('article')
+  }
+
+  it('switches layout at the breakpoint', async () => {
+    expect(media.phone).toBe('(max-width: 768px)')
+    mockScreen('phone')
+    serveAgenda([])
+    const phone = renderApp()
+
+    expect(await strip()).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Consulta' })).not.toBeInTheDocument()
+    phone.unmount()
+
+    mockScreen('laptop')
+    renderApp()
+    expect(await screen.findByRole('button', { name: 'Consulta' })).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Dias da semana' })).not.toBeInTheDocument()
+  })
+
+  it('shows the week with how many Patients come each day, cancelled left out', async () => {
+    mockScreen('phone')
+    serveAgenda([
+      appointment(1, 1, at(11)),
+      appointment(2, 2, at(15)),
+      appointment(3, 3, at(16), { status: 'cancelled' }),
+      appointment(4, 3, at(9, 0, 3)),
+    ])
+    renderApp()
+
+    // Monday 30 November to Saturday 5 December; Sunday is empty, so hidden.
+    await waitFor(async () =>
+      expect((await dayButtons()).map((b) => b.getAttribute('aria-label'))).toEqual([
+        'segunda-feira, 30 de novembro, 0 consultas',
+        'terça-feira, 1 de dezembro, 0 consultas',
+        'quarta-feira, 2 de dezembro, 2 consultas',
+        'quinta-feira, 3 de dezembro, 1 consulta',
+        'sexta-feira, 4 de dezembro, 0 consultas',
+        'sábado, 5 de dezembro, 0 consultas',
+      ]),
+    )
+    expect(screen.getByRole('button', { name: /^quarta-feira/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Hoje')
+  })
+
+  it('shows Sunday when it has Appointments', async () => {
+    mockScreen('phone')
+    serveAgenda([appointment(1, 1, new Date(2026, 10, 29, 10))])
+    renderApp()
+
+    await waitFor(async () => expect(await dayButtons()).toHaveLength(7))
+    expect((await dayButtons())[0]).toHaveAccessibleName('domingo, 29 de novembro, 1 consulta')
+  })
+
+  it('lists the chosen day', async () => {
+    mockScreen('phone')
+    serveAgenda([appointment(1, 1, at(11)), appointment(2, 2, at(9, 0, 3)), appointment(3, 3, at(8, 0, 3))])
+    renderApp()
+
+    expect((await dayCards()).map((c) => c.getAttribute('aria-label'))).toEqual(['11:00, Paciente Alfa'])
+    await userEvent.click(screen.getByRole('button', { name: /^quinta-feira/ }))
+
+    await waitFor(async () =>
+      expect((await dayCards()).map((c) => c.getAttribute('aria-label'))).toEqual([
+        '08:00, Paciente Gama',
+        '09:00, Paciente Beta',
+      ]),
+    )
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Quinta-feira')
+    // Not today: no Próximo card, and the status buttons still work in one tap.
+    expect(screen.queryByText(/Próximo/)).not.toBeInTheDocument()
+    expect(within((await dayCards())[0]).getByRole('button', { name: 'Confirmar' })).toBeEnabled()
+  })
+
+  it('moves a week with the arrows and with a swipe', async () => {
+    mockScreen('phone')
+    serveAgenda([appointment(1, 1, at(9, 0, 9))])
+    renderApp()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Próxima semana' }))
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Quarta-feira')
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /^quarta-feira/ })).toHaveAccessibleName(
+        'quarta-feira, 9 de dezembro, 1 consulta',
+      ),
+    )
+
+    // Swipe right: back a week.
+    const group = await strip()
+    fireEvent.touchStart(group, { touches: [{ clientX: 50, clientY: 100 }] })
+    fireEvent.touchEnd(group, { changedTouches: [{ clientX: 200, clientY: 110 }] })
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Hoje')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Semana anterior' }))
+    expect(screen.getByRole('button', { name: /^quarta-feira/ })).toHaveAccessibleName(/25 de novembro/)
+    await userEvent.click(screen.getByRole('button', { name: 'Ir para hoje' }))
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Hoje')
+  })
+
+  it('shows the day as a timetable with Horários', async () => {
+    mockScreen('phone')
+    serveAgenda([appointment(1, 1, at(11)), appointment(2, 2, at(9, 0, 3))])
+    renderApp()
+
+    await dayCards()
+    await userEvent.click(screen.getByRole('radio', { name: 'Horários' }))
+
+    expect(await screen.findByRole('button', { name: /Paciente Alfa/ })).toHaveTextContent('11:00 – 11:30')
+    expect(screen.queryByRole('button', { name: /Paciente Beta/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Consultas do dia' })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Lista' }))
+    expect(await dayCards()).toHaveLength(1)
+  })
+
+  it('links Ligar to the dialer and WhatsApp to a chat, only for E.164 phones', async () => {
+    mockScreen('phone')
+    serveAgenda([appointment(1, 1, at(11)), appointment(2, 4, at(14))])
+    renderApp()
+
+    const [alfa, delta] = await dayCards()
+    expect(within(alfa).getByRole('link', { name: 'Ligar para Paciente Alfa' })).toHaveAttribute('href', 'tel:+5511911110001')
+    expect(within(alfa).getByRole('link', { name: 'WhatsApp de Paciente Alfa' })).toHaveAttribute(
+      'href',
+      'https://wa.me/5511911110001',
+    )
+    expect(within(delta).queryByRole('link')).not.toBeInTheDocument()
+    expect(within(delta).getByText('1234-5678')).toBeInTheDocument()
+    expect(within(delta).getByText(/Telefone fora do padrão/)).toBeInTheDocument()
+  })
+
+  it('moves on to the new day after midnight', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+    vi.setSystemTime(at(23, 59))
+    mockScreen('phone')
+    serveAgenda([appointment(1, 1, at(11)), appointment(2, 2, at(9, 0, 3))])
+    renderApp()
+
+    expect((await dayCards()).map((c) => c.getAttribute('aria-label'))).toEqual(['11:00, Paciente Alfa'])
+
+    // The tab stays open overnight: the next clock tick is Thursday 3 December.
+    act(() => {
+      vi.setSystemTime(at(0, 1, 3))
+      vi.advanceTimersByTime(60_000)
+    })
+
+    await waitFor(async () =>
+      expect((await dayCards()).map((c) => c.getAttribute('aria-label'))).toEqual(['09:00, Paciente Beta']),
+    )
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Hoje')
+    expect(screen.getByText('3 de dezembro')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ir para hoje' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Nova consulta' }))
+    expect(within(await screen.findByRole('dialog', { name: 'Nova consulta' })).getByLabelText('Data')).toHaveValue(
+      '2026-12-03',
+    )
+  })
+
+  it('opens the new Appointment form full screen from "+"', async () => {
+    mockScreen('phone')
+    serveAgenda([])
+    renderApp()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Nova consulta' }))
+    let dialog = await screen.findByRole('dialog', { name: 'Nova consulta' })
+    expect(within(dialog).getByLabelText('Data')).toHaveValue('2026-12-02')
+    expect(within(dialog).getByLabelText('Horário')).toHaveValue('10:30')
+    expect(dialog.closest('.mantine-Modal-content')).toHaveAttribute('data-full-screen', 'true')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    // On another day, "+" starts at 08:00 that day.
+    await userEvent.click(screen.getByRole('button', { name: /^sexta-feira/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Nova consulta' }))
+    dialog = await screen.findByRole('dialog', { name: 'Nova consulta' })
+    expect(within(dialog).getByLabelText('Data')).toHaveValue('2026-12-04')
+    expect(within(dialog).getByLabelText('Horário')).toHaveValue('08:00')
   })
 })
