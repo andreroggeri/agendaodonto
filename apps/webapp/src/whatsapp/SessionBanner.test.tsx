@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse, type PathParams } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { DentalPlan, MessagingError, WhatsAppQr, WhatsAppStatus } from '../api/generated/model'
@@ -41,14 +41,29 @@ describe('SessionBanner', () => {
     expect(screen.getByRole('link', { name: 'Ver WhatsApp' })).toHaveAttribute('href', '/whatsapp')
   })
 
-  it('shows when messaging is unavailable', async () => {
+  it('shows when messaging stays unavailable after the retries', async () => {
     server.use(
       http.get('/api/whatsapp/status/', () =>
         HttpResponse.json<MessagingError>({ code: 'messaging_unavailable', detail: 'Fora do ar.' }, { status: 503 }),
       ),
     )
     renderApp('/convenios')
-    expect(await screen.findByRole('status')).toHaveTextContent('O WhatsApp está fora do ar.')
+    // The app retries a 5xx twice (about 3s) before giving up.
+    expect(await screen.findByRole('status', {}, { timeout: 5000 })).toHaveTextContent('O WhatsApp está fora do ar.')
+  })
+
+  it('stays hidden when one request fails and the retry succeeds', async () => {
+    let calls = 0
+    server.use(
+      http.get('/api/whatsapp/status/', () =>
+        calls++ === 0
+          ? HttpResponse.json({ code: 'messaging_error', detail: 'Erro.' }, { status: 502 })
+          : HttpResponse.json({ state: 'connected', phone: null }),
+      ),
+    )
+    renderApp('/convenios')
+    await waitFor(() => expect(calls).toBe(2), { timeout: 3000 })
+    expect(screen.queryByText(BANNER)).not.toBeInTheDocument()
   })
 
   it('stays hidden on the WhatsApp page itself', async () => {

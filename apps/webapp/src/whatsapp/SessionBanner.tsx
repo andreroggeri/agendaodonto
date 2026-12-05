@@ -6,8 +6,9 @@ import classes from './WhatsApp.module.css'
 // going out. "connecting" is a routine reconnect, back in seconds, so it doesn't count.
 // Stays quiet until the first answer arrives, so it never flashes on load.
 export function SessionBanner() {
-  const status = useWhatsAppStatus(BANNER_POLL_MS)
   const onWhatsAppPage = useLocation({ select: (location) => location.pathname === '/whatsapp' })
+  // Off on the WhatsApp page, which polls the same query with its own settings.
+  const status = useWhatsAppStatus(BANNER_POLL_MS, { enabled: !onWhatsAppPage })
 
   const down = status.isError || (status.isSuccess && status.data.state === 'qr')
   if (!down || onWhatsAppPage) return null

@@ -4,14 +4,14 @@ import { useState } from 'react'
 import { useApiWhatsappLogout, useApiWhatsappQr } from '../api/generated/endpoints'
 import { FormError } from '../components/FormError'
 import { formatPhone } from '../patients/phone'
-import { PAIRING_POLL_MS, isConnected, messagingErrorText, useRefreshWhatsApp, useWhatsAppStatus } from './queries'
+import { BANNER_POLL_MS, PAIRING_POLL_MS, isConnected, messagingErrorText, useRefreshWhatsApp, useWhatsAppStatus } from './queries'
 import classes from './WhatsApp.module.css'
 
 const QR_SIZE = 240
 
 export function WhatsAppScreen() {
-  // Poll until paired; once connected, the banner's slow poll notices a drop.
-  const status = useWhatsAppStatus((query) => (isConnected(query) ? false : PAIRING_POLL_MS))
+  // Poll fast until paired, then slowly to notice a drop.
+  const status = useWhatsAppStatus((query) => (isConnected(query) ? BANNER_POLL_MS : PAIRING_POLL_MS), { retry: false })
 
   return (
     <div className={classes.page}>

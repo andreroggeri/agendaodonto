@@ -19,11 +19,14 @@ export function isConnected(query: Query<WhatsAppStatus, ApiError<MessagingError
   return query.state.status === 'success' && query.state.data?.state === 'connected'
 }
 
-// No retries: we poll anyway, and a 503 is the answer ("messaging is down"), not a glitch.
+// The page polls every 3s, so it skips retries and shows a failure at once. The banner keeps the
+// app's default retries, so one blip doesn't show it on every screen for a minute.
+// Both share one cache entry, so the banner turns its query off on the page (see SessionBanner).
 export function useWhatsAppStatus(
   refetchInterval: number | ((query: Query<WhatsAppStatus, ApiError<MessagingError>>) => number | false),
+  options: { retry?: false; enabled?: boolean } = {},
 ) {
-  return useApiWhatsappStatus({ query: { retry: false, refetchInterval } })
+  return useApiWhatsappStatus({ query: { refetchInterval, ...options } })
 }
 
 export function useRefreshWhatsApp() {
