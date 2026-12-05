@@ -2,6 +2,7 @@
 
 import json
 import threading
+import time
 from datetime import timedelta
 
 import pytest
@@ -193,26 +194,30 @@ class TestNeverTwice:
 
 
 @pytest.mark.django_db(transaction=True)
-def test_skips_a_reminder_another_task_is_sending(mocked):
+def test_waits_for_a_task_already_sending_then_does_nothing(mocked):
     reminder = make_reminder()
-    locked, release = threading.Event(), threading.Event()
+    locked = threading.Event()
 
     def other_task():
+        # Holds the lock, "sends", and records the result a moment later.
         with transaction.atomic():
-            Reminder.objects.select_for_update().get(pk=reminder.pk)
+            row = Reminder.objects.select_for_update().get(pk=reminder.pk)
             locked.set()
-            release.wait(10)
+            time.sleep(0.5)
+            row.status = "sent"
+            row.save(update_fields=["status"])
         connection.close()
 
     thread = threading.Thread(target=other_task)
     thread.start()
     try:
         assert locked.wait(10)
+        started = time.monotonic()
         assert send_reminder.apply(args=(reminder.pk,)).get() is None
+        assert time.monotonic() - started >= 0.3
     finally:
-        release.set()
         thread.join()
 
     assert len(mocked.calls) == 0
     reminder.refresh_from_db()
-    assert reminder.status == "planned"
+    assert reminder.status == "sent"

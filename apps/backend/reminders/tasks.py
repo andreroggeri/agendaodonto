@@ -5,8 +5,8 @@ planned Reminder. A Reminder is never sent twice:
 - The sweep marks what it queues (`queued_at`), so overlapping sweeps don't queue it again while
   its task, retries included, is still going. One left queued longer than QUEUED_STALE (a lost
   task) is queued again.
-- `send_reminder` locks the Reminder row (skipping it if another task holds it) and only sends
-  while it is still planned, then records the result before the lock is released.
+- `send_reminder` locks the Reminder row (waiting if another task or re-planning holds it) and
+  only sends while it is still planned, then records the result before the lock is released.
 - The send uses reference "reminder-<id>", and messaging sends each reference at most once.
 """
 
@@ -56,12 +56,12 @@ def send_reminder(self, reminder_id):
     """Send one Reminder and record the result. Retries while messaging is unavailable."""
     with transaction.atomic():
         reminder = (
-            Reminder.objects.select_for_update(skip_locked=True, of=("self",))
+            Reminder.objects.select_for_update(of=("self",))
             .select_related("appointment__patient", "rule")
             .filter(pk=reminder_id, status=ReminderStatus.PLANNED)
             .first()
         )
-        # Gone, already handled, or another task is sending it right now.
+        # Gone, or already handled (e.g. by a task that held the lock before us).
         if reminder is None:
             return None
         now = timezone.now()
