@@ -32,7 +32,7 @@ One line per item: name, what it does, link. Move items between sections as thei
 
 ## In progress
 
-- **Reminder sending**: Celery beat every 5 minutes, retries, result stored on each Reminder. ([#226](https://github.com/andreroggeri/agendaodonto/issues/226), PR [#284](https://github.com/andreroggeri/agendaodonto/pull/284))
+- **Reminder sending**: Celery beat every 5 minutes, retries, result stored on each Reminder. ([#226](https://github.com/andreroggeri/agendaodonto/issues/226), PRs [#284](https://github.com/andreroggeri/agendaodonto/pull/284), [#287](https://github.com/andreroggeri/agendaodonto/pull/287))
 
 ## Planned
 
