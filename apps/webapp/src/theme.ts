@@ -115,6 +115,7 @@ export const aoVariables: Record<string, string> = {
   ...prefixed('page-width-', layout.pageWidth),
   '--ao-agenda-list': px(layout.agendaList),
   '--ao-agenda-time': px(layout.agendaTime),
+  '--ao-fab': px(layout.fab),
 }
 
 export const cssVariablesResolver: CSSVariablesResolver = () => ({

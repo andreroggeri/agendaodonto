@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Appointment } from '../api/generated/model'
 import { status as statusTokens } from '../tokens'
-import { calendarBounds, movedTimes, nextSlot, toCalendarEvent, todaySchedule } from './appointments'
+import { calendarBounds, countOn, movedTimes, nextSlot, toCalendarEvent, todaySchedule, weekDays } from './appointments'
 
 // Local times on Wednesday 2 December 2026.
 const at = (hour: number, minute = 0) => new Date(2026, 11, 2, hour, minute)
@@ -128,5 +128,31 @@ describe('calendarBounds', () => {
   it('shows Sunday when an Appointment falls on one', () => {
     // 6 December 2026 is a Sunday.
     expect(calendarBounds([appointment(1, day(6, 10))]).hiddenDays).toEqual([])
+  })
+})
+
+describe('weekDays', () => {
+  it('is Sunday to Saturday at local midnight', () => {
+    const days = weekDays(at(10))
+
+    expect(days[0]).toEqual(new Date(2026, 10, 29))
+    expect(days[6]).toEqual(new Date(2026, 11, 5))
+  })
+
+  it('starts on the day itself on a Sunday', () => {
+    expect(weekDays(new Date(2026, 11, 6, 18))[0]).toEqual(new Date(2026, 11, 6))
+  })
+})
+
+describe('countOn', () => {
+  it("counts the day's Appointments, leaving cancelled ones out", () => {
+    const appointments = [
+      appointment(1, at(8)),
+      appointment(2, at(9), { status: 'no_show' }),
+      appointment(3, at(10), { status: 'cancelled' }),
+      appointment(4, new Date(2026, 11, 3, 8)),
+    ]
+
+    expect(countOn(appointments, new Date(2026, 11, 2))).toBe(2)
   })
 })
