@@ -6,11 +6,8 @@ services:
     environment:
       - MESSAGING_TOKEN=${MESSAGING_TOKEN:-local-dev-token}
       - DATABASE_URL=postgresql://postgres:postgres@messaging-db:5432/messaging
-      - WHATSAPP_AUTH_DIR=/data/whatsapp-session
     ports:
       - 127.0.0.1:3000:3000
-    volumes:
-      - whatsapp_session:/data/whatsapp-session
     depends_on:
       messaging-db:
         condition: service_healthy
@@ -37,5 +34,4 @@ services:
       retries: 10
 
 volumes:
-  whatsapp_session:
   messaging_db:
