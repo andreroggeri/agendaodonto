@@ -1,0 +1,31 @@
+{{- $labels := dict "root" . "component" "worker" -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "agendaodonto.fullname" . }}-worker
+  labels:
+    {{- include "agendaodonto.labels" $labels | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "agendaodonto.selectorLabels" $labels | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "agendaodonto.selectorLabels" $labels | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: worker
+          image: {{ include "agendaodonto.backendImage" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["celery", "-A", "config", "worker", "--loglevel", "info"]
+          env:
+            {{- include "agendaodonto.backendEnv" . | nindent 12 }}
+          resources:
+            {{- toYaml .Values.backend.worker.resources | nindent 12 }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

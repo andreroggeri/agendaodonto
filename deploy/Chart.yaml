@@ -1,0 +1,5 @@
+apiVersion: v2
+name: agendaodonto
+description: Agenda Odonto on the home k3s cluster
+type: application
+version: 0.1.0
