@@ -7,6 +7,8 @@ x-backend: &backend
     DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,backend
     DJANGO_CSRF_TRUSTED_ORIGINS: http://localhost:8000
     SERVICE_TOKEN: dev-only-service-token
+    MESSAGING_URL: http://messaging:3000
+    MESSAGING_TOKEN: dev-only-messaging-token
     WEBAPP_ORIGIN: http://localhost:5173
     POSTGRES_HOST: postgres
     POSTGRES_DB: agendaodonto
@@ -56,5 +58,21 @@ services:
     # Schedule file goes to /tmp so it doesn't land in the mounted source tree.
     command: celery -A config beat --loglevel info --schedule /tmp/celerybeat-schedule
 
+  # Pair WhatsApp: curl -H "Authorization: Bearer dev-only-messaging-token" localhost:3000/session/qr
+  messaging:
+    build: ./apps/messaging
+    environment:
+      MESSAGING_TOKEN: dev-only-messaging-token
+      # Own schema in the dev database, so it needs no second Postgres.
+      DATABASE_URL: postgresql://agendaodonto:agendaodonto@postgres:5432/agendaodonto?schema=messaging
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - whatsapp_session:/data/whatsapp-session
+    depends_on:
+      postgres:
+        condition: service_healthy
+
 volumes:
   postgres_data:
+  whatsapp_session:

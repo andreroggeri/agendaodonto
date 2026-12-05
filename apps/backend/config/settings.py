@@ -30,6 +30,10 @@ ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS")
 # Shared token for messaging -> Django calls on /internal/ endpoints.
 SERVICE_TOKEN = required_env("SERVICE_TOKEN")
 
+# Django -> messaging calls. Messaging checks MESSAGING_TOKEN, a different token from SERVICE_TOKEN.
+MESSAGING_URL = required_env("MESSAGING_URL").rstrip("/")
+MESSAGING_TOKEN = required_env("MESSAGING_TOKEN")
+
 WEBAPP_ORIGIN = os.environ.get("WEBAPP_ORIGIN", "")
 CORS_ALLOWED_ORIGINS = [WEBAPP_ORIGIN] if WEBAPP_ORIGIN else []
 CORS_ALLOW_CREDENTIALS = True

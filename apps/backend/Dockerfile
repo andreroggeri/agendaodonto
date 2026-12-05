@@ -21,6 +21,7 @@ COPY --from=build /opt/venv /opt/venv
 WORKDIR /app
 COPY --chown=app:app . .
 RUN DJANGO_SECRET_KEY=collectstatic-only SERVICE_TOKEN=collectstatic-only \
+    MESSAGING_URL=http://collectstatic-only MESSAGING_TOKEN=collectstatic-only \
     python manage.py collectstatic --noinput
 
 USER app
