@@ -1,0 +1,70 @@
+# Features
+
+What the app does, what is being built, and what might come later. Terms follow [`GLOSSARY.md`](GLOSSARY.md). Phase 1 spec: [`docs/specs/phase-1.md`](docs/specs/phase-1.md). Roadmap: [Map: Revive Agenda Odonto](https://github.com/andreroggeri/agendaodonto/issues/191).
+
+**Statuses**
+
+- **Built**: merged to `main`.
+- **In progress**: has a branch or open PR.
+- **Planned**: decided and scoped, not started.
+- **Backlog**: wanted for a later phase, not scoped yet.
+- **Ideas**: not decided. Worth remembering.
+- **Dropped**: decided against.
+
+One line per item: name, what it does, link. Move items between sections as their status changes.
+
+## Built
+
+- **Repo layout**: `apps/{webapp,backend,messaging}`, old Angular app and backend removed. ([#234](https://github.com/andreroggeri/agendaodonto/pull/234))
+- **Backend skeleton**: Django 5.2, header auth (`Remote-Email`), service-token auth. ([#235](https://github.com/andreroggeri/agendaodonto/pull/235))
+- **Webapp skeleton**: React app shell, top nav. ([#237](https://github.com/andreroggeri/agendaodonto/pull/237))
+- **Dental plans**: list, create, edit. ([#238](https://github.com/andreroggeri/agendaodonto/pull/238))
+- **Patients**: name, phone, sex, Dental plan, card number. ([#239](https://github.com/andreroggeri/agendaodonto/pull/239))
+- **Agenda on laptop**: week calendar, today's cards, one-tap status. ([#240](https://github.com/andreroggeri/agendaodonto/pull/240))
+- **Reminder rules and planning**: several rules, one Reminder per Appointment per rule, skipped if past due. ([#241](https://github.com/andreroggeri/agendaodonto/pull/241))
+- **Rule change preview**: preview and confirm Reminder rule changes; deleted rules are soft-deleted. ([#242](https://github.com/andreroggeri/agendaodonto/pull/242))
+- **PR size limit**: CI blocks PRs over 500 lines or 19 files. ([#246](https://github.com/andreroggeri/agendaodonto/pull/246))
+
+## In progress
+
+- **Agenda on phone**: week strip and day list. ([#221](https://github.com/andreroggeri/agendaodonto/issues/221), PRs [#260](https://github.com/andreroggeri/agendaodonto/pull/260), [#263](https://github.com/andreroggeri/agendaodonto/pull/263))
+- **Messaging service**: old chatbot removed, send/receive/store, session in Postgres. ([#224](https://github.com/andreroggeri/agendaodonto/issues/224), PRs [#264](https://github.com/andreroggeri/agendaodonto/pull/264)–[#269](https://github.com/andreroggeri/agendaodonto/pull/269), [#272](https://github.com/andreroggeri/agendaodonto/pull/272))
+- **Legacy import**: `import_legacy`, report, `verify_legacy_import`. ([#227](https://github.com/andreroggeri/agendaodonto/issues/227), PRs [#261](https://github.com/andreroggeri/agendaodonto/pull/261), [#262](https://github.com/andreroggeri/agendaodonto/pull/262))
+
+## Planned
+
+Rest of Phase 1.
+
+- **WhatsApp page**: session status, QR code to pair, disconnect, banner when the session drops. ([#225](https://github.com/andreroggeri/agendaodonto/issues/225))
+- **Reminder sending**: Celery beat every 5 minutes, retries, result stored on each Reminder. ([#226](https://github.com/andreroggeri/agendaodonto/issues/226))
+- **Helm chart and image builds**. ([#228](https://github.com/andreroggeri/agendaodonto/issues/228))
+- **Infra repo changes**: ArgoCD, tinyauth, tunnel, DNS. ([#229](https://github.com/andreroggeri/agendaodonto/issues/229))
+- **Lockdown, backups, monitoring**: NetworkPolicy, restic to B2, Uptime Kuma. ([#230](https://github.com/andreroggeri/agendaodonto/issues/230))
+- **Cutover**: final import, re-pair WhatsApp, Dentist sign-off, remove from Dokku. ([#231](https://github.com/andreroggeri/agendaodonto/issues/231))
+
+## Backlog
+
+Later phases. Each has a decision ticket.
+
+- **AI setup**: which models, how the app reaches the AI box. ([#205](https://github.com/andreroggeri/agendaodonto/issues/205), [#232](https://github.com/andreroggeri/agendaodonto/issues/232))
+- **AI suggested replies**: draft WhatsApp replies in the Dentist's style. ([#206](https://github.com/andreroggeri/agendaodonto/issues/206))
+- **Scheduling from conversations**: suggest Appointments from WhatsApp messages. ([#207](https://github.com/andreroggeri/agendaodonto/issues/207))
+- **Insurance card capture**: read card data from a photo. ([#208](https://github.com/andreroggeri/agendaodonto/issues/208))
+- **Assistant chatbot**: answers Patients on WhatsApp. ([#210](https://github.com/andreroggeri/agendaodonto/issues/210))
+- **Patient records**: clinical records with signed documents. ([#211](https://github.com/andreroggeri/agendaodonto/issues/211))
+- **Exam and x-ray files**: storage, encryption, backups. ([#212](https://github.com/andreroggeri/agendaodonto/issues/212))
+- **Per-patient finance**. ([#213](https://github.com/andreroggeri/agendaodonto/issues/213))
+- **Dental plan card checks (TISS)**: needs access from AMIL and Interodonto. ([#218](https://github.com/andreroggeri/agendaodonto/issues/218))
+- **Stats view**: attendance and no-show numbers.
+
+## Ideas
+
+- _None yet._
+
+## Dropped
+
+- **More than one dentist or clinic.** Built for one practice.
+- **Other user roles** (receptionist, admin). One user only.
+- **Official WhatsApp Business API.** Uses Baileys instead.
+- **Old chatbot button replies.** Patient replies never change Appointment status.
+- **Old finance and treatment requests.** Not carried into Phase 1.
