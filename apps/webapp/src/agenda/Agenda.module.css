@@ -239,3 +239,132 @@
 :global([data-phone]) .formActions > * {
   flex: 1;
 }
+
+/* Phone Agenda: week strip, the chosen day, floating + */
+.phoneAgenda {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ao-space-md);
+  min-width: 0;
+  /* Room for the last card to scroll clear of the floating +. */
+  padding-bottom: calc(var(--ao-fab) + var(--ao-space-lg));
+}
+
+.phoneAgenda .heading {
+  align-items: center;
+  margin-bottom: 0;
+}
+
+.weekNav {
+  display: flex;
+}
+
+.strip {
+  display: flex;
+  gap: var(--ao-space-xs);
+  touch-action: pan-y;
+}
+
+.stripDay {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  min-width: var(--ao-touch-target);
+  padding: var(--ao-space-sm) 0;
+  border: var(--ao-border-hairline) solid var(--ao-border);
+  border-radius: var(--ao-radius-md);
+  background: var(--ao-surface);
+  line-height: 1.3;
+}
+
+.stripDay[aria-pressed='true'] {
+  border-color: var(--ao-primary);
+  background: var(--ao-primary);
+  color: var(--ao-on-primary);
+}
+
+.stripWeekday,
+.stripCount {
+  color: var(--ao-text-muted);
+  font-size: var(--ao-fs-caption);
+  text-transform: capitalize;
+}
+
+.stripDate {
+  font-size: var(--ao-fs-md);
+  font-weight: var(--ao-fw-bold);
+}
+
+.stripDay[data-today]:not([aria-pressed='true']) .stripDate {
+  color: var(--ao-accent);
+}
+
+.stripDay[aria-pressed='true'] .stripWeekday,
+.stripDay[aria-pressed='true'] .stripCount {
+  color: var(--ao-on-primary);
+}
+
+.viewBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ao-space-sm);
+}
+
+.segment {
+  background: var(--ao-surface-sunken);
+}
+
+.segmentLabel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--ao-touch-target);
+  padding-inline: var(--ao-space-lg);
+}
+
+.contact {
+  display: flex;
+  gap: var(--ao-space-xs);
+  margin-top: var(--ao-space-xs);
+}
+
+.contact > * {
+  flex: 1;
+}
+
+.page[data-phone] .timeValue {
+  font-size: var(--ao-fs-md);
+}
+
+/* Status buttons are text only on a phone (DESIGN.md). */
+.page[data-phone] .actions :global(.mantine-Button-section) {
+  display: none;
+}
+
+.fab {
+  position: fixed;
+  right: var(--ao-space-lg);
+  bottom: calc(var(--ao-tab-bar-height) + var(--ao-space-lg) + env(safe-area-inset-bottom));
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--ao-fab);
+  height: var(--ao-fab);
+  border-radius: var(--ao-radius-pill);
+  background: var(--ao-accent);
+  box-shadow: var(--ao-shadow-float);
+  color: var(--ao-on-primary);
+}
+
+.fab:active {
+  background: var(--ao-accent-text);
+}
+
+/* The Patient name opens the form: a full tap target on a phone without making the row taller. */
+.page[data-phone] .name {
+  min-height: var(--ao-touch-target);
+  margin-block: calc((var(--ao-touch-target) - 1lh) / -2);
+}
