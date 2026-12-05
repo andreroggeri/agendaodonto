@@ -78,6 +78,13 @@ Env shared by every backend container: web, worker, beat and the migration job.
       key: password
 - name: CELERY_BROKER_URL
   value: {{ .Values.redisUrl | quote }}
+- name: MESSAGING_URL
+  value: {{ printf "http://%s-messaging:3000" (include "agendaodonto.fullname" .) | quote }}
+- name: MESSAGING_TOKEN
+  valueFrom:
+    secretKeyRef:
+      name: {{ .Values.appSecret }}
+      key: messaging-token
 {{- with .Values.backend.env }}
 {{ toYaml . }}
 {{- end }}

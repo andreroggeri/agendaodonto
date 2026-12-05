@@ -1,0 +1,45 @@
+{{- /*
+Two CNPG clusters, one instance each. The operator creates the "<name>-app" secret
+(username, password, uri) and the "<name>-rw" Service that database.* points at.
+Wave -1: ArgoCD waits for them to be healthy before the migration job runs.
+*/ -}}
+{{- $pg := .Values.postgres -}}
+{{- range $cluster := list (dict "name" "app-db" "database" $.Values.database.app.name "size" $pg.app.size) (dict "name" "messaging-db" "database" "messaging" "size" $pg.messaging.size) }}
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: {{ $cluster.name }}
+  labels:
+    {{- include "agendaodonto.labels" (dict "root" $ "component" $cluster.name) | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  instances: 1
+  {{- if $pg.backup }}
+  # Puts the database volume in the nightly Longhorn backup group.
+  inheritedMetadata:
+    labels:
+      recurring-job.longhorn.io/source: enabled
+      recurring-job-group.longhorn.io/backup: enabled
+  {{- end }}
+  bootstrap:
+    initdb:
+      database: {{ $cluster.database }}
+      owner: {{ $cluster.database }}
+  postgresql:
+    parameters:
+      shared_buffers: "64MB"
+  resources:
+    {{- toYaml $pg.resources | nindent 4 }}
+  storage:
+    size: {{ $cluster.size }}
+    {{- with $pg.storageClass }}
+    storageClass: {{ . }}
+    {{- end }}
+  {{- with $.Values.nodeSelector }}
+  affinity:
+    nodeSelector:
+      {{- toYaml . | nindent 6 }}
+  {{- end }}
+{{- end }}

@@ -4,6 +4,7 @@ image:
   pullPolicy: IfNotPresent
   backend: ghcr.io/andreroggeri/agendaodonto-backend
   messaging: ghcr.io/andreroggeri/agendaodonto-messaging
+  webapp: ghcr.io/andreroggeri/agendaodonto-webapp
 
 nameOverride: ""
 fullnameOverride: ""
@@ -25,8 +26,32 @@ database:
   messaging:
     secret: messaging-db-app
 
-# Celery broker.
+# In-chart Postgres: CNPG clusters "app-db" and "messaging-db". Needs the CNPG operator.
+# Their "-app" secrets and "app-db-rw" host are what database.* above points at.
+postgres:
+  storageClass: longhorn
+  # Label the volumes for the nightly Longhorn backup.
+  backup: true
+  app:
+    size: 2Gi
+  messaging:
+    size: 1Gi
+  resources:
+    requests:
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+
+# Celery broker. The in-chart Redis Deployment and Service are named "redis".
 redisUrl: redis://redis:6379/0
+redis:
+  image: redis:7.4-alpine
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
 
 backend:
   # Extra env for web, worker, beat and the migration job.
@@ -62,6 +87,17 @@ messaging:
       memory: 256Mi
     limits:
       memory: 512Mi
+
+webapp:
+  replicas: 1
+  # The nginx image runs unprivileged on 8080.
+  port: 8080
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 64Mi
 
 ingress:
   enabled: true
