@@ -26,8 +26,8 @@ from .planning import ReminderStatus
 MAX_RETRIES = 5
 # Retry after 1, 2, 4, 8, 16 minutes: about half an hour in all.
 RETRY_BASE_SECONDS = 60
-# Longer than a task with all its retries takes.
-QUEUED_STALE = timedelta(hours=1)
+# Longer than a task with all its retries takes (about 34 minutes).
+QUEUED_STALE = timedelta(minutes=45)
 
 logger = logging.getLogger(__name__)
 
