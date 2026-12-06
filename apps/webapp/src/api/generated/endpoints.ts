@@ -31,6 +31,7 @@ import type {
   DentalPlan,
   DentalPlanRequest,
   Me,
+  MessagingError,
   PaginatedPatientList,
   PatchedAppointmentRequest,
   PatchedDentalPlanRequest,
@@ -40,7 +41,9 @@ import type {
   PatientRequest,
   ReminderRule,
   ReminderRulePreview,
-  ReminderRuleRequest
+  ReminderRuleRequest,
+  WhatsAppQr,
+  WhatsAppStatus
 } from './model';
 
 import { apiFetch } from '../fetcher';
@@ -2230,4 +2233,278 @@ export const useApiReminderRulesPreviewNew = <TError = ErrorType<unknown>,
       > => {
       return useMutation(getApiReminderRulesPreviewNewMutationOptions(options), queryClient);
     }
+
+export const getApiWhatsappLogoutUrl = () => {
+
+
+
+
+  return `/api/whatsapp/logout/`
+}
+
+/**
+ * Unpair WhatsApp. Messaging then starts a new pairing.
+ */
+export const apiWhatsappLogout = async ( options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getApiWhatsappLogoutUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getApiWhatsappLogoutMutationKey = () => ['apiWhatsappLogout'] as const;
+
+export const getApiWhatsappLogoutMutationOptions = <TError = ErrorType<MessagingError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiWhatsappLogout>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof apiWhatsappLogout>>, TError,void, TContext> => {
+
+const mutationKey = getApiWhatsappLogoutMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof apiWhatsappLogout>>, void> = () => {
+
+
+          return  apiWhatsappLogout(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApiWhatsappLogoutMutationResult = NonNullable<Awaited<ReturnType<typeof apiWhatsappLogout>>>
+
+    export type ApiWhatsappLogoutMutationError = ErrorType<MessagingError>
+
+
+    /** Unpair WhatsApp. Messaging then starts a new pairing. */
+export const useApiWhatsappLogout = <TError = ErrorType<MessagingError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiWhatsappLogout>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof apiWhatsappLogout>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getApiWhatsappLogoutMutationOptions(options), queryClient);
+    }
+
+export const getApiWhatsappQrUrl = () => {
+
+
+
+
+  return `/api/whatsapp/qr/`
+}
+
+/**
+ * Current pairing QR code. It changes every few seconds while pairing, so poll it.
+ */
+export const apiWhatsappQr = async ( options?: Parameters<typeof apiFetch>[1]): Promise<WhatsAppQr> => {
+
+  return apiFetch<WhatsAppQr>(getApiWhatsappQrUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getApiWhatsappQrQueryKey = () => {
+    return [
+    `/api/whatsapp/qr/`
+    ] as const;
+    }
+
+
+export const getApiWhatsappQrQueryOptions = <TData = Awaited<ReturnType<typeof apiWhatsappQr>>, TError = ErrorType<MessagingError>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiWhatsappQr>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getApiWhatsappQrQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof apiWhatsappQr>>> = ({ signal }) => apiWhatsappQr({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof apiWhatsappQr>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ApiWhatsappQrQueryResult = NonNullable<Awaited<ReturnType<typeof apiWhatsappQr>>>
+export type ApiWhatsappQrQueryError = ErrorType<MessagingError>
+
+
+/** Current pairing QR code. It changes every few seconds while pairing, so poll it. */
+export function useApiWhatsappQr<TData = Awaited<ReturnType<typeof apiWhatsappQr>>, TError = ErrorType<MessagingError>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiWhatsappQr>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof apiWhatsappQr>>,
+          TError,
+          Awaited<ReturnType<typeof apiWhatsappQr>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** Current pairing QR code. It changes every few seconds while pairing, so poll it. */
+export function useApiWhatsappQr<TData = Awaited<ReturnType<typeof apiWhatsappQr>>, TError = ErrorType<MessagingError>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiWhatsappQr>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof apiWhatsappQr>>,
+          TError,
+          Awaited<ReturnType<typeof apiWhatsappQr>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** Current pairing QR code. It changes every few seconds while pairing, so poll it. */
+export function useApiWhatsappQr<TData = Awaited<ReturnType<typeof apiWhatsappQr>>, TError = ErrorType<MessagingError>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiWhatsappQr>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** Current pairing QR code. It changes every few seconds while pairing, so poll it. */
+export function useApiWhatsappQr<TData = Awaited<ReturnType<typeof apiWhatsappQr>>, TError = ErrorType<MessagingError>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiWhatsappQr>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getApiWhatsappQrQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getApiWhatsappStatusUrl = () => {
+
+
+
+
+  return `/api/whatsapp/status/`
+}
+
+/**
+ * WhatsApp session state.
+ */
+export const apiWhatsappStatus = async ( options?: Parameters<typeof apiFetch>[1]): Promise<WhatsAppStatus> => {
+
+  return apiFetch<WhatsAppStatus>(getApiWhatsappStatusUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getApiWhatsappStatusQueryKey = () => {
+    return [
+    `/api/whatsapp/status/`
+    ] as const;
+    }
+
+
+export const getApiWhatsappStatusQueryOptions = <TData = Awaited<ReturnType<typeof apiWhatsappStatus>>, TError = ErrorType<MessagingError>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiWhatsappStatus>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getApiWhatsappStatusQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof apiWhatsappStatus>>> = ({ signal }) => apiWhatsappStatus({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof apiWhatsappStatus>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ApiWhatsappStatusQueryResult = NonNullable<Awaited<ReturnType<typeof apiWhatsappStatus>>>
+export type ApiWhatsappStatusQueryError = ErrorType<MessagingError>
+
+
+/** WhatsApp session state. */
+export function useApiWhatsappStatus<TData = Awaited<ReturnType<typeof apiWhatsappStatus>>, TError = ErrorType<MessagingError>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiWhatsappStatus>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof apiWhatsappStatus>>,
+          TError,
+          Awaited<ReturnType<typeof apiWhatsappStatus>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** WhatsApp session state. */
+export function useApiWhatsappStatus<TData = Awaited<ReturnType<typeof apiWhatsappStatus>>, TError = ErrorType<MessagingError>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiWhatsappStatus>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof apiWhatsappStatus>>,
+          TError,
+          Awaited<ReturnType<typeof apiWhatsappStatus>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** WhatsApp session state. */
+export function useApiWhatsappStatus<TData = Awaited<ReturnType<typeof apiWhatsappStatus>>, TError = ErrorType<MessagingError>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiWhatsappStatus>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** WhatsApp session state. */
+export function useApiWhatsappStatus<TData = Awaited<ReturnType<typeof apiWhatsappStatus>>, TError = ErrorType<MessagingError>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiWhatsappStatus>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getApiWhatsappStatusQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 

@@ -602,6 +602,84 @@ paths:
               schema:
                 $ref: '#/components/schemas/ReminderRulePreview'
           description: ''
+  /api/whatsapp/logout/:
+    post:
+      operationId: api_whatsapp_logout
+      description: Unpair WhatsApp. Messaging then starts a new pairing.
+      tags:
+      - api
+      security:
+      - remoteEmail: []
+      responses:
+        '204':
+          description: No response body
+        '502':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessagingError'
+          description: Messaging answered with an unexpected error.
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessagingError'
+          description: Messaging is unreachable. Try again later.
+  /api/whatsapp/qr/:
+    get:
+      operationId: api_whatsapp_qr
+      description: Current pairing QR code. It changes every few seconds while pairing,
+        so poll it.
+      tags:
+      - api
+      security:
+      - remoteEmail: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WhatsAppQr'
+          description: ''
+        '502':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessagingError'
+          description: Messaging answered with an unexpected error.
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessagingError'
+          description: Messaging is unreachable. Try again later.
+  /api/whatsapp/status/:
+    get:
+      operationId: api_whatsapp_status
+      description: WhatsApp session state.
+      tags:
+      - api
+      security:
+      - remoteEmail: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WhatsAppStatus'
+          description: ''
+        '502':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessagingError'
+          description: Messaging answered with an unexpected error.
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessagingError'
+          description: Messaging is unreachable. Try again later.
 components:
   schemas:
     Appointment:
@@ -704,6 +782,25 @@ components:
           format: email
       required:
       - email
+    MessagingError:
+      type: object
+      properties:
+        code:
+          $ref: '#/components/schemas/MessagingErrorCodeEnum'
+        detail:
+          type: string
+          description: Message to show the Dentist.
+      required:
+      - code
+      - detail
+    MessagingErrorCodeEnum:
+      enum:
+      - messaging_unavailable
+      - messaging_error
+      type: string
+      description: |-
+        * `messaging_unavailable` - messaging_unavailable
+        * `messaging_error` - messaging_error
     PaginatedPatientList:
       type: object
       required:
@@ -935,6 +1032,44 @@ components:
       description: |-
         * `F` - Feminino
         * `M` - Masculino
+    WhatsAppQr:
+      type: object
+      properties:
+        qr:
+          type: string
+          nullable: true
+          description: QR code text to render, or null when there is none.
+      required:
+      - qr
+    WhatsAppSessionStateEnum:
+      enum:
+      - connecting
+      - qr
+      - connected
+      type: string
+      description: |-
+        * `connecting` - connecting
+        * `qr` - qr
+        * `connected` - connected
+    WhatsAppStatus:
+      type: object
+      properties:
+        state:
+          allOf:
+          - $ref: '#/components/schemas/WhatsAppSessionStateEnum'
+          description: |-
+            connecting: starting up; qr: waiting for the QR to be scanned; connected: paired.
+
+            * `connecting` - connecting
+            * `qr` - qr
+            * `connected` - connected
+        phone:
+          type: string
+          nullable: true
+          description: Paired phone number, only when connected.
+      required:
+      - phone
+      - state
   securitySchemes:
     remoteEmail:
       type: apiKey
