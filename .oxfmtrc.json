@@ -1,0 +1,14 @@
+{
+  "printWidth": 120,
+  "singleQuote": true,
+  "semi": false,
+  "trailingComma": "all",
+  "sortPackageJson": false,
+  "ignorePatterns": [
+    "apps/webapp/src/api/generated/**",
+    "apps/webapp/src/routeTree.gen.ts",
+    "apps/webapp/openapi.yml",
+    "**/migrations/**"
+  ],
+  "overrides": [{ "files": ["apps/messaging/**"], "options": { "semi": true } }]
+}

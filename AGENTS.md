@@ -20,3 +20,7 @@ A PR may change at most **500 lines** (added + deleted) and at most **19 files**
 - **Dropping a feature**: move it to "Dropped" with a short reason.
 
 One line per item. Use [`GLOSSARY.md`](GLOSSARY.md) terms. Never put patient data in it.
+
+## Dead code
+
+Before finishing work in `apps/webapp` or `apps/messaging`, run `npm run knip` there. Remove what it reports. If a finding is wrong, fix the Knip config, do not add ignore comments.
