@@ -1,0 +1,44 @@
+# Fast checks on staged files, before each commit. Full checks stay in CI.
+# Setup once per machine: see AGENTS.md ("Git hooks").
+# Skip once (humans only): LEFTHOOK=0 git commit ...
+glob_matcher: doublestar
+output: [summary, failure, execution_out]
+
+pre-commit:
+  parallel: true
+  jobs:
+    - name: webapp lint
+      root: apps/webapp/
+      glob: "apps/webapp/src/**/*.{ts,tsx}"
+      exclude:
+        - "apps/webapp/src/api/generated/**"
+        - "apps/webapp/src/routeTree.gen.ts"
+      run: test -d node_modules || { echo "No node_modules here, run npm ci first"; exit 1; }; ./node_modules/.bin/oxlint {staged_files}
+    - name: webapp typecheck
+      root: apps/webapp/
+      glob: "apps/webapp/**/*.{ts,tsx}"
+      run: test -d node_modules || { echo "No node_modules here, run npm ci first"; exit 1; }; ./node_modules/.bin/tsc --noEmit
+    - name: messaging lint
+      root: apps/messaging/
+      glob: "apps/messaging/src/**/*.ts"
+      run: test -d node_modules || { echo "No node_modules here, run npm ci first"; exit 1; }; ./node_modules/.bin/eslint {staged_files}
+    - name: messaging typecheck
+      root: apps/messaging/
+      glob: "apps/messaging/**/*.ts"
+      run: test -d node_modules || { echo "No node_modules here, run npm ci first"; exit 1; }; ./node_modules/.bin/tsc --noEmit
+    - name: backend migrations
+      root: apps/backend/
+      glob: "apps/backend/**/{models.py,models/*.py,migrations/*.py}"
+      env:
+        DJANGO_SETTINGS_MODULE: config.settings_test
+      run: uv run --frozen python manage.py makemigrations --check --dry-run
+
+pre-push:
+  jobs:
+    # No `root:` here: it would drop the backend files from the glob.
+    # Paths from the repo root: inside a worktree git sets GIT_DIR for hooks.
+    - name: api client up to date
+      glob:
+        - "apps/backend/**/*.py"
+        - "apps/webapp/orval.config.ts"
+      run: npm --prefix apps/webapp run api:generate && git diff --exit-code -- apps/webapp/openapi.yml apps/webapp/src/api/generated
