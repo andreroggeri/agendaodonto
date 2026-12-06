@@ -24,7 +24,7 @@ jobs:
         with:
           version: "0.9.22"
       - name: Complex functions (complexipy)
-        run: uvx complexipy@9.0.0 . --max-complexity-allowed 15
+        run: uvx complexipy@9.0.0 . --max-complexity-allowed 15 --failed
 
   # Fails on a new function with cognitive complexity over 15, or a new duplicate block, in this PR.
   # Config: .fallowrc.json in each app.
