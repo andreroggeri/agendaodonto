@@ -221,5 +221,20 @@ spec:
         - podSelector:
             matchLabels:
               cnpg.io/cluster: {{ $cluster }}
+    # CNPG instance manager (PID 1) needs the Kubernetes API server for bootstrap and reconciliation.
+    {{- if $.Values.ai.networkPolicy.kubeApiCidrs }}
+    - to:
+        {{- range $.Values.ai.networkPolicy.kubeApiCidrs }}
+        - ipBlock:
+            cidr: {{ . | quote }}
+        {{- end }}
+      ports:
+        - protocol: TCP
+          port: {{ $.Values.ai.networkPolicy.kubeApiPort }}
+    {{- else }}
+    - ports:
+        - protocol: TCP
+          port: {{ $.Values.ai.networkPolicy.kubeApiPort }}
+    {{- end }}
 {{- end }}
 {{- end }}
