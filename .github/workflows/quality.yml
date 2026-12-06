@@ -63,7 +63,7 @@ jobs:
           git fetch --no-tags origin "$base"
           echo "base=$base" >> "$GITHUB_ENV"
       - name: Complex functions and new duplicates (Fallow)
-        run: ./node_modules/.bin/fallow audit --only health,dupes --base "origin/$base"
+        run: npm run quality:fallow -- --base "origin/$base"
 
   # Fails when duplicated code across apps/ (Python and TypeScript) goes over 1%.
   # Config: .jscpd.json (formats and ignored paths).
@@ -76,9 +76,10 @@ jobs:
           node-version-file: apps/webapp/.nvmrc
           cache: npm
           cache-dependency-path: apps/webapp/package-lock.json
-      # jscpd is a devDependency of apps/webapp; it scans all of apps/ from the repo root.
+      # jscpd is a devDependency of apps/webapp; its script scans all of apps/ from the repo root.
       - name: Install dependencies
         run: npm ci
         working-directory: apps/webapp
       - name: Repo-wide duplicates (jscpd)
-        run: apps/webapp/node_modules/.bin/jscpd apps --min-tokens 100 --threshold 1
+        run: npm run quality:dupes
+        working-directory: apps/webapp
