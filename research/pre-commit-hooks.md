@@ -13,6 +13,7 @@ All numbers below come from a throwaway `git clone` of this repo on André's Mac
   - **Git pre-commit** (Lefthook): lint staged files, whole-app `tsc`, and the Django migration check when models change.
   - **Git pre-push** (Lefthook): the "API client is up to date" check (~2.1 s).
   - **CI only:** tests (pytest needs Postgres and takes 12 s+), builds, Docker, CodeQL, PR size.
+  - **Ruff and ty** join the pre-commit hook and the Claude Code hook right after their rollout PRs (#291, #292).
 - **Alternatives:** prek is the only close second. It was ~1.5x slower in the same test and is still pre-1.0. husky + lint-staged needs a root `package.json` we don't have. pre-commit adds Python plumbing for no gain here.
 - **Install Lefthook as a standalone binary** (Homebrew or `uv tool`), not as an npm dependency. The npm package installs git hooks on `npm ci`.
 
@@ -54,7 +55,7 @@ Measured as the wall time of the whole `git commit`, with the recommended config
 | 1 line in `apps/messaging/src/database.ts` | ESLint + tsc | 1.46-1.84 s |
 | 1 line in `apps/backend/patients/models.py` | migration check | 1.22-1.72 s |
 | All three at once | all 5 | 1.57-2.48 s |
-| Backend file, Ruff + ty on staged files (future) | ruff, ty | 0.23-0.51 s |
+| Backend file, Ruff + ty on staged files (future) | ruff, ty | 0.23-0.51 s (ty here ran without `django-types`; see below) |
 | First backend commit in a fresh worktree | migration check + uv creates `.venv` | 3.8 s (once) |
 | Pre-push: API client check | `npm run api:generate` + `git diff` | 2.1-2.4 s |
 
@@ -70,8 +71,8 @@ The slowest part is ESLint 8 start-up (~1.2-1.7 s even for one file). If #294 mo
 | `tsc` messaging (TS 4.9) | 0.8-1.2 s | n/a | Yes |
 | `makemigrations --check --dry-run` | 1.2 s, no DB needed | n/a | Yes, when models or migrations change |
 | `npm run api:generate` + diff | 2.1 s | n/a | Pre-push |
-| Ruff 0.17.6 check / format | 0.06 s / 0.07 s | 0.06 s | Yes, once #291 lands |
-| ty 1.2.0 | 0.11 s | 0.07-0.09 s | Not yet (see below) |
+| Ruff 0.17.6 check / format | 0.06 s / 0.07 s | 0.06 s | Yes, after the #291 rollout PR |
+| ty 1.2.0 + `django-types` | 0.10-0.16 s | 0.08 s | Yes, after the #292 rollout PR |
 | vitest messaging | 1.5 s | n/a | CI only |
 | vitest webapp | not measured (fails on Node 22; `.nvmrc` wants 24) | n/a | CI only |
 | pytest backend | 12.4 s, and 197 errors without Postgres | n/a | CI only |
@@ -80,9 +81,9 @@ Using `npx` instead of `./node_modules/.bin` added 0.15-0.5 s per tool.
 
 ### Ruff and ty today (relevant to #291 and #292)
 
-- Ruff with default settings: **46 findings** in the backend, and `ruff format` would change **37 of 79 files**.
-- ty: **106 findings**, 103 of them `missing-attribute` on Django's `Model.objects`. ty doesn't understand Django yet.
-- So in a hook on staged files, any commit touching an existing backend file would fail on old problems. Verified: touching `patients/views.py` failed both. Run `ruff format` + `ruff check --fix` over the whole backend once (one PR) before adding the Ruff hook. Keep ty in CI only until the Django noise is solved.
+- **Ruff:** my run used Ruff's defaults (46 findings, `ruff format` would change 37 of 79 files). With the config #291 recommends (120 columns, RUF012 ignored, migrations excluded), the one-off cleanup is **10 files / 48 lines, plus 8 findings fixed by hand** (PR #304, `research/backend-lint-ruff.md`).
+- **ty:** with `django-types` installed, ty 1.2.0 gives **7 findings** in 0.10-0.16 s (re-run in the clone, same as PR #309, `research/backend-type-checking.md`). The PR that adds ty fixes all 7. My first run had no `django-types` and showed 106 false errors on `Model.objects`; ignore that number.
+- Until those rollout PRs land, a hook on staged files would fail on old problems in any backend file you touch. Verified: touching `patients/views.py` failed. So add each tool to the hooks **right after its rollout PR** (Ruff after #291's, ty after #292's), not before.
 
 ## 3. Worktrees and agent sessions
 
@@ -140,7 +141,7 @@ Sources: [husky docs](https://typicode.github.io/husky/), [lint-staged README](h
 | Django migration check (models or migrations staged) | | Yes | | Yes |
 | API schema and client up to date (backend changed) | | | Yes | Yes |
 | Ruff fix + format (after #291 and a one-off cleanup) | Yes | Yes (`stage_fixed`) | | Yes |
-| ty (after #292, once Django noise is gone) | | Later | | Yes |
+| ty on edited/staged files (after the #292 rollout PR) | Yes | Yes | | Yes |
 | vitest, pytest | | | | Yes |
 | Build, Docker build, CodeQL, dependency review, PR size | | | | Yes |
 
@@ -186,12 +187,17 @@ pre-commit:
       env:
         DJANGO_SETTINGS_MODULE: config.settings_test
       run: uv run --frozen python manage.py makemigrations --check --dry-run
-    # Add after #291 and a one-off `ruff format` + `ruff check --fix` of the backend:
+    # Add right after the #291 rollout PR (Ruff in dev deps, backend cleaned up):
     # - name: backend ruff
     #   root: apps/backend/
     #   glob: "apps/backend/**/*.py"
     #   run: uv run --frozen ruff check --fix {staged_files} && uv run --frozen ruff format {staged_files}
     #   stage_fixed: true
+    # Add right after the #292 rollout PR (ty + django-types in dev deps, 7 findings fixed):
+    # - name: backend ty
+    #   root: apps/backend/
+    #   glob: "apps/backend/**/*.py"
+    #   run: uv run --frozen ty check {staged_files}
 
 pre-push:
   jobs:
@@ -240,7 +246,7 @@ Wired in `.claude/settings.json` (committed):
 }
 ```
 
-Add a Ruff line to the `case` once #291 lands (`ruff check --fix` + `ruff format` on the file).
+**Use one shared script.** PR #304 (Ruff research) proposes its own `.claude/hooks/ruff.sh`. Don't add both: whichever PR lands second merges into this one script. After the #291 and #292 rollouts, add an `apps/backend/*.py` branch to the `case` that runs #304's commands (`uv run ruff format` + `uv run ruff check --fix` on the file) and then `uv run ty check` on the file (0.08 s).
 
 ### Setup steps
 
@@ -250,10 +256,9 @@ Add a Ruff line to the `case` once #291 lands (`ruff check --fix` + `ruff format
 4. **In each new worktree**, run `npm ci` in the Node apps you will touch. The backend needs nothing: `uv run` creates its env.
 5. **Add to AGENTS.md:** "Don't skip git hooks (`--no-verify`, `LEFTHOOK=0`). Run `npm ci` in a Node app before committing to it." Optionally add the PreToolUse block for `--no-verify`.
 6. **Personal tweaks** go in `lefthook-local.yml` (add it to `.gitignore`).
-7. **Later:** add the Ruff job after #291 and the cleanup PR; consider ty after #292.
+7. **Later:** uncomment the Ruff job right after the #291 rollout PR, and the ty job right after the #292 rollout PR. Add both to the shared Claude Code script at the same time.
 
 ## Open questions
 
-- **ty on Django:** 103 of 106 findings are about `Model.objects`. Whether ty gets Django support, or we add stubs, decides when ty can join the hook. Belongs to #292.
 - **Webapp tests on Node 22:** vitest failed on my Node 22.14 (the app's `.nvmrc` says 24). Not a hook question, but agents on older Node will hit it.
 - **Not tested:** Linux/CI runners and Windows. Lefthook ships binaries for both, but I only ran macOS.
