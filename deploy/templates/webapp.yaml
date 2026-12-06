@@ -1,0 +1,58 @@
+{{- $labels := dict "root" . "component" "webapp" -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "agendaodonto.fullname" . }}-webapp
+  labels:
+    {{- include "agendaodonto.labels" $labels | nindent 4 }}
+spec:
+  replicas: {{ .Values.webapp.replicas }}
+  selector:
+    matchLabels:
+      {{- include "agendaodonto.selectorLabels" $labels | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "agendaodonto.selectorLabels" $labels | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: webapp
+          image: "{{ .Values.image.webapp }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.webapp.port }}
+              protocol: TCP
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+          resources:
+            {{- toYaml .Values.webapp.resources | nindent 12 }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "agendaodonto.fullname" . }}-webapp
+  labels:
+    {{- include "agendaodonto.labels" $labels | nindent 4 }}
+spec:
+  type: ClusterIP
+  ports:
+    - port: 80
+      targetPort: http
+      protocol: TCP
+      name: http
+  selector:
+    {{- include "agendaodonto.selectorLabels" $labels | nindent 4 }}

@@ -18,15 +18,14 @@ curl -H "Authorization: Bearer local-dev-token" localhost:3000/session/qr
 Without Docker: `npm ci && npx prisma migrate deploy && npm run dev` (needs the env vars below).
 
 Checks: `npm run build`, `npm run lint`, `npm test`.
-The message store test runs only when `DATABASE_URL` points to a migrated database.
+The database tests run only when `DATABASE_URL` points to a migrated database.
 
 ## Environment
 
 | Variable | Required | Default | Meaning |
 | --- | --- | --- | --- |
 | `MESSAGING_TOKEN` | yes | | Shared token Django sends as `Authorization: Bearer <token>` |
-| `DATABASE_URL` | yes | | Postgres URL for the message store |
-| `WHATSAPP_AUTH_DIR` | no | `./whatsapp-session` | Where the WhatsApp session is kept. Put it on a persistent volume |
+| `DATABASE_URL` | yes | | Postgres URL for the session and message store |
 | `PORT` | no | `3000` | HTTP port |
 | `LOG_LEVEL` | no | `info` | App log level |
 | `BAILEYS_LOG_LEVEL` | no | `warn` | Baileys log level |
@@ -100,7 +99,8 @@ pairing, so poll it. `null` when connected or not ready yet.
 
 ## Storage
 
-- Session: Baileys multi-file auth state in `WHATSAPP_AUTH_DIR`. Survives restarts as long as the folder is on a volume.
+- Session: table `WhatsAppAuth`, the Baileys creds and Signal keys (one row per key). Logout deletes all rows.
+  Run one instance only: two sockets on the same session kick each other off.
 - Outgoing: table `OutgoingMessage`, one row per `reference`, with its status and result.
 - Messages: table `Message`, keyed by chat, WhatsApp message id and direction. Live messages, our own sent ones,
   and the small batch WhatsApp sends on pairing (`messaging-history.set`). History and live events can

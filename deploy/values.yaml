@@ -4,6 +4,7 @@ image:
   pullPolicy: IfNotPresent
   backend: ghcr.io/andreroggeri/agendaodonto-backend
   messaging: ghcr.io/andreroggeri/agendaodonto-messaging
+  webapp: ghcr.io/andreroggeri/agendaodonto-webapp
 
 nameOverride: ""
 fullnameOverride: ""
@@ -25,8 +26,33 @@ database:
   messaging:
     secret: messaging-db-app
 
-# Celery broker.
+# In-chart Postgres: CNPG clusters "app-db" and "messaging-db". Needs the CNPG operator.
+# Their "-app" secrets and "app-db-rw" host are what database.* above points at.
+postgres:
+  # Empty: the cluster's default StorageClass.
+  storageClass: ""
+  # Labels CNPG copies onto the pods, Services and volumes it creates.
+  inheritedLabels: {}
+  app:
+    size: 2Gi
+  messaging:
+    size: 1Gi
+  resources:
+    requests:
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+
+# Celery broker. The in-chart Redis Deployment and Service are named "redis".
 redisUrl: redis://redis:6379/0
+redis:
+  image: redis:7.4-alpine
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
 
 backend:
   # Extra env for web, worker, beat and the migration job.
@@ -40,6 +66,7 @@ backend:
       limits:
         memory: 512Mi
   worker:
+    concurrency: 2
     resources:
       requests:
         cpu: 50m
@@ -63,10 +90,22 @@ messaging:
     limits:
       memory: 512Mi
 
+webapp:
+  replicas: 1
+  # The nginx image runs unprivileged on 8080.
+  port: 8080
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 64Mi
+
 ingress:
   enabled: true
-  className: traefik
+  # Empty: the cluster's default IngressClass.
+  className: ""
   annotations: {}
 
-# Applied to every pod. Pin to the home nodes once they have a label.
+# Applied to every pod.
 nodeSelector: {}

@@ -5,6 +5,9 @@ metadata:
   name: {{ include "agendaodonto.fullname" . }}-worker
   labels:
     {{- include "agendaodonto.labels" $labels | nindent 4 }}
+  annotations:
+    # After the migration job (wave 0) on ArgoCD syncs.
+    argocd.argoproj.io/sync-wave: "1"
 spec:
   replicas: 1
   selector:
@@ -20,7 +23,8 @@ spec:
         - name: worker
           image: {{ include "agendaodonto.backendImage" . }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
-          command: ["celery", "-A", "config", "worker", "--loglevel", "info"]
+          # Without a fixed concurrency Celery forks one process per node CPU.
+          command: ["celery", "-A", "config", "worker", "--loglevel", "info", "--concurrency", {{ .Values.backend.worker.concurrency | quote }}]
           env:
             {{- include "agendaodonto.backendEnv" . | nindent 12 }}
           resources:
