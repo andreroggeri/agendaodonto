@@ -34,7 +34,7 @@ class Command(BaseCommand):
             f" the test Dentist ({source.skipped_patients} Patients, {source.skipped_appointments} Appointments)."
         )
         failures = sum(
-            not self.check(label, expected, actual)
+            not self.report(label, expected, actual)
             for label, expected, actual in self.checks(source, options["expect_merges"])
         )
         if failures:
@@ -67,7 +67,7 @@ class Command(BaseCommand):
         yield "Dental plans", len({legacy_import.plan_key(p["name"]) for p in source.plans}), DentalPlan.objects.count()
         yield "Reminder rules", 1, ReminderRule.objects.count()
 
-    def check(self, label, expected, actual):
+    def report(self, label, expected, actual):
         ok = expected == actual
         status = self.style.SUCCESS("PASS") if ok else self.style.ERROR("FAIL")
         self.stdout.write(f"{status} {label}: expected {expected}, got {actual}")
