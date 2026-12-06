@@ -23,6 +23,8 @@ jobs:
         working-directory: apps/backend
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false  # lint needs no git access
       - name: Set up uv
         uses: astral-sh/setup-uv@v7
         with:
