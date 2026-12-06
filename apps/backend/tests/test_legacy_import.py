@@ -230,7 +230,13 @@ def test_wipe_includes_deleted_reminder_rules(run_import):
 
 def test_verify_passes_after_import(run_import, source_url, capsys):
     run_import()
-    call_command("verify_legacy_import", f"--source-url={source_url}", f"--skip-dentist-email={TEST_DENTIST}")
+    # skip_checks=False runs Django's system checks first, as manage.py does (#320).
+    call_command(
+        "verify_legacy_import",
+        f"--source-url={source_url}",
+        f"--skip-dentist-email={TEST_DENTIST}",
+        skip_checks=False,
+    )
     out = capsys.readouterr().out
     assert "FAIL" not in out
     for line in (

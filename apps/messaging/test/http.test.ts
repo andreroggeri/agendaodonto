@@ -281,7 +281,7 @@ describe.skipIf(!hasDb)('same reference twice (needs DATABASE_URL)', () => {
     };
     const results = await Promise.all([send(), send(), send()]);
     expect(whatsapp.sent).toHaveLength(1);
-    expect(results.map((r) => r.status).sort()).toEqual([200, 409, 409]);
+    expect(results.map((r) => r.status).sort((a, b) => a - b)).toEqual([200, 409, 409]);
   });
 
   it('sends once when the same reference arrives twice at the same time', async () => {
@@ -292,7 +292,7 @@ describe.skipIf(!hasDb)('same reference twice (needs DATABASE_URL)', () => {
     };
     const results = await Promise.all([send(), send(), send()]);
     expect(whatsapp.sent).toHaveLength(1);
-    expect(results.map((r) => r.status).sort()).toEqual([200, 409, 409]);
+    expect(results.map((r) => r.status).sort((a, b) => a - b)).toEqual([200, 409, 409]);
   });
 });
 

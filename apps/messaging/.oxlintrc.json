@@ -1,0 +1,10 @@
+{
+  "extends": ["../../oxlint.base.json"],
+  "plugins": ["typescript", "unicorn", "oxc", "import", "promise", "node"],
+  "options": { "typeAware": true },
+  "rules": {
+    "no-console": "error",
+    "typescript/return-await": ["error", "always"]
+  },
+  "overrides": [{ "files": ["test/**"], "plugins": ["vitest"] }]
+}

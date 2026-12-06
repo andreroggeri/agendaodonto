@@ -45,6 +45,8 @@ jobs:
           cache-dependency-glob: apps/backend/uv.lock
       - name: Install dependencies
         run: uv sync --frozen
+      - name: Unused dependencies (deptry)
+        run: uv run deptry .
       - name: Check migrations
         run: uv run python manage.py makemigrations --check --dry-run
         env:
