@@ -7,7 +7,7 @@ All GitHub facts below were read with `gh` (read-only). No setting was changed.
 ## Short answer
 
 - **Fit: yes.** Switch to **CodeQL default setup with the "Extended" query suite** (`security-extended`). Delete `.github/workflows/codeql.yml`.
-- **Why it stopped:** the weekly scan ran until 2023-05-23. Nothing landed on `main` after 2023-03-19. GitHub disables scheduled workflows in public repos after 60 days without activity, and a disabled workflow runs on no trigger at all. The dates match that rule. The disable event itself is no longer visible (old runs are gone from the API).
+- **Why it stopped:** the weekly scan ran until 2023-05-23. Nothing landed on `main` after 2023-03-20 (UTC). GitHub disables scheduled workflows in public repos after 60 days without activity, and a disabled workflow runs on no trigger at all. The dates match that rule. The disable event itself is no longer visible (old runs are gone from the API).
 - **Update: it runs again since today.** The old workflow was re-enabled on 2026-12-05 around 22:57 UTC (who did it is not visible). It has 14 green runs since then. But it scans **JavaScript/TypeScript only**, finds 0 alerts, and logs an error on every run: CodeQL Action v2 is deprecated. Python and GitHub Actions are not scanned.
 - **Coverage:** CodeQL models Django, DRF, Express and React. It does **not** model Hono (PR #299), so the messaging service gets weaker coverage after that PR. GitHub Actions workflows are scanned automatically by default setup.
 - **Semgrep CE:** not needed in CI now. A real run on the repo (660 rules) found 33 findings, 0 real code bugs in app code. Its useful output is CI/Docker hardening. Run it by hand once in a while instead.
@@ -20,14 +20,14 @@ All GitHub facts below were read with `gh` (read-only). No setting was changed.
 | Fact | Source |
 |---|---|
 | Default branch is `main`. The workflow triggers on push/PR to `main` and `cron: '34 6 * * 2'` (Tuesdays 06:34 UTC). Triggers were never wrong. | `gh api repos/.../agendaodonto`, `.github/workflows/codeql.yml` |
-| 564 code scanning analyses in total. Monthly: 184 (Nov 2022), 208 (Dec 2022), then 41, 63, 20, 8, 8 (Jan-May 2023), then **none until 2026-12-06**. | `gh api .../code-scanning/analyses` |
+| 564 code scanning analyses in total. Monthly: 184 (Nov 2022), 208 (Dec 2022), then 41, 63, 20, 8, 8 (Jan-May 2023), then **none until 2026-12-05 22:58 UTC**. | `gh api .../code-scanning/analyses` |
 | Last analyses before the gap: 2023-05-23 06:40 UTC, on `refs/heads/main`, both `/language:javascript` and `/language:python`. That is the Tuesday cron slot. | same |
-| Last commits on `main` before the gap: 2023-03-19. Next ones: 2023-06-19, 2023-07-11, 2023-08-16, 2023-10-15... | `git log origin/main` |
+| Last commit on `main` before the gap: 2023-03-20 01:20 UTC (2023-03-19 local time). Next ones: 2023-06-19, 2023-07-11, 2023-08-16, 2023-10-15... | `git log origin/main` |
 | Pushes to `main` in June-October 2023 produced **no** analyses, even though the workflow has a `push` trigger. So the whole workflow was off, not just the schedule. | analyses vs git log |
 | Every result count, ever, is 0. There are 0 open, 0 fixed and 0 dismissed alerts. | analyses, `.../code-scanning/alerts` |
 | Current run numbers start at #277. Runs #1-#276 (2022-2023) no longer show in the API, so the disable event can't be read back. | `gh api .../actions/workflows/codeql.yml/runs` |
 
-GitHub docs: "In a public repository, scheduled workflows are automatically disabled when no repository activity has occurred in 60 days." ([GitHub Docs: disabling and enabling a workflow](https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-workflow-runs/disabling-and-enabling-a-workflow)). 2023-03-19 + 60 days = 2023-05-18. The last scan was 2023-05-23, the next Tuesday slot. That matches. A workflow disabled this way stays off until someone re-enables it by hand, which explains why later pushes did not run it.
+GitHub docs: "In a public repository, scheduled workflows are automatically disabled when no repository activity has occurred in 60 days." ([GitHub Docs: disabling and enabling a workflow](https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-workflow-runs/disabling-and-enabling-a-workflow)). 2023-03-20 + 60 days = 2023-05-19. The last scan was 2023-05-23, the next Tuesday slot. That matches. A workflow disabled this way stays off until someone re-enables it by hand, which explains why later pushes did not run it.
 
 **Verdict:** auto-disabled for inactivity (high confidence, not 100% proven because the old run history is gone).
 
@@ -137,7 +137,7 @@ A job running the `semgrep/semgrep` container with `semgrep scan --config <packs
    gh api -X PATCH repos/andreroggeri/agendaodonto/code-scanning/default-setup \
      -f state=configured -f query_suite=extended
    ```
-3. **Wait for the first scan** (it starts on enablement). Triage the alerts. Expect some from Extended and from Actions (for example the `@v2`/`@v3` actions in `dependency-review.yml`).
+3. **Wait for the first scan** (it starts on enablement). Triage the alerts. Expect a few from Extended. For Actions, the likely hit is missing `permissions:` in `backend-pull-request.yml`, `messaging-pull-request.yml` and `webapp-pull-request.yml` (the other three workflows set it). Do not expect alerts for old action versions like `checkout@v3`: CodeQL has no such query, and its unpinned-tag query skips GitHub-owned actions.
 4. **Add merge protection:** a branch ruleset on `main` → "Require code scanning results" → tool CodeQL → security alerts **High or higher**, alerts **Errors**. Do this after step 3 is clean, so open PRs are not blocked by old findings.
 5. **Turn on secret scanning and push protection** (Settings → Code security). Both are `disabled` today per `gh api repos/...` (`security_and_analysis`). Free on public repos.
 6. Leave Dependabot security updates as is (already `enabled`).
