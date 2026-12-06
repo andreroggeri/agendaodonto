@@ -36,6 +36,7 @@ One line per item: name, what it does, link. Move items between sections as thei
 ## In progress
 
 - **Messaging on Hono**: the messaging HTTP API moves from Express to Hono, same contract, plus an OpenAPI spec at `/openapi.json`. ([#299](https://github.com/andreroggeri/agendaodonto/pull/299))
+- **Signed-in User's name**: the header shows the User's name from tinyauth's `Remote-Name` (email if none). ([#353](https://github.com/andreroggeri/agendaodonto/pull/353))
 
 ## Planned
 
