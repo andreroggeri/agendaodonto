@@ -22,6 +22,7 @@ def health(request: HttpRequest) -> JsonResponse:
 
 class MeSerializer(serializers.Serializer):
     email = serializers.EmailField()
+    name = serializers.CharField(allow_blank=True, help_text="Display name from tinyauth. Empty if unknown.")
 
 
 class MeView(APIView):
@@ -29,7 +30,7 @@ class MeView(APIView):
 
     @extend_schema(responses=MeSerializer)
     def get(self, request: Request) -> Response:
-        return Response(MeSerializer({"email": request.user.email}).data)
+        return Response(MeSerializer({"email": request.user.email, "name": request.user.get_full_name()}).data)
 
 
 @extend_schema(exclude=True)  # the schema is for the webapp; it can't call these

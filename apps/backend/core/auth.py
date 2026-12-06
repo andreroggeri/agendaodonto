@@ -4,6 +4,10 @@
   any email tinyauth sends and creates the user on first request. tinyauth's allowlist
   is the only access control. Every user is a superuser; all see the same practice.
   Used by the API (DRF) and by Django admin (middleware + backend).
+- Name: tinyauth also sends the display name in `Remote-Name` (from Pocket ID). The
+  middleware runs on every path (API and admin) and saves it on the user (first word in
+  first_name, the rest in last_name) when it changed. Missing or empty keeps the stored
+  name. Email stays the identity.
 - Messaging: sends `Authorization: Bearer <SERVICE_TOKEN>`, accepted only on
   /internal/ endpoints.
 
@@ -11,7 +15,9 @@ Anyone who reaches Django without the proxy can send any email and gets full acc
 so the network must only let Traefik and messaging reach Django.
 """
 
+import contextlib
 import hmac
+from collections.abc import Mapping
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -25,6 +31,7 @@ from rest_framework import authentication, exceptions
 from rest_framework.request import Request
 
 REMOTE_EMAIL_META_KEY = "HTTP_REMOTE_EMAIL"
+REMOTE_NAME_META_KEY = "HTTP_REMOTE_NAME"
 
 
 def normalize_email(email: str | None) -> str:
@@ -50,6 +57,29 @@ def get_or_create_user(email: str | None) -> AbstractUser | None:
         user.set_unusable_password()
         user.save(update_fields=["password"])
     return user if user.is_active else None
+
+
+def remote_name(meta: Mapping[str, str]) -> str:
+    """The `Remote-Name` header, whitespace collapsed. Empty if missing."""
+    name = meta.get(REMOTE_NAME_META_KEY) or ""
+    # WSGI hands us header bytes decoded as latin-1. Undo that if they were UTF-8.
+    with contextlib.suppress(UnicodeError):
+        name = name.encode("latin-1").decode("utf-8")
+    return " ".join(name.split())
+
+
+def sync_name(user: AbstractUser, meta: Mapping[str, str]) -> None:
+    """Save the `Remote-Name` header on the user. Writes only when the name changed."""
+    name = remote_name(meta)
+    if not name:
+        return
+    first, _, last = name.partition(" ")
+    User = get_user_model()
+    first = first[: User._meta.get_field("first_name").max_length]
+    last = last[: User._meta.get_field("last_name").max_length]
+    if (user.first_name, user.last_name) != (first, last):
+        user.first_name, user.last_name = first, last
+        user.save(update_fields=["first_name", "last_name"])
 
 
 class RemoteEmailAuthentication(authentication.BaseAuthentication):
@@ -83,6 +113,13 @@ class RemoteEmailBackend(RemoteUserBackend):
 
 class RemoteEmailMiddleware(RemoteUserMiddleware):
     header = REMOTE_EMAIL_META_KEY
+
+    def process_request(self, request: HttpRequest) -> None:
+        # The one place the name is saved: this runs before DRF on /api/ too.
+        super().process_request(request)
+        # The user model is an AbstractUser; the isinstance check narrows the type for ty.
+        if request.META.get(self.header) and isinstance(request.user, AbstractUser) and request.user.is_authenticated:
+            sync_name(request.user, request.META)
 
 
 class ServiceUser:
