@@ -10,9 +10,12 @@ Assumes the sibling research lands: Ruff (#291), ty (#292), Knip (#293) and oxli
 - **The real gap is coverage on new code.** No app measures coverage today. That is the one thing worth gating now.
 - **Recommended:** a small open-source gate that runs inside our existing GitHub Actions jobs, with no account and no data leaving CI:
   - **diff-cover** for coverage on changed lines (all three apps),
-  - **jscpd** for duplicate code (Python and TypeScript, across apps),
-  - **complexipy** (Python) and **Fallow** (TypeScript) for hard-to-read functions.
-- **Thresholds (new code):** coverage of changed lines ≥ 80%; no new function with cognitive complexity > 15; no new duplicate block (≥ 100 tokens); repo-wide duplication ≤ 3%. These match Sonar's default gate, so moving to Sonar later is easy.
+  - **Fallow** (TypeScript) for new duplicate blocks and hard-to-read functions,
+  - **complexipy** (Python) for hard-to-read functions,
+  - **jscpd** as a repo-wide duplication net (Python and TypeScript, across apps).
+- **Thresholds (new code):** coverage of changed lines ≥ 80%; no new function with cognitive complexity > 15; no new TypeScript duplicate block; repo-wide duplication ≤ 1% (catches Python copies). Coverage and complexity match Sonar's default gate, so moving to Sonar later is easy.
+- **Every PR, stacked ones too:** the checks run on all PRs and compare against the PR's real base branch, the way `pr-size.yml` does.
+- **Security scanning is a separate gap.** Today nothing scans for security issues (CodeQL has not run since 2023, see #297). Choosing the local gate over Sonar is only fine if #297 lands.
 - **Sonar's MCP server** is acceptable if we ever use Sonar: telemetry is anonymous, has no source code, and turns off with `TELEMETRY_DISABLED=true`. But agents do not need it with the local gate: they run the same commands as CI.
 - **Revisit Sonar** if the code grows a lot, or if we want a hosted dashboard and security hotspot review. Apply for the OSS plan then, not the Free plan.
 
@@ -33,7 +36,7 @@ So yes: Sonar mainly adds duplication, cognitive complexity, coverage on new cod
 
 - The default gate "Sonar way" fails a PR when new code has coverage < 80%, duplication > 3%, any new bug/vulnerability, a maintainability rating below A, or an unreviewed hotspot. Coverage and duplication are skipped for changes under 20 lines. [Sonar docs: quality gates](https://docs.sonarsource.com/sonarqube-cloud/standards/managing-quality-gates/introduction-to-quality-gates)
 - Cognitive complexity limit: [RSPEC-3776 (Python)](https://rules.sonarsource.com/python/RSPEC-3776/), [RSPEC-3776 (TypeScript)](https://rules.sonarsource.com/typescript/RSPEC-3776/).
-- Hotspots overlap with what we already run: `.github/workflows/codeql.yml` (GitHub CodeQL) already scans for security issues on every PR.
+- **Hotspots would fill a real gap today.** `.github/workflows/codeql.yml` exists but has had no runs since May 2023, and it covers JavaScript only. So right now nothing scans for security issues. Issue #297 (draft PR #306) proposes CodeQL default setup, which covers Python and TypeScript. Once that lands, CodeQL overlaps most of what hotspots give.
 
 **Duplication across apps, a limit.** The issue worries about agents copying code across the three apps. No tool catches a Python function copied into TypeScript: duplication checks compare tokens within one language. The only cross-app case a tool can catch is TypeScript between `apps/webapp` and `apps/messaging`. With Sonar's monorepo setup (one Sonar project per app, see section 2) even that is missed, because each project is checked alone. A single jscpd run over `apps/` does catch it.
 
@@ -130,10 +133,10 @@ Facts ([GitHub: sonarqube-mcp-server](https://github.com/SonarSource/sonarqube-m
 
 | | SonarQube Cloud | Qlty CLI + Cloud | Fallow | Codecov | **Local gate (recommended)** |
 |---|---|---|---|---|---|
-| Duplication | Yes, per project | Yes (Python, TS) | TS/JS only | No | jscpd: Python + TS, across apps |
+| Duplication | Yes, per project | Yes (Python, TS) | TS/JS only | No | Fallow: new TS clones; jscpd: repo-wide net, Python + TS |
 | Cognitive complexity | Yes | Yes | TS/JS only | No | complexipy (Py) + Fallow (TS) |
 | Coverage on new code | Yes | Yes (diff coverage status) | No (reads coverage for risk scores) | Yes (patch status) | diff-cover |
-| Security | Hotspots | Bundles bandit, trivy, osv | Opt-in candidates | No | Already have CodeQL |
+| Security | Hotspots | Bundles bandit, trivy, osv | Opt-in candidates | No | None; relies on CodeQL from #297 |
 | Gate on PR | Yes; fixed "Sonar way" on Free | Yes (Qlty Gate) | `fallow audit` exits 1 | Yes | Each tool exits 1 |
 | Runs locally the same as CI | Partly (SonarQube for IDE) | CLI yes; gate is cloud | Yes | No | **Yes** |
 | Account / data leaves CI | Yes | Yes for cloud gate | No | Yes | **No** |
@@ -146,7 +149,7 @@ Sources: [Qlty pricing](https://qlty.sh/pricing), [Qlty CLI README and license](
 Notes:
 
 - The issue calls Qlty CLI open source. It is **BSL 1.1** ("Fair Source"), free to use, turns open source later. I did not run Qlty: its install is a remote shell script.
-- Fallow overlaps Knip on unused code. Use only `fallow audit --only health` so the two do not fight.
+- Fallow overlaps Knip on unused code. Use `fallow audit --only health,dupes` so the two do not fight.
 - Codecov covers only coverage. It would be the pick if we wanted a hosted coverage page and PR comment; diff-cover gives the same pass/fail without an account.
 
 ## 7. Recommendation
@@ -156,40 +159,74 @@ Use the local gate. Do not adopt SonarQube Cloud now.
 Why:
 
 1. The checks Sonar adds find almost nothing today (0.09% duplication, 5 complex functions in 10k lines). A hosted dashboard is not worth a third-party account, three Sonar projects and a token.
-2. The Free plan fixes the gate and skips stacked PRs. The OSS plan fixes both, but its sign-up is unverified.
+2. The Free plan fixes the gate and skips stacked PRs. The OSS plan fixes both, but its sign-up is unverified. The local gate runs on every PR against its real base (section 8).
 3. Agents work best when the check is a command they can run locally. All four tools are.
-4. Security hotspots are the one thing we would lose, and CodeQL already covers most of that need.
+4. Security hotspots are the one thing we would lose. Today that is a real loss: nothing scans for security issues. This reason only holds once #297 lands (CodeQL default setup for Python and TypeScript). If #297 is dropped, Sonar's hotspots become a stronger reason to pick Sonar.
 5. The thresholds below mirror "Sonar way", so switching later changes tools, not rules.
 
 ## 8. Pass/fail thresholds (new code)
 
 | Check | Tool | Fails when | Start |
 |---|---|---|---|
-| Coverage on changed lines | `diff-cover <report> --compare-branch=origin/main --fail-under=80` | Changed lines < 80% covered | Report-only 2 weeks, then fail |
+| Coverage on changed lines | `diff-cover <report> --compare-branch="origin/$base" --fail-under=80` | Changed lines < 80% covered | Report-only 2 weeks, then fail |
 | Cognitive complexity, Python | `complexipy . --max-complexity-allowed 15` with a snapshot of today's 1 offender | A new or changed function > 15 | Fail from day one |
-| Cognitive complexity, TS | `fallow audit --only health --base origin/main`, `health.maxCognitive: 15`, generated code ignored | A function in a changed file > 15 that is new in this PR | Fail from day one |
-| Duplicate code | `jscpd apps --min-tokens 100 --threshold 3` (generated code, migrations ignored) | Repo-wide duplication > 3% | Fail from day one (today 0.09%) |
+| Complexity and new clones, TS | `fallow audit --only health,dupes --base "origin/$base"` with the config below | A new function > 15, or a new duplicate block, in this PR | Fail from day one |
+| Duplicate code, repo-wide | `jscpd apps --min-tokens 100 --threshold 1` (generated code, migrations ignored) | Total duplication > 1% | Fail from day one (today 0.09%) |
+
+Fallow config, per TS app (`.fallowrc.json`):
+
+```json
+{
+  "rules": { "introduced-clone-group": "error" },
+  "health": { "maxCognitive": 15, "maxCrap": 1000 },
+  "ignorePatterns": ["src/api/generated/**", "src/routeTree.gen.ts"]
+}
+```
+
+I checked this on a throwaway clone with Fallow 3.53.0. I copied `AppointmentFormModal.tsx` into a new file and ran the audit against the commit before:
+
+- Without the rule, `--only dupes` reports "3 clone groups (warn)" and **exits 0**. New copies do not fail by default.
+- With `introduced-clone-group: error`, `--only dupes` fails: "✗ duplication: 2 clone groups", exit 1. `--only health` on the same change passes.
+- Without coverage, Fallow guesses a "CRAP" risk score and fails small new components on it (a 9-complexity component scored 72, limit 30). `maxCrap: 1000` turns that off. Once coverage exists, pass `--coverage coverage/coverage-final.json` and use the default 30 instead.
 
 Why these numbers:
 
 - **80% coverage** is Sonar's default and common practice. The webapp tests are already MSW-based and broad, so this should be reachable. If small PRs fail on one or two uncovered lines, add a 20-changed-lines minimum (as Sonar does) in the CI step.
 - **15** is Sonar's and Fallow's default cognitive limit. Only 5 functions break it today.
-- **3%** is Sonar's duplication limit. jscpd's `--threshold` is repo-wide, so it is a safety net; Fallow's audit also flags new TS clones in changed files.
+- **New TS clones fail outright** through Fallow. Python has no new-only duplication check among these tools, so jscpd's repo-wide limit is the net. At 1% it trips after about 100 duplicated lines; today we have 9. If Python copies become a problem, add a CI step that compares jscpd's clone count with the base branch.
+
+**Every PR, against its real base.** The app workflows today only run on PRs to `main` (`pull_request: branches: [main]`). That would skip stacked PRs, the same gap as Sonar's Free plan. So:
+
+- `quality.yml` triggers on all PRs (no `branches` filter).
+- The three app workflows drop `branches: [main]` from `pull_request`, so tests and diff-cover run on stacked PRs too.
+- Each check reads the base from the API, like `pr-size.yml` does, and checks out with `fetch-depth: 0`. For stacked PRs `github.base_ref` can be the stack's trunk instead of the PR's own base.
+
+```yaml
+- uses: actions/checkout@v4
+  with: { fetch-depth: 0 }
+- name: Find the PR's base
+  env: { GH_TOKEN: "${{ github.token }}", PR: "${{ github.event.pull_request.number }}" }
+  run: |
+    base="$(gh api "repos/${{ github.repository }}/pulls/$PR" --jq .base.ref)"
+    git fetch --no-tags origin "$base"
+    echo "base=$base" >> "$GITHUB_ENV"
+```
 
 ## 9. Rollout
 
 Each step is a small PR under the size cap.
 
 1. **Coverage reports.** Add `pytest-cov` (backend) and `@vitest/coverage-v8` (webapp, messaging); make CI write `coverage.xml` / `lcov.info`. No gate yet.
-2. **diff-cover step** after tests in each of the three PR workflows, report-only (`|| true`).
-3. **New `quality.yml` workflow** on all PRs: jscpd, complexipy (with snapshot), Fallow audit for webapp and messaging. Failing.
+2. **Run on every PR.** Drop `branches: [main]` from the `pull_request` trigger of the three app workflows. Add the diff-cover step after tests, comparing against the PR's real base, report-only (`|| true`).
+3. **New `quality.yml` workflow** on all PRs: jscpd, complexipy (with snapshot), Fallow audit (`--only health,dupes`) for webapp and messaging. Failing.
 4. **Turn the coverage gate on** (remove `|| true`). Make all checks required in branch protection (André does this).
 5. **Document** the four commands in AGENTS.md so agents run them before opening a PR. Update FEATURES.md in the same PR.
-6. **Later, optional:** refactor `legacy_import.build` and `RuleForm`, then drop the snapshot.
+6. **Later, optional:** refactor `legacy_import.build` and `RuleForm`, then drop the snapshot. Once coverage exists, give Fallow `--coverage` and remove `maxCrap: 1000`.
 
 ## Open questions
 
 - **OSS plan sign-up:** not verified how a repo gets Sonar's OSS plan in 2026. Only matters if we pick Sonar later.
 - **Monorepo mode on the Free plan:** docs do not say. Only matters if we pick Sonar.
 - **Qlty CLI not run:** its installer is a remote script; numbers above come from jscpd, complexipy, radon and Fallow instead.
+- **Security scanning:** the recommendation assumes #297 (CodeQL default setup) lands. If it does not, weigh Sonar's hotspots again.
 - **No coverage baseline:** coverage was not run, because it needs dependency changes. The 2-week report-only step will show real numbers before the gate fails anything.
