@@ -79,7 +79,8 @@ class TestRemoteEmailHeader:
 
 
 class TestRemoteNameHeader:
-    NAME = "André Roggeri Campos"
+    # tinyauth sends printable ASCII only (see SanitizeHeader), so this is what really arrives.
+    NAME = "Andre Roggeri Campos"
 
     def name_header(self, name):
         return {"Remote-Email": DENTIST_EMAIL, "Remote-Name": name}
@@ -92,15 +93,22 @@ class TestRemoteNameHeader:
         response = client.get(ME_URL, headers=self.name_header(self.NAME))
 
         assert response.json() == {"email": DENTIST_EMAIL, "name": self.NAME}
-        assert self.stored_name() == ("André", "Roggeri Campos")
+        assert self.stored_name() == ("Andre", "Roggeri Campos")
+
+    def test_accent_stripped_by_tinyauth_is_saved_as_sent(self, client):
+        # tinyauth drops the "é" from "André" before it reaches us.
+        response = client.get(ME_URL, headers=self.name_header("Andr Roggeri Campos"))
+
+        assert response.json()["name"] == "Andr Roggeri Campos"
+        assert self.stored_name() == ("Andr", "Roggeri Campos")
 
     def test_utf8_bytes_on_the_wire_are_decoded(self, client):
-        # WSGI decodes header bytes as latin-1, so UTF-8 "é" arrives as "Ã©".
-        on_the_wire = self.NAME.encode("utf-8").decode("latin-1")
+        # If a proxy ever sends UTF-8, WSGI decodes the bytes as latin-1, so "é" arrives as "Ã©".
+        on_the_wire = "André Roggeri Campos".encode("utf-8").decode("latin-1")
 
         response = client.get(ME_URL, headers=self.name_header(on_the_wire))
 
-        assert response.json()["name"] == self.NAME
+        assert response.json()["name"] == "André Roggeri Campos"
 
     def test_name_is_updated_when_it_changes(self, client):
         client.get(ME_URL, headers=self.name_header("Andre Campos"))
@@ -108,7 +116,7 @@ class TestRemoteNameHeader:
         response = client.get(ME_URL, headers=self.name_header(self.NAME))
 
         assert response.json()["name"] == self.NAME
-        assert self.stored_name() == ("André", "Roggeri Campos")
+        assert self.stored_name() == ("Andre", "Roggeri Campos")
 
     def test_same_name_is_not_written_again(self, client):
         client.get(ME_URL, headers=self.name_header(self.NAME))
@@ -143,7 +151,7 @@ class TestRemoteNameHeader:
         client.get("/admin/", headers=self.name_header("Andre"))
         client.get("/admin/", headers=self.name_header(self.NAME))  # already logged in
 
-        assert self.stored_name() == ("André", "Roggeri Campos")
+        assert self.stored_name() == ("Andre", "Roggeri Campos")
 
 
 class TestServiceToken:
