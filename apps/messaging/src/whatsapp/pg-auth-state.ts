@@ -23,7 +23,7 @@ function fromJson(value: Prisma.JsonValue): any {
  * Only one process may use a session at a time: two sockets on one session kick each other off.
  */
 export async function usePostgresAuthState(
-  db: PrismaClient
+  db: PrismaClient,
 ): Promise<{ state: AuthenticationState; saveCreds: () => Promise<void> }> {
   const row = await db.whatsAppAuth.findUnique({ where: { type_id: CREDS } });
   const creds = row ? fromJson(row.value) : initAuthCreds();
@@ -54,7 +54,7 @@ export async function usePostgresAuthState(
                     where: { type_id: { type, id } },
                     create: { type, id, value: json },
                     update: { value: json },
-                  })
+                  }),
                 );
               } else {
                 deletes.push({ type, id });
