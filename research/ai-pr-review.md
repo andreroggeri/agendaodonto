@@ -119,7 +119,7 @@ Docs: [GitHub install](https://docs.pr-agent.ai/installation/github/), [changing
 
 - Action: `the-pr-agent/pr-agent@main`. Config comes in through env vars like `config.model` and `github_action_config.auto_review`.
 - For an OpenAI-compatible server: `config.model = "openai/<model-id>"`, `OPENAI__API_BASE`, `OPENAI__KEY`, `config.custom_model_max_tokens`, `config.fallback_models = []`. `config.duplicate_prompt_examples = true` helps small models produce valid structured output.
-- For Qwen, turn off thinking (`reasoning_effort = "none"`, or `chat_template_kwargs` `enable_thinking: false`).
+- For Qwen on llama.cpp, turn off thinking with `litellm.extra_body = {"chat_template_kwargs": {"enable_thinking": false}}`. `reasoning_effort` is only passed to models LiteLLM knows (or listed in `config.additional_reasoning_effort_models`).
 
 ### The network problem
 
@@ -276,7 +276,7 @@ jobs:
           config.fallback_models: '[]'
           config.custom_model_max_tokens: "65536"
           config.duplicate_prompt_examples: "true"
-          config.reasoning_effort: none
+          litellm.extra_body: '{"chat_template_kwargs": {"enable_thinking": false}}'
           pr_reviewer.num_max_findings: "5"
           github_action_config.auto_review: "true"
           github_action_config.auto_describe: "false"
