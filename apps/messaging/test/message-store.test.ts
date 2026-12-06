@@ -72,14 +72,18 @@ describe.skipIf(!process.env.DATABASE_URL)('PrismaMessageStore (needs DATABASE_U
     const stub: WAMessage = { ...textMessage('D', 'unused'), message: undefined, messageStubType: 1 };
     await store.save([stub], 'live');
     await store.save([textMessage('D', 'decrypted')], 'live');
-    const row = await db.message.findUniqueOrThrow({ where: { remoteJid_id_fromMe: { remoteJid: JID, id: 'D', fromMe: false } } });
+    const row = await db.message.findUniqueOrThrow({
+      where: { remoteJid_id_fromMe: { remoteJid: JID, id: 'D', fromMe: false } },
+    });
     expect(row).toMatchObject({ type: 'conversation', text: 'decrypted' });
   });
 
   it('does not overwrite stored content with a content-less copy', async () => {
     await store.save([textMessage('E', 'kept')], 'live');
     await store.save([{ ...textMessage('E', 'unused'), message: undefined }], 'history');
-    const row = await db.message.findUniqueOrThrow({ where: { remoteJid_id_fromMe: { remoteJid: JID, id: 'E', fromMe: false } } });
+    const row = await db.message.findUniqueOrThrow({
+      where: { remoteJid_id_fromMe: { remoteJid: JID, id: 'E', fromMe: false } },
+    });
     expect(row).toMatchObject({ text: 'kept', source: 'live' });
   });
 
@@ -91,7 +95,9 @@ describe.skipIf(!process.env.DATABASE_URL)('PrismaMessageStore (needs DATABASE_U
       await tzDb.$executeRawUnsafe("SET TIME ZONE 'America/Sao_Paulo'");
       const before = Date.now();
       await new PrismaMessageStore(tzDb).save([textMessage('TZ', 'tz')], 'live');
-      const row = await db.message.findUniqueOrThrow({ where: { remoteJid_id_fromMe: { remoteJid: JID, id: 'TZ', fromMe: false } } });
+      const row = await db.message.findUniqueOrThrow({
+        where: { remoteJid_id_fromMe: { remoteJid: JID, id: 'TZ', fromMe: false } },
+      });
       expect(row.timestamp).toEqual(new Date(1_700_000_000_000));
       expect(Math.abs(row.createdAt.getTime() - before)).toBeLessThan(60_000);
     } finally {
