@@ -7,7 +7,7 @@ RUN chown node:node /app
 USER node
 
 COPY --chown=node:node package*.json ./
-RUN npm ci
+RUN npm ci --ignore-scripts
 
 COPY --chown=node:node . .
 RUN npx prisma generate && npm run build
