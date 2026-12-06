@@ -59,7 +59,8 @@ class Source:
 
 
 def connect(url):
-    conn = psycopg.connect(url, row_factory=dict_row)
+    # psycopg's documented usage; ty cannot match the connect() overload for dict_row.
+    conn = psycopg.connect(url, row_factory=dict_row)  # ty: ignore[invalid-argument-type]
     conn.read_only = True  # the import never writes to the old database
     return conn
 

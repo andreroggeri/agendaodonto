@@ -14,7 +14,7 @@ from appointments.models import Appointment
 from config.celery import app
 from patients.models import Patient
 from reminders.models import Reminder, ReminderRule
-from reminders.tasks import QUEUED_STALE, send_due_reminders, send_reminder
+from reminders.tasks import MAX_RETRIES, QUEUED_STALE, send_due_reminders, send_reminder
 
 pytestmark = pytest.mark.django_db
 
@@ -129,7 +129,7 @@ class TestFailures:
 
         send_reminder.apply(args=(reminder.pk,))
 
-        assert len(mocked.calls) == send_reminder.max_retries + 1
+        assert len(mocked.calls) == MAX_RETRIES + 1
         assert {call.request.body for call in mocked.calls} == {mocked.calls[0].request.body}
         reminder.refresh_from_db()
         assert reminder.status == "failed"

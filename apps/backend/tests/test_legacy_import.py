@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import psycopg
+import psycopg.conninfo
 import pytest
 from django.conf import settings
 from django.core.management import CommandError, call_command
