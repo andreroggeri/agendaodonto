@@ -1,10 +1,10 @@
-import { PrismaClient } from '@prisma/client';
+import { createDb } from '../src/database';
 import { SignalDataSet, proto } from '@whiskeysockets/baileys';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { clearPostgresAuthState, usePostgresAuthState } from '../src/whatsapp/pg-auth-state';
 
 describe.skipIf(!process.env.DATABASE_URL)('Postgres auth state (needs DATABASE_URL)', () => {
-  const db = new PrismaClient();
+  const db = createDb();
 
   beforeEach(async () => {
     await clearPostgresAuthState(db);
