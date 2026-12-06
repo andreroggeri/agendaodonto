@@ -1,9 +1,9 @@
 import pytest
 from django.contrib.auth import get_user_model
-from django.db import connection
-from django.test.utils import CaptureQueriesContext
 from django.contrib.auth.models import Group
+from django.db import connection
 from django.test import Client
+from django.test.utils import CaptureQueriesContext
 
 from .conftest import DENTIST_EMAIL, OTHER_EMAIL
 
@@ -104,7 +104,7 @@ class TestRemoteNameHeader:
 
     def test_utf8_bytes_on_the_wire_are_decoded(self, client):
         # If a proxy ever sends UTF-8, WSGI decodes the bytes as latin-1, so "é" arrives as "Ã©".
-        on_the_wire = "André Roggeri Campos".encode("utf-8").decode("latin-1")
+        on_the_wire = "André Roggeri Campos".encode().decode("latin-1")
 
         response = client.get(ME_URL, headers=self.name_header(on_the_wire))
 
