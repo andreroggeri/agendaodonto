@@ -54,9 +54,7 @@ class TestSendMessage:
         with pytest.raises(MessagingMaybeSent):
             messaging.send_message(PHONE, "Olá", "reminder-1")
 
-    @pytest.mark.parametrize(
-        "error", [requests.ConnectionError("refused"), requests.Timeout("read timed out")]
-    )
+    @pytest.mark.parametrize("error", [requests.ConnectionError("refused"), requests.Timeout("read timed out")])
     def test_network_errors_are_retryable(self, mocked, error):
         mocked.post(f"{URL}/messages", body=error)
 

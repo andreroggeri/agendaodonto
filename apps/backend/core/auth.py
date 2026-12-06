@@ -15,14 +15,15 @@ Anyone who reaches Django without the proxy can send any email and gets full acc
 so the network must only let Traefik and messaging reach Django.
 """
 
+import contextlib
 import hmac
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.core.exceptions import ValidationError
-from django.core.validators import validate_email
 from django.contrib.auth.backends import RemoteUserBackend
 from django.contrib.auth.middleware import RemoteUserMiddleware
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
 from rest_framework import authentication, exceptions
 
 REMOTE_EMAIL_META_KEY = "HTTP_REMOTE_EMAIL"
@@ -58,10 +59,8 @@ def remote_name(meta):
     """The `Remote-Name` header, whitespace collapsed. Empty if missing."""
     name = meta.get(REMOTE_NAME_META_KEY) or ""
     # WSGI hands us header bytes decoded as latin-1. Undo that if they were UTF-8.
-    try:
+    with contextlib.suppress(UnicodeError):
         name = name.encode("latin-1").decode("utf-8")
-    except UnicodeError:
-        pass
     return " ".join(name.split())
 
 
