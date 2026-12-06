@@ -3,7 +3,7 @@
 export type LeadUnit = 'days' | 'hours' | 'minutes'
 export type LeadTime = { amount: number; unit: LeadUnit }
 
-export const UNIT_MINUTES: Record<LeadUnit, number> = { days: 24 * 60, hours: 60, minutes: 1 }
+const UNIT_MINUTES: Record<LeadUnit, number> = { days: 24 * 60, hours: 60, minutes: 1 }
 const UNIT_NAMES: Record<LeadUnit, [string, string]> = {
   days: ['dia', 'dias'],
   hours: ['hora', 'horas'],

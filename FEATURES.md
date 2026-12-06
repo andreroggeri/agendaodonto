@@ -34,6 +34,7 @@ One line per item: name, what it does, link. Move items between sections as thei
 - **Feature list**: this file and the rule to keep it updated. ([#274](https://github.com/andreroggeri/agendaodonto/pull/274))
 - **JS lint**: oxlint (type-aware) in messaging; shared base config ready for webapp ([#331](https://github.com/andreroggeri/agendaodonto/issues/331)). ([#330](https://github.com/andreroggeri/agendaodonto/issues/330), PR [#358](https://github.com/andreroggeri/agendaodonto/pull/358))
 - **JS format**: oxfmt, one root config; messaging and webapp formatted and checked in CI. ([#332](https://github.com/andreroggeri/agendaodonto/issues/332)–[#334](https://github.com/andreroggeri/agendaodonto/issues/334), PRs [#364](https://github.com/andreroggeri/agendaodonto/pull/364), [#367](https://github.com/andreroggeri/agendaodonto/pull/367), [#370](https://github.com/andreroggeri/agendaodonto/pull/370))
+- **Dead code checks**: Knip in webapp and messaging CI. ([#328](https://github.com/andreroggeri/agendaodonto/issues/328), PR [#368](https://github.com/andreroggeri/agendaodonto/pull/368))
 
 ## In progress
 
