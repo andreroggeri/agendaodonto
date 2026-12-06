@@ -116,6 +116,7 @@ export const aoVariables: Record<string, string> = {
   '--ao-agenda-list': px(layout.agendaList),
   '--ao-agenda-time': px(layout.agendaTime),
   '--ao-fab': px(layout.fab),
+  '--ao-status-dot': px(layout.statusDot),
 }
 
 export const cssVariablesResolver: CSSVariablesResolver = () => ({
