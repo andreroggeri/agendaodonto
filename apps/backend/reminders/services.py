@@ -87,4 +87,6 @@ def _write(appointment, changes):
         else:
             change.before.due_at = change.due_at
             change.before.status = change.status
-            change.before.save(update_fields=["due_at", "status"])
+            # A new time or status needs a fresh send; let the next sweep queue it again.
+            change.before.queued_at = None
+            change.before.save(update_fields=["due_at", "status", "queued_at"])

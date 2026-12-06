@@ -50,7 +50,8 @@ class Reminder(models.Model):
     rule = models.ForeignKey(ReminderRule, on_delete=models.PROTECT, related_name="reminders")
     due_at = models.DateTimeField(db_index=True)
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.PLANNED)
-    # Filled in by the send job.
+    # Filled in by the send job (reminders.tasks). queued_at: when the sweep last queued it.
+    queued_at = models.DateTimeField(null=True, blank=True, editable=False)
     sent_at = models.DateTimeField(null=True, blank=True)
     detail = models.TextField(blank=True, help_text="Error or note from the last send attempt.")
 

@@ -4,6 +4,10 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, labeled, unlabeled]
 
+permissions:
+  contents: read
+  pull-requests: read
+
 jobs:
   size:
     runs-on: ubuntu-latest
@@ -16,4 +20,14 @@ jobs:
         run: echo "size-exemption label set; not checking size."
       - name: Check size
         if: ${{ !contains(github.event.pull_request.labels.*.name, 'size-exemption') }}
-        run: scripts/pr-size.sh "origin/${{ github.base_ref }}" "${{ github.event.pull_request.head.sha }}"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        # Read the base from the API: for stacked PRs, github.base_ref can be
+        # the stack's trunk (main) instead of the PR's own base branch.
+        run: |
+          base="$(gh api "repos/${{ github.repository }}/pulls/$PR" --jq .base.ref)"
+          git fetch --no-tags origin "$base"
+          echo "Comparing against $base"
+          scripts/pr-size.sh "origin/$base" "$HEAD_SHA"

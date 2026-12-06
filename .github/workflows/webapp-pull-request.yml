@@ -75,3 +75,16 @@ jobs:
           git diff --exit-code -- openapi.yml src/api/generated
           untracked=$(git ls-files --others --exclude-standard -- openapi.yml src/api/generated)
           if [ -n "$untracked" ]; then echo "New generated files not committed:"; echo "$untracked"; exit 1; fi
+
+  # Catches Dockerfile and nginx config breakage before merge. The release workflow pushes the real image.
+  docker:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: apps/webapp
+          push: false
+          cache-from: type=gha,scope=webapp
