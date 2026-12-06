@@ -72,7 +72,8 @@ def delete_rule(rule, now=None):
     """Cancel the rule's unsent Reminders and mark it deleted. Sent Reminders keep it."""
     now = now or timezone.now()
     with transaction.atomic():
-        unsent = [change.before.pk for change in _changes_for_delete(rule, now, lock=True)]
+        changes = _changes_for_delete(rule, now, lock=True)
+        unsent = [change.before.pk for change in changes if change.before is not None]
         Reminder.objects.filter(pk__in=unsent).update(status=ReminderStatus.CANCELLED)
         rule.deleted_at = now
         rule.save(update_fields=["deleted_at"])

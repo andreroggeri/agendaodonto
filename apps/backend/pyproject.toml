@@ -26,10 +26,22 @@ dev = [
     "pytest-django>=4.11",
     "responses>=0.26.3",
     "ruff==0.17.6",
+    "ty>=1.2,<1.3", # minor bumps can add errors: bump on purpose
+    "django-types>=0.25",
+    "celery-types>=0.26",
 ]
 
 [tool.uv]
 package = false
+
+[tool.ty.environment]
+python-version = "3.13"
+
+[tool.ty.src]
+exclude = ["**/migrations/**"]
+
+[tool.ty.analysis]
+return-type-inference = "always"
 
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "config.settings_test"

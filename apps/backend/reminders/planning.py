@@ -5,6 +5,7 @@ returns what should change. The caller writes the changes (see `reminders.servic
 preview, only counts them. Rules are in docs/specs/phase-1.md, "Reminder behaviour".
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Protocol
@@ -37,6 +38,7 @@ class RuleLike(Protocol):
 
 
 class ReminderLike(Protocol):
+    pk: int
     rule_id: int
     due_at: datetime
     status: str
@@ -58,7 +60,7 @@ class ReminderChange:
 def plan_reminders(
     appointment: AppointmentLike,
     rules: list[RuleLike],
-    reminders: list[ReminderLike],
+    reminders: Sequence[ReminderLike],
     now: datetime,
 ) -> list[ReminderChange]:
     """The changes that bring the Appointment's Reminders for `rules` in line with it.

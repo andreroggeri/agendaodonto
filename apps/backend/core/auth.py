@@ -43,7 +43,7 @@ def get_or_create_user(email):
         validate_email(email)
     except ValidationError:
         return None
-    if len(email) > max_length:
+    if max_length is not None and len(email) > max_length:
         return None
     user, created = User.objects.get_or_create(
         username=email,
@@ -97,7 +97,8 @@ class RemoteEmailAuthentication(authentication.BaseAuthentication):
 class RemoteEmailBackend(RemoteUserBackend):
     """Django admin: log the user in from the `Remote-Email` header."""
 
-    def authenticate(self, request, remote_user):
+    # Django binds credentials by keyword, so `remote_user` replaces the stub's username/password.
+    def authenticate(self, request, remote_user):  # ty: ignore[incompatible-method-override]
         return get_or_create_user(remote_user)
 
     def clean_username(self, username):
