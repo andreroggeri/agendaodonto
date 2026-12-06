@@ -3,19 +3,30 @@
 import os
 from datetime import datetime
 from pathlib import Path
+from typing import TypedDict, Unpack
 
-from django.core.management.base import BaseCommand, CommandError
+from django.core.management.base import BaseCommand, CommandError, CommandParser
 from django.db import connection
 
 from core import legacy_import
 
 
-def default_report_path():
+class SourceOptions(TypedDict):
+    source_url: str
+    skip_dentist_email: list[str]
+
+
+class ImportOptions(SourceOptions):
+    report: str | None
+    interactive: bool
+
+
+def default_report_path() -> str:
     # Outside the repo on purpose: the report holds patient data.
     return f"/tmp/agendaodonto-legacy-import-report-{datetime.now():%Y%m%d-%H%M%S}.md"
 
 
-def add_source_arguments(parser):
+def add_source_arguments(parser: CommandParser) -> None:
     parser.add_argument(
         "--source-url",
         default=os.environ.get(legacy_import.SOURCE_URL_ENV, ""),
@@ -30,7 +41,7 @@ def add_source_arguments(parser):
     )
 
 
-def read_source(options):
+def read_source(options: SourceOptions) -> legacy_import.Source:
     if not options["source_url"]:
         raise CommandError(f"Give --source-url or set {legacy_import.SOURCE_URL_ENV}.")
     try:
@@ -43,7 +54,7 @@ def read_source(options):
 class Command(BaseCommand):
     help = "Wipe and reload Patients, Appointments, Dental plans and Reminder rules from the old database."
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser: CommandParser) -> None:
         add_source_arguments(parser)
         parser.add_argument(
             "--report", default=None, help="Report file. Default: /tmp/agendaodonto-legacy-import-report-<time>.md"
@@ -52,7 +63,7 @@ class Command(BaseCommand):
             "--noinput", "--no-input", action="store_false", dest="interactive", help="Do not ask to confirm the wipe."
         )
 
-    def handle(self, *args, **options):
+    def handle(self, *args: str, **options: Unpack[ImportOptions]) -> None:
         if not options["skip_dentist_email"]:
             self.stderr.write(self.style.WARNING("No --skip-dentist-email: the test Dentist's data will be imported."))
         if options["interactive"]:

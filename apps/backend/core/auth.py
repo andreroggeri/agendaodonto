@@ -15,20 +15,23 @@ import hmac
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.contrib.auth.backends import RemoteUserBackend
 from django.contrib.auth.middleware import RemoteUserMiddleware
+from django.http import HttpRequest
 from rest_framework import authentication, exceptions
+from rest_framework.request import Request
 
 REMOTE_EMAIL_META_KEY = "HTTP_REMOTE_EMAIL"
 
 
-def normalize_email(email):
+def normalize_email(email: str | None) -> str:
     return (email or "").strip().lower()
 
 
-def get_or_create_user(email):
+def get_or_create_user(email: str | None) -> AbstractUser | None:
     """Return the active user for `email`, creating it on first use. None if invalid."""
     email = normalize_email(email)
     User = get_user_model()
@@ -52,7 +55,7 @@ def get_or_create_user(email):
 class RemoteEmailAuthentication(authentication.BaseAuthentication):
     """DRF: authenticate the user from the `Remote-Email` header."""
 
-    def authenticate(self, request):
+    def authenticate(self, request: Request) -> tuple[AbstractUser, None] | None:
         email = normalize_email(request.META.get(REMOTE_EMAIL_META_KEY))
         if not email:
             return None  # 401
@@ -61,7 +64,7 @@ class RemoteEmailAuthentication(authentication.BaseAuthentication):
             raise exceptions.PermissionDenied("Invalid or deactivated user.")
         return (user, None)
 
-    def authenticate_header(self, request):
+    def authenticate_header(self, request: Request) -> str:
         return "Remote-Email"
 
 
@@ -69,10 +72,12 @@ class RemoteEmailBackend(RemoteUserBackend):
     """Django admin: log the user in from the `Remote-Email` header."""
 
     # Django binds credentials by keyword, so `remote_user` replaces the stub's username/password.
-    def authenticate(self, request, remote_user):  # ty: ignore[incompatible-method-override]
+    def authenticate(  # ty: ignore[incompatible-method-override]
+        self, request: HttpRequest | None, remote_user: str
+    ) -> AbstractUser | None:
         return get_or_create_user(remote_user)
 
-    def clean_username(self, username):
+    def clean_username(self, username: str) -> str:
         return normalize_email(username)
 
 
@@ -89,7 +94,7 @@ class ServiceUser:
     is_superuser = False
     pk = None
 
-    def __str__(self):
+    def __str__(self) -> str:
         return "messaging-service"
 
 
@@ -98,7 +103,7 @@ class ServiceTokenAuthentication(authentication.BaseAuthentication):
 
     keyword = b"bearer"
 
-    def authenticate(self, request):
+    def authenticate(self, request: Request) -> tuple[ServiceUser, None] | None:
         parts = authentication.get_authorization_header(request).split()
         if not parts or parts[0].lower() != self.keyword:
             return None  # 401
@@ -107,5 +112,5 @@ class ServiceTokenAuthentication(authentication.BaseAuthentication):
             raise exceptions.AuthenticationFailed("Invalid service token.")
         return (ServiceUser(), None)
 
-    def authenticate_header(self, request):
+    def authenticate_header(self, request: Request) -> str:
         return "Bearer"
