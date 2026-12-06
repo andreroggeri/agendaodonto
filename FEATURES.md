@@ -44,6 +44,7 @@ One line per item: name, what it does, link. Move items between sections as thei
 - **Security scanning**: CodeQL default setup. ([#355](https://github.com/andreroggeri/agendaodonto/pull/355))
 - **Dependabot for every app**: weekly updates for messaging, webapp (npm), backend (uv) and GitHub Actions; dev tools grouped into one PR per app. (Refs [#317](https://github.com/andreroggeri/agendaodonto/issues/317))
 - **Messaging runs as non-root**: the messaging container runs as the `node` user, not root. ([#346](https://github.com/andreroggeri/agendaodonto/issues/346))
+- **Signed-in User's name**: the header shows the User's name from tinyauth's `Remote-Name` (email if none). ([#353](https://github.com/andreroggeri/agendaodonto/pull/353))
 
 ## Planned
 
