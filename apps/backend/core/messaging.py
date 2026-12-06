@@ -1,0 +1,117 @@
+"""HTTP client for the messaging service (apps/messaging).
+
+Messaging checks `Authorization: Bearer <MESSAGING_TOKEN>` on every call.
+
+Errors:
+- `MessagingUnavailable`: worth retrying later. Network errors, timeouts, 5xx, and a send
+  for the same reference that is still running (409).
+- `MessagingMaybeSent`: the send timed out on messaging's side (504). Final: messaging
+  will not send that reference again, and the message may already have been delivered.
+- `MessagingError` (the base class): retrying won't help, e.g. a bad token (401) or a
+  request messaging rejects (400).
+"""
+
+from dataclasses import dataclass
+from enum import StrEnum
+
+import requests
+from django.conf import settings
+
+# (connect, read) in seconds. Messaging gives up on a send after 20 s, so wait a bit longer.
+SEND_TIMEOUT = (5, 25)
+SESSION_TIMEOUT = (5, 10)
+
+
+class MessagingError(Exception):
+    """Messaging refused the call or answered something unexpected. Retrying won't help."""
+
+
+class MessagingUnavailable(MessagingError):
+    """Messaging could not be reached or failed for now. Retry later."""
+
+
+class MessagingMaybeSent(MessagingError):
+    """The send timed out; the message may have been delivered. Do not retry."""
+
+
+class SendStatus(StrEnum):
+    SENT = "sent"
+    NO_WHATSAPP = "no_whatsapp"
+
+
+@dataclass(frozen=True)
+class SendResult:
+    status: SendStatus
+    # WhatsApp message id, only when sent.
+    message_id: str | None = None
+
+
+def _call(method, path, *, timeout, json=None, maybe_sent_on_504=False):
+    try:
+        response = requests.request(
+            method,
+            f"{settings.MESSAGING_URL}{path}",
+            json=json,
+            headers={"Authorization": f"Bearer {settings.MESSAGING_TOKEN}"},
+            timeout=timeout,
+        )
+    except requests.RequestException as exc:
+        raise MessagingUnavailable(f"{method} {path}: {exc}") from exc
+    if maybe_sent_on_504 and response.status_code == 504:
+        raise MessagingMaybeSent(f"{method} {path}: send timed out, the message may have been delivered")
+    if response.status_code >= 500:
+        raise MessagingUnavailable(f"{method} {path}: {response.status_code} {response.text[:200]}")
+    return response
+
+
+def _body(response):
+    try:
+        return response.json()
+    except ValueError as exc:
+        raise MessagingError(f"{response.request.method} {response.request.path_url}: body is not JSON") from exc
+
+
+def _ok(response):
+    if response.status_code != 200:
+        raise MessagingError(
+            f"{response.request.method} {response.request.path_url}: "
+            f"{response.status_code} {response.text[:200]}"
+        )
+    return _body(response)
+
+
+def send_message(phone, text, reference):
+    """Send `text` to `phone` (E.164, e.g. "+5511999999999").
+
+    `reference` identifies this send (e.g. "reminder-42"). Messaging sends each reference at
+    most once and returns the first result for repeats, so retrying with the same one is safe.
+    """
+    response = _call(
+        "POST",
+        "/messages",
+        timeout=SEND_TIMEOUT,
+        json={"phone": phone, "message": text, "reference": reference},
+        maybe_sent_on_504=True,
+    )
+    if response.status_code == 200:
+        return SendResult(SendStatus.SENT, _body(response).get("messageId"))
+    if response.status_code == 422:
+        return SendResult(SendStatus.NO_WHATSAPP)
+    if response.status_code == 409:
+        raise MessagingUnavailable(f"POST /messages: reference {reference} is still being sent")
+    raise MessagingError(f"POST /messages: {response.status_code} {response.text[:200]}")
+
+
+def session_status():
+    """WhatsApp session: {"state": "connecting" | "qr" | "connected", "phone": str | None}."""
+    return _ok(_call("GET", "/session/status", timeout=SESSION_TIMEOUT))
+
+
+def session_qr():
+    """Current pairing QR code as a string, or None when there is none."""
+    return _ok(_call("GET", "/session/qr", timeout=SESSION_TIMEOUT)).get("qr")
+
+
+def session_logout():
+    """Unpair WhatsApp. Messaging then starts a new pairing."""
+    _ok(_call("POST", "/session/logout", timeout=SESSION_TIMEOUT))

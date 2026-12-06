@@ -27,18 +27,18 @@ One line per item: name, what it does, link. Move items between sections as thei
 - **Agenda on phone**: week strip, day list and timetable. ([#221](https://github.com/andreroggeri/agendaodonto/issues/221), PRs [#260](https://github.com/andreroggeri/agendaodonto/pull/260), [#263](https://github.com/andreroggeri/agendaodonto/pull/263))
 - **Messaging service**: old chatbot removed; send, receive and store messages; WhatsApp session API; wired into Docker and CI. ([#224](https://github.com/andreroggeri/agendaodonto/issues/224), PRs [#264](https://github.com/andreroggeri/agendaodonto/pull/264)–[#269](https://github.com/andreroggeri/agendaodonto/pull/269))
 - **Legacy import tooling**: `import_legacy`, report, `verify_legacy_import`. Not yet run to matching counts against the prod copy. ([#227](https://github.com/andreroggeri/agendaodonto/issues/227), PRs [#261](https://github.com/andreroggeri/agendaodonto/pull/261), [#262](https://github.com/andreroggeri/agendaodonto/pull/262))
+- **WhatsApp session in Postgres**: messaging keeps the WhatsApp login in its database, not on a volume. ([#283](https://github.com/andreroggeri/agendaodonto/pull/283))
 - **Feature list**: this file and the rule to keep it updated. ([#274](https://github.com/andreroggeri/agendaodonto/pull/274))
 
 ## In progress
 
-- **WhatsApp session in Postgres**: messaging keeps the WhatsApp login in its database, not on a volume. Re-lands [#272](https://github.com/andreroggeri/agendaodonto/pull/272), which was merged into a branch after that branch had already gone to `main`.
+- **Reminder sending**: Celery beat every 5 minutes, retries, result stored on each Reminder. ([#226](https://github.com/andreroggeri/agendaodonto/issues/226), PR [#284](https://github.com/andreroggeri/agendaodonto/pull/284))
 
 ## Planned
 
 Rest of Phase 1.
 
 - **WhatsApp page**: session status, QR code to pair, disconnect, banner when the session drops. ([#225](https://github.com/andreroggeri/agendaodonto/issues/225))
-- **Reminder sending**: Celery beat every 5 minutes, retries, result stored on each Reminder. ([#226](https://github.com/andreroggeri/agendaodonto/issues/226))
 - **Helm chart and image builds**. ([#228](https://github.com/andreroggeri/agendaodonto/issues/228))
 - **Infra repo changes**: ArgoCD, tinyauth, tunnel, DNS. ([#229](https://github.com/andreroggeri/agendaodonto/issues/229))
 - **Lockdown, backups, monitoring**: NetworkPolicy, restic to B2, Uptime Kuma. ([#230](https://github.com/andreroggeri/agendaodonto/issues/230))
