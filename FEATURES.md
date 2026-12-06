@@ -35,6 +35,7 @@ One line per item: name, what it does, link. Move items between sections as thei
 - **Feature list**: this file and the rule to keep it updated. ([#274](https://github.com/andreroggeri/agendaodonto/pull/274))
 - **JS lint**: oxlint (type-aware) in messaging; shared base config ready for webapp ([#331](https://github.com/andreroggeri/agendaodonto/issues/331)). ([#330](https://github.com/andreroggeri/agendaodonto/issues/330), PR [#358](https://github.com/andreroggeri/agendaodonto/pull/358))
 - **Git hooks**: Lefthook pre-commit and pre-push, Claude Code lint hook; Ruff and ty on backend files. ([#362](https://github.com/andreroggeri/agendaodonto/pull/362), [#373](https://github.com/andreroggeri/agendaodonto/pull/373))
+- **Dead code checks**: Knip in webapp and messaging CI. ([#328](https://github.com/andreroggeri/agendaodonto/issues/328), PR [#368](https://github.com/andreroggeri/agendaodonto/pull/368))
 
 ## In progress
 
@@ -43,6 +44,8 @@ One line per item: name, what it does, link. Move items between sections as thei
 - **Messaging on Hono**: the messaging HTTP API moves from Express to Hono, same contract, plus an OpenAPI spec at `/openapi.json`. ([#299](https://github.com/andreroggeri/agendaodonto/pull/299))
 - **Security scanning**: CodeQL default setup. ([#355](https://github.com/andreroggeri/agendaodonto/pull/355))
 - **Messaging runs as non-root**: the messaging container runs as the `node` user, not root. ([#346](https://github.com/andreroggeri/agendaodonto/issues/346))
+- **JS format**: oxfmt, one root config; messaging formatted and checked in CI, webapp has the scripts. ([#332](https://github.com/andreroggeri/agendaodonto/issues/332), PR [#364](https://github.com/andreroggeri/agendaodonto/pull/364))
+- **Messaging on TypeScript 7**: `tsc` 7 (same as the type-aware linter); `npm run dev` uses `tsx watch` instead of `ts-node-dev`. ([#335](https://github.com/andreroggeri/agendaodonto/issues/335), PR [#369](https://github.com/andreroggeri/agendaodonto/pull/369))
 
 ## Planned
 

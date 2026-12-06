@@ -8,6 +8,7 @@ on:
     paths:
       - apps/messaging/**
       - oxlint.base.json
+      - .oxfmtrc.json
       - .github/workflows/messaging-pull-request.yml
   push:
     branches:
@@ -15,6 +16,7 @@ on:
     paths:
       - apps/messaging/**
       - oxlint.base.json
+      - .oxfmtrc.json
       - .github/workflows/messaging-pull-request.yml
 
 jobs:
@@ -50,8 +52,12 @@ jobs:
           cache-dependency-path: "**/package-lock.json"
       - name: Install dependencies
         run: npm ci
+      - name: Dead code (Knip)
+        run: npm run knip
       - name: Run linter
         run: npm run lint
+      - name: Check formatting
+        run: npm run format:check
 
   test:
     runs-on: ubuntu-latest
