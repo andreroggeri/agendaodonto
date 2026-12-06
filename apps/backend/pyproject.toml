@@ -18,6 +18,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "deptry>=0.25.1",
     "pytest>=8.3",
     "pytest-django>=4.11",
     "responses>=0.26.3",
@@ -30,3 +31,6 @@ package = false
 DJANGO_SETTINGS_MODULE = "config.settings_test"
 testpaths = ["tests"]
 filterwarnings = ["ignore:No directory at:UserWarning"]
+
+[tool.deptry.per_rule_ignores]
+DEP002 = ["django-cors-headers", "whitenoise", "gunicorn"]

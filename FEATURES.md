@@ -35,6 +35,7 @@ One line per item: name, what it does, link. Move items between sections as thei
 
 ## In progress
 
+- **Dead code checks**: deptry in backend CI flags unused Python dependencies. ([#329](https://github.com/andreroggeri/agendaodonto/issues/329))
 - **Messaging on Hono**: the messaging HTTP API moves from Express to Hono, same contract, plus an OpenAPI spec at `/openapi.json`. ([#299](https://github.com/andreroggeri/agendaodonto/pull/299))
 
 ## Planned
