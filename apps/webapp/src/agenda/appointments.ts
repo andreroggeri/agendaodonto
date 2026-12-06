@@ -29,7 +29,8 @@ export const minutesBetween = (start: Date, end: Date) => Math.round((end.getTim
 export const statusOf = (appointment: Appointment): Status => appointment.status ?? 'pending'
 export const durationOf = (appointment: Appointment) => appointment.duration ?? DEFAULT_DURATION
 export const startOf = (appointment: Appointment) => new Date(appointment.start)
-export const endOf = (appointment: Appointment) => new Date(startOf(appointment).getTime() + durationOf(appointment) * MINUTE)
+export const endOf = (appointment: Appointment) =>
+  new Date(startOf(appointment).getTime() + durationOf(appointment) * MINUTE)
 
 // "09:00"
 export const formatTime = (date: Date) => date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
@@ -52,7 +53,8 @@ export const sameDay = (a: Date, b: Date) =>
   a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
 
 // Local midnight `days` days after `date`'s day.
-export const addDays = (date: Date, days: number) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days)
+export const addDays = (date: Date, days: number) =>
+  new Date(date.getFullYear(), date.getMonth(), date.getDate() + days)
 
 // Sunday to Saturday of the week holding `day`, at local midnight (a pt-BR week starts on Sunday,
 // like the laptop calendar).
