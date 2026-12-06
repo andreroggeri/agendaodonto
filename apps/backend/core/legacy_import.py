@@ -179,7 +179,7 @@ def plan_key(name):
     return (name or "").strip().lower()
 
 
-def build(source):
+def build(source):  # noqa: C901 - one-off import, read top to bottom
     report = Report(
         source_patients=len(source.patients) + source.skipped_patients,
         skipped_patients=source.skipped_patients,
@@ -295,9 +295,11 @@ def _near_duplicates(kept):
             by_phone[(row["phone"], loose_name(row["first_name"]))].append(row)
     lines = []
     for rule, groups in (("same name", by_name), ("same phone and first name", by_phone)):
-        for group in groups.values():
-            if len(group) > 1:
-                lines.append(f"{rule}: " + "; ".join(f"#{r['id']} {r['name']} {r['phone']}" for r in group))
+        lines.extend(
+            f"{rule}: " + "; ".join(f"#{r['id']} {r['name']} {r['phone']}" for r in group)
+            for group in groups.values()
+            if len(group) > 1
+        )
     return lines
 
 

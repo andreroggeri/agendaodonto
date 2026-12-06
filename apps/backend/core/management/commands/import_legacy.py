@@ -1,18 +1,20 @@
 """Wipe and reload Patients, Appointments and Dental plans from the old database. See README.md."""
 
 import os
-from datetime import datetime
+import tempfile
 from pathlib import Path
 
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connection
+from django.utils import timezone
 
 from core import legacy_import
 
 
 def default_report_path():
     # Outside the repo on purpose: the report holds patient data.
-    return f"/tmp/agendaodonto-legacy-import-report-{datetime.now():%Y%m%d-%H%M%S}.md"
+    stamp = f"{timezone.localtime():%Y%m%d-%H%M%S}"
+    return str(Path(tempfile.gettempdir()) / f"agendaodonto-legacy-import-report-{stamp}.md")
 
 
 def add_source_arguments(parser):
