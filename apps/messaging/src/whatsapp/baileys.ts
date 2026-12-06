@@ -85,7 +85,7 @@ export class BaileysWhatsApp implements WhatsApp {
       await socket?.logout();
     } catch (err) {
       logger.warn('Logout call failed, clearing the session anyway', { error: String(err) });
-      socket?.end(undefined);
+      await socket?.end(undefined);
     }
     await this.clearSession();
     await this.start();
