@@ -16,6 +16,26 @@ on:
       - .github/workflows/backend-pull-request.yml
 
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/backend
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.9.22"
+          enable-cache: true
+          cache-dependency-glob: apps/backend/uv.lock
+      - name: Install dev tools
+        run: uv sync --frozen --only-group dev
+      - name: Lint
+        run: uv run --no-sync ruff check --output-format github .
+      - name: Format check
+        run: uv run --no-sync ruff format --check .
+
   test:
     runs-on: ubuntu-latest
     defaults:

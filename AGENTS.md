@@ -20,3 +20,7 @@ A PR may change at most **500 lines** (added + deleted) and at most **19 files**
 - **Dropping a feature**: move it to "Dropped" with a short reason.
 
 One line per item. Use [`GLOSSARY.md`](GLOSSARY.md) terms. Never put patient data in it.
+
+## Backend lint and format
+
+Before committing backend changes, run `uv run ruff format . && uv run ruff check --fix .` in `apps/backend`. Use `uv run ruff`, not `uvx ruff`, so you get the version pinned in `uv.lock`.
