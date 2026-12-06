@@ -40,6 +40,10 @@ exclude = ["**/migrations/**"]
 
 [tool.ty.analysis]
 return-type-inference = "always"
+strict-generic-narrowing = true
+
+[tool.ty.rules]
+missing-type-argument = "error"
 
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "config.settings_test"

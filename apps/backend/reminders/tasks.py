@@ -52,7 +52,7 @@ def send_due_reminders() -> int:
 
 
 @shared_task(bind=True, max_retries=MAX_RETRIES)
-def send_reminder(self: Task, reminder_id: int) -> str | None:
+def send_reminder(self: Task[[int], str | None], reminder_id: int) -> str | None:
     """Send one Reminder and record the result. Retries while messaging is unavailable."""
     with transaction.atomic():
         reminder = (
