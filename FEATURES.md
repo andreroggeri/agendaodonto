@@ -33,7 +33,7 @@ One line per item: name, what it does, link. Move items between sections as thei
 - **Helm chart and image builds**: generic chart in `deploy/` (web, worker, beat, messaging, webapp, two CNPG DBs, Redis); each merge to `main` builds multi-arch images and publishes a dated release (`YYYY-MM-DD.N`). ([#228](https://github.com/andreroggeri/agendaodonto/issues/228), PRs [#285](https://github.com/andreroggeri/agendaodonto/pull/285), [#288](https://github.com/andreroggeri/agendaodonto/pull/288), [#289](https://github.com/andreroggeri/agendaodonto/pull/289))
 - **Feature list**: this file and the rule to keep it updated. ([#274](https://github.com/andreroggeri/agendaodonto/pull/274))
 - **JS lint**: oxlint (type-aware) in messaging; shared base config ready for webapp ([#331](https://github.com/andreroggeri/agendaodonto/issues/331)). ([#330](https://github.com/andreroggeri/agendaodonto/issues/330), PR [#358](https://github.com/andreroggeri/agendaodonto/pull/358))
-- **JS format**: oxfmt, one root config; messaging and webapp formatted and checked in CI. ([#332](https://github.com/andreroggeri/agendaodonto/issues/332)–[#334](https://github.com/andreroggeri/agendaodonto/issues/334), PRs [#364](https://github.com/andreroggeri/agendaodonto/pull/364), [#367](https://github.com/andreroggeri/agendaodonto/pull/367), PR_SELF)
+- **JS format**: oxfmt, one root config; messaging and webapp formatted and checked in CI. ([#332](https://github.com/andreroggeri/agendaodonto/issues/332)–[#334](https://github.com/andreroggeri/agendaodonto/issues/334), PRs [#364](https://github.com/andreroggeri/agendaodonto/pull/364), [#367](https://github.com/andreroggeri/agendaodonto/pull/367), [#370](https://github.com/andreroggeri/agendaodonto/pull/370))
 
 ## In progress
 
