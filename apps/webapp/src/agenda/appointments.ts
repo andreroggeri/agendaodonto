@@ -52,7 +52,8 @@ export const sameDay = (a: Date, b: Date) =>
   a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
 
 // Local midnight `days` days after `date`'s day.
-export const addDays = (date: Date, days: number) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days)
+export const addDays = (date: Date, days: number) =>
+  new Date(date.getFullYear(), date.getMonth(), date.getDate() + days)
 
 // Sunday to Saturday of the week holding `day`, at local midnight (a pt-BR week starts on Sunday,
 // like the laptop calendar).

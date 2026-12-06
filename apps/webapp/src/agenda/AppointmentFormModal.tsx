@@ -3,7 +3,11 @@ import { useForm } from '@mantine/form'
 import { useDebouncedValue, useMediaQuery } from '@mantine/hooks'
 import { keepPreviousData } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
-import { useApiAppointmentsCreate, useApiAppointmentsPartialUpdate, useApiPatientsList } from '../api/generated/endpoints'
+import {
+  useApiAppointmentsCreate,
+  useApiAppointmentsPartialUpdate,
+  useApiPatientsList,
+} from '../api/generated/endpoints'
 import type { Appointment, AppointmentRequest } from '../api/generated/model'
 import { useApiSubmit } from '../api/use-api-submit'
 import { FormError } from '../components/FormError'
@@ -26,7 +30,13 @@ export function AppointmentFormModal({ target, onClose }: { target: AppointmentF
   if (target !== null && target !== shown) setShown(target)
   const editing = shown !== null && isExisting(shown)
   return (
-    <Modal opened={target !== null} onClose={onClose} title={editing ? 'Editar consulta' : 'Nova consulta'} fullScreen={phone} centered>
+    <Modal
+      opened={target !== null}
+      onClose={onClose}
+      title={editing ? 'Editar consulta' : 'Nova consulta'}
+      fullScreen={phone}
+      centered
+    >
       {shown !== null && (
         <AppointmentForm
           key={editing ? shown.id : shown.start.getTime()}
@@ -155,7 +165,11 @@ function PatientPicker({ initial, value, onChange, error }: PickerProps) {
     { query: { placeholderData: keepPreviousData } },
   )
 
-  const found = (patients.data?.results ?? []).map((p) => ({ value: String(p.id), label: p.name, phone: formatPhone(p.phone) }))
+  const found = (patients.data?.results ?? []).map((p) => ({
+    value: String(p.id),
+    label: p.name,
+    phone: formatPhone(p.phone),
+  }))
   const options = chosen && !found.some((o) => o.value === chosen.value) ? [chosen, ...found] : found
   const phones = new Map(options.map((o) => [o.value, o.phone]))
 

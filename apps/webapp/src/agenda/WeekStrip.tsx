@@ -41,7 +41,13 @@ export function WeekStrip({ days, selected, today, appointments, onSelect, onWee
   return (
     // A <fieldset> is for form controls and brings its own border and padding.
     // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
-    <div className={classes.strip} role="group" aria-label="Dias da semana" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+    <div
+      className={classes.strip}
+      role="group"
+      aria-label="Dias da semana"
+      onTouchStart={onTouchStart}
+      onTouchEnd={onTouchEnd}
+    >
       {shown.map((day) => {
         const count = appointments ? countOn(appointments, day) : null
         const countText = count === null ? 'carregando' : count === 1 ? '1 consulta' : `${count} consultas`
@@ -54,7 +60,9 @@ export function WeekStrip({ days, selected, today, appointments, onSelect, onWee
             aria-label={`${day.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}, ${countText}`}
             onClick={() => onSelect(day)}
           >
-            <span className={classes.stripWeekday}>{day.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')}</span>
+            <span className={classes.stripWeekday}>
+              {day.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')}
+            </span>
             <span className={`${classes.stripDate} ao-num`}>{day.getDate()}</span>
             <span className={`${classes.stripCount} ao-num`}>{count ? count : '–'}</span>
           </UnstyledButton>

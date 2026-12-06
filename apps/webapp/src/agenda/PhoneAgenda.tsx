@@ -35,7 +35,10 @@ export function PhoneAgenda({ now, onCreate, onEdit }: Props) {
   const pick = (next: Date) => setPicked(sameDay(next, today) ? null : next)
   const [view, setView] = useState<View>('list')
   const days = weekDays(day)
-  const week = useApiAppointmentsList({ start__gte: days[0].toISOString(), start__lt: addDays(days[0], 7).toISOString() })
+  const week = useApiAppointmentsList({
+    start__gte: days[0].toISOString(),
+    start__lt: addDays(days[0], 7).toISOString(),
+  })
   const isToday = sameDay(day, now)
   const moveWeek = (weeks: number) => pick(addDays(day, 7 * weeks))
   const weekday = day.toLocaleDateString('pt-BR', { weekday: 'long' })
@@ -88,7 +91,12 @@ export function PhoneAgenda({ now, onCreate, onEdit }: Props) {
       ) : week.isError ? (
         <LoadError what="as consultas da semana" retrying={week.isFetching} onRetry={() => void week.refetch()} />
       ) : (
-        <DayList appointments={week.data.filter((a) => sameDay(startOf(a), day))} now={isToday ? now : undefined} busy={week.isFetching} onEdit={onEdit} />
+        <DayList
+          appointments={week.data.filter((a) => sameDay(startOf(a), day))}
+          now={isToday ? now : undefined}
+          busy={week.isFetching}
+          onEdit={onEdit}
+        />
       )}
 
       <UnstyledButton className={classes.fab} aria-label="Nova consulta" onClick={() => onCreate(newStart)}>
@@ -98,7 +106,12 @@ export function PhoneAgenda({ now, onCreate, onEdit }: Props) {
   )
 }
 
-type DayListProps = { appointments: Appointment[]; now?: Date; busy: boolean; onEdit: (appointment: Appointment) => void }
+type DayListProps = {
+  appointments: Appointment[]
+  now?: Date
+  busy: boolean
+  onEdit: (appointment: Appointment) => void
+}
 
 function DayList({ appointments, now, busy, onEdit }: DayListProps) {
   if (appointments.length === 0) {
@@ -111,7 +124,16 @@ function DayList({ appointments, now, busy, onEdit }: DayListProps) {
       </div>
     )
   }
-  return <DayCards appointments={appointments} now={now} label="Consultas do dia" busy={busy} onEdit={onEdit} contact={ContactButtons} />
+  return (
+    <DayCards
+      appointments={appointments}
+      now={now}
+      label="Consultas do dia"
+      busy={busy}
+      onEdit={onEdit}
+      contact={ContactButtons}
+    />
+  )
 }
 
 // Ligar and WhatsApp. A phone that isn't E.164 (a raw imported number) gets no links, since they
@@ -130,7 +152,13 @@ function ContactButtons(appointment: Appointment) {
   const name = appointment.patient_name
   return (
     <div className={classes.contact}>
-      <Button component="a" href={links.call} variant="light" leftSection={<Phone size={iconSize.sm} aria-hidden />} aria-label={`Ligar para ${name}`}>
+      <Button
+        component="a"
+        href={links.call}
+        variant="light"
+        leftSection={<Phone size={iconSize.sm} aria-hidden />}
+        aria-label={`Ligar para ${name}`}
+      >
         Ligar
       </Button>
       <Button
