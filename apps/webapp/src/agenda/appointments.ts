@@ -14,7 +14,7 @@ export const STATUS_LABEL: Record<Status, string> = {
 }
 
 // The fixed status colors from DESIGN.md.
-export const STATUS_COLORS = {
+const STATUS_COLORS = {
   pending: statusTokens.pending,
   confirmed: statusTokens.confirmed,
   no_show: statusTokens.noShow,
@@ -29,7 +29,7 @@ export const minutesBetween = (start: Date, end: Date) => Math.round((end.getTim
 export const statusOf = (appointment: Appointment): Status => appointment.status ?? 'pending'
 export const durationOf = (appointment: Appointment) => appointment.duration ?? DEFAULT_DURATION
 export const startOf = (appointment: Appointment) => new Date(appointment.start)
-export const endOf = (appointment: Appointment) => new Date(startOf(appointment).getTime() + durationOf(appointment) * MINUTE)
+const endOf = (appointment: Appointment) => new Date(startOf(appointment).getTime() + durationOf(appointment) * MINUTE)
 
 // "09:00"
 export const formatTime = (date: Date) => date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
@@ -89,7 +89,7 @@ export function toCalendarEvent(appointment: Appointment, cancelledClass?: strin
 }
 
 // What the calendar shows by default (DESIGN.md: 07:00–20:00, Sundays hidden).
-export const CALENDAR_HOURS = { first: 7, last: 20 }
+const CALENDAR_HOURS = { first: 7, last: 20 }
 const SUNDAY = 0
 const HOUR = 60 * MINUTE
 const hhmm = (hour: number) => `${String(hour).padStart(2, '0')}:00:00`
