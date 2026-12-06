@@ -32,7 +32,7 @@ One line per item: name, what it does, link. Move items between sections as thei
 - **WhatsApp page**: session status, QR code to pair, disconnect, banner when the session drops. ([#225](https://github.com/andreroggeri/agendaodonto/issues/225), PRs [#286](https://github.com/andreroggeri/agendaodonto/pull/286), [#290](https://github.com/andreroggeri/agendaodonto/pull/290))
 - **Helm chart and image builds**: generic chart in `deploy/` (web, worker, beat, messaging, webapp, two CNPG DBs, Redis); each merge to `main` builds multi-arch images and publishes a dated release (`YYYY-MM-DD.N`). ([#228](https://github.com/andreroggeri/agendaodonto/issues/228), PRs [#285](https://github.com/andreroggeri/agendaodonto/pull/285), [#288](https://github.com/andreroggeri/agendaodonto/pull/288), [#289](https://github.com/andreroggeri/agendaodonto/pull/289))
 - **Feature list**: this file and the rule to keep it updated. ([#274](https://github.com/andreroggeri/agendaodonto/pull/274))
-- **Git hooks**: Lefthook pre-commit and pre-push, Claude Code lint hook. ([#362](https://github.com/andreroggeri/agendaodonto/pull/362))
+- **Git hooks**: Lefthook pre-commit and pre-push, Claude Code lint hook; Ruff and ty on backend files. ([#362](https://github.com/andreroggeri/agendaodonto/pull/362), [#PRNUM](https://github.com/andreroggeri/agendaodonto/pull/PRNUM))
 
 ## In progress
 
