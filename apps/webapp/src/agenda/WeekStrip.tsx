@@ -39,10 +39,10 @@ export function WeekStrip({ days, selected, today, appointments, onSelect, onWee
   }
 
   return (
-    // A <fieldset> is for form controls and brings its own border and padding.
-    // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
     <div
       className={classes.strip}
+      // A <fieldset> is for form controls and brings its own border and padding.
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
       role="group"
       aria-label="Dias da semana"
       onTouchStart={onTouchStart}
