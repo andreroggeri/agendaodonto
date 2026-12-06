@@ -8,7 +8,7 @@ class DentalPlanSerializer(serializers.ModelSerializer):
         model = DentalPlan
         fields = ["id", "name"]
 
-    def validate_name(self, name):
+    def validate_name(self, name: str) -> str:
         # The database constraint ignores case, which DRF's own unique check cannot express.
         others = DentalPlan.objects.filter(name__iexact=name)
         if self.instance is not None:
