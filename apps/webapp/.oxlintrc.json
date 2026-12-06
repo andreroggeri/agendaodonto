@@ -1,0 +1,6 @@
+{
+  "extends": ["../../oxlint.base.json"],
+  "plugins": ["typescript", "unicorn", "oxc", "import", "promise", "react", "jsx-a11y"],
+  "options": { "typeAware": true },
+  "ignorePatterns": ["src/api/generated/**", "src/routeTree.gen.ts"]
+}

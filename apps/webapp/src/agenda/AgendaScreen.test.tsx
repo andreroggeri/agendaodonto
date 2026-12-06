@@ -18,11 +18,43 @@ const at = (hour: number, minute = 0, day = 2) => new Date(2026, 11, day, hour, 
 const NOW = at(10)
 
 const PATIENTS: Patient[] = [
-  { id: 1, name: 'Paciente Alfa', phone: '+5511911110001', sex: 'F', dental_plan: null, dental_plan_name: null, card_number: '' },
-  { id: 2, name: 'Paciente Beta', phone: '+5511911110002', sex: 'M', dental_plan: null, dental_plan_name: null, card_number: '' },
-  { id: 3, name: 'Paciente Gama', phone: '+5511911110003', sex: 'F', dental_plan: 1, dental_plan_name: 'Plano Teste', card_number: '' },
+  {
+    id: 1,
+    name: 'Paciente Alfa',
+    phone: '+5511911110001',
+    sex: 'F',
+    dental_plan: null,
+    dental_plan_name: null,
+    card_number: '',
+  },
+  {
+    id: 2,
+    name: 'Paciente Beta',
+    phone: '+5511911110002',
+    sex: 'M',
+    dental_plan: null,
+    dental_plan_name: null,
+    card_number: '',
+  },
+  {
+    id: 3,
+    name: 'Paciente Gama',
+    phone: '+5511911110003',
+    sex: 'F',
+    dental_plan: 1,
+    dental_plan_name: 'Plano Teste',
+    card_number: '',
+  },
   // An imported phone that could not be read as E.164.
-  { id: 4, name: 'Paciente Delta', phone: '1234-5678', sex: 'M', dental_plan: null, dental_plan_name: null, card_number: '' },
+  {
+    id: 4,
+    name: 'Paciente Delta',
+    phone: '1234-5678',
+    sex: 'M',
+    dental_plan: null,
+    dental_plan_name: null,
+    card_number: '',
+  },
 ]
 
 const appointment = (id: number, patientId: number, start: Date, extra: Partial<Appointment> = {}): Appointment => {
@@ -93,7 +125,10 @@ function serveAgenda(initial: Appointment[], { failSave }: { failSave?: { status
         received.updated.push({ id, body })
         const failed = failure()
         if (failed) return failed
-        const updated = withPatient(body, appointments.find((a) => a.id === id))
+        const updated = withPatient(
+          body,
+          appointments.find((a) => a.id === id),
+        )
         appointments = appointments.map((a) => (a.id === id ? updated : a))
         return HttpResponse.json(updated)
       },
@@ -203,7 +238,6 @@ describe('Agenda, today cards', () => {
 
     expect(await screen.findByText('Não foi possível mudar o status. Tente de novo.')).toBeInTheDocument()
   })
-
 })
 
 describe('Agenda, week calendar', () => {
@@ -291,7 +325,11 @@ describe('Agenda, Appointment form', () => {
     await userEvent.type(await screen.findByRole('combobox', { name: 'Paciente' }), 'gam')
 
     await waitFor(() => expect(received.patientSearches).toContain('gam'))
-    await waitFor(() => expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([expect.stringContaining('Paciente Gama')]))
+    await waitFor(() =>
+      expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
+        expect.stringContaining('Paciente Gama'),
+      ]),
+    )
   })
 
   it('asks for a Patient before saving', async () => {
@@ -373,7 +411,9 @@ describe('Agenda, Appointment form', () => {
 
   it('shows other server errors on the form', async () => {
     mockScreen('laptop')
-    serveAgenda([appointment(1, 1, at(11))], { failSave: { status: 400, body: { non_field_errors: ['Horário indisponível.'] } } })
+    serveAgenda([appointment(1, 1, at(11))], {
+      failSave: { status: 400, body: { non_field_errors: ['Horário indisponível.'] } },
+    })
     renderApp()
 
     const [card] = await todayCards()
@@ -509,7 +549,10 @@ describe('Agenda, phone', () => {
     renderApp()
 
     const [alfa, delta] = await dayCards()
-    expect(within(alfa).getByRole('link', { name: 'Ligar para Paciente Alfa' })).toHaveAttribute('href', 'tel:+5511911110001')
+    expect(within(alfa).getByRole('link', { name: 'Ligar para Paciente Alfa' })).toHaveAttribute(
+      'href',
+      'tel:+5511911110001',
+    )
     expect(within(alfa).getByRole('link', { name: 'WhatsApp de Paciente Alfa' })).toHaveAttribute(
       'href',
       'https://wa.me/5511911110001',

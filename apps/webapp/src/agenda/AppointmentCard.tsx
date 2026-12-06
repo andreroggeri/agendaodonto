@@ -34,7 +34,12 @@ export function AppointmentCard({ appointment, next = false, saving, onStatus, o
   const name = appointment.patient_name
 
   return (
-    <article className={classes.card} data-next={next || undefined} data-status={status} aria-label={`${time}, ${name}`}>
+    <article
+      className={classes.card}
+      data-next={next || undefined}
+      data-status={status}
+      aria-label={`${time}, ${name}`}
+    >
       <div className={classes.cardTop}>
         {!next && (
           <div className={classes.time}>
