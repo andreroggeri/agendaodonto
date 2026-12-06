@@ -90,7 +90,7 @@ Open PR #299 replaces Express with Hono and adds `hono`, `@hono/node-server`, `@
 | License | ISC | MIT |
 | Age, stars | Since Oct 2022, 12.8k ([repo](https://github.com/webpro-nl/knip)) | Since Mar 2026, 5.5k ([repo](https://github.com/fallow-rs/fallow)) |
 | Scope | Unused files, exports, types, deps, binaries; cycles ([help output](https://knip.dev/reference/cli)) | Same, plus duplication, complexity, architecture rules, feature flags, security candidates, mutation tests ([docs](https://fallow.tools/docs/)) |
-| Unused class members | Not in v6 (removed for now, [v6 announcement](https://knip.dev/blog)) | Yes (gave false positives here) |
+| Unused class members | Dropped in v6, no plan announced to bring it back ([post](https://knip.dev/blog/knip-v6)) | Yes (gave false positives here) |
 | Plugins | 224 ([list](https://knip.dev/reference/plugins)) | "over 100 frameworks" (npm description) |
 | Auto-fix | `knip --fix` | `fallow fix` |
 | False positives on our code | 1 (`uv` binary) | 2 kinds (Orval config, class methods) |
@@ -213,6 +213,5 @@ Add `deptry` to the `dev` dependency group, then in `backend-pull-request.yml` a
 ## Not verified
 
 - Knip's `@knip/mcp` tool list. Its docs describe the purpose, not the tools.
-- Whether Knip v6 will bring back unused class members, and when.
 - Fallow on a larger codebase. Our apps are too small to show speed differences.
 - Python alternatives beyond vulture and deptry (for example Skylos). I tried Skylos briefly; it did not produce output and I did not dig further.
