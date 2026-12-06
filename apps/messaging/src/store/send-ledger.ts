@@ -1,6 +1,6 @@
 import { OutgoingMessage, Prisma, PrismaClient } from '@prisma/client';
 
-export type FailReason = 'not_connected' | 'send_error' | 'timeout';
+type FailReason = 'not_connected' | 'send_error' | 'timeout';
 
 export type SendResult =
   | { status: 'sent'; messageId: string }
@@ -18,7 +18,7 @@ const RETRYABLE: FailReason[] = ['not_connected', 'send_error'];
  * An in_progress row older than this is given up on (restart mid-send, or the result could not be stored).
  * Well above the 20s send timeout. It becomes failed/timeout: final, maybe sent.
  */
-export const STALE_IN_PROGRESS_MS = 10 * 60_000;
+const STALE_IN_PROGRESS_MS = 10 * 60_000;
 
 function toEntry(row: OutgoingMessage): LedgerEntry {
   switch (row.status) {
