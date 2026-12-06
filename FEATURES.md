@@ -35,7 +35,7 @@ One line per item: name, what it does, link. Move items between sections as thei
 
 ## In progress
 
-- _None right now._
+- **Messaging on Hono**: the messaging HTTP API moves from Express to Hono, same contract, plus an OpenAPI spec at `/openapi.json`. ([#299](https://github.com/andreroggeri/agendaodonto/pull/299))
 
 ## Planned
 

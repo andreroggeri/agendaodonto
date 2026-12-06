@@ -1,6 +1,8 @@
-import express, { NextFunction, Request, Response } from 'express';
+import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
+import { bodyLimit } from 'hono/body-limit';
+import { HTTPException } from 'hono/http-exception';
 import logger from '../logging';
-import { Claim, FailReason, LedgerEntry, SendLedger, SendResult } from '../store/send-ledger';
+import { Claim, LedgerEntry, SendLedger, SendResult } from '../store/send-ledger';
 import { WhatsApp } from '../whatsapp/types';
 import { requireToken } from './auth';
 import { normalizePhone } from './phone';
@@ -25,23 +27,93 @@ async function withTimeout<T>(promise: Promise<T>, ms: number, onTimeout: () => 
   }
 }
 
-const FAILED_STATUS: Record<FailReason, number> = { not_connected: 503, send_error: 502, timeout: 504 };
-
-/** Same status code for the first answer and for every repeat of the same reference. */
-function respond(res: Response, entry: LedgerEntry) {
-  switch (entry.status) {
-    case 'sent':
-      return res.status(200).json({ status: 'sent', messageId: entry.messageId });
-    case 'no_whatsapp':
-      return res.status(422).json({ status: 'no_whatsapp' });
-    case 'in_progress':
-      return res.status(409).json({ status: 'in_progress' });
-    case 'failed':
-      return res.status(FAILED_STATUS[entry.reason]).json({ status: 'failed', reason: entry.reason });
-  }
-}
-
 const MAX_REFERENCE_LENGTH = 100;
+/** Same as express.json()'s default limit. */
+const MAX_BODY_BYTES = 100 * 1024;
+
+const INVALID_REQUEST = {
+  error: 'invalid_request',
+  detail: `phone (E.164, starting with +), message (non-empty string) and reference (non-empty string, at most ${MAX_REFERENCE_LENGTH} characters) are required`,
+};
+
+const nonBlank = (s: string) => s.trim().length > 0;
+
+const SendRequest = z
+  .object({
+    phone: z.string().refine((p) => normalizePhone(p) !== null, 'E.164, starting with +'),
+    message: z.string().refine(nonBlank, 'must not be blank'),
+    reference: z.string().max(MAX_REFERENCE_LENGTH).refine(nonBlank, 'must not be blank'),
+  })
+  .openapi('SendRequest', {
+    example: { phone: '+55 11 90000-0000', message: 'Olá', reference: 'appointment-1-reminder' },
+  });
+
+const ErrorBody = z.object({ error: z.string(), detail: z.string().optional() }).openapi('Error');
+const FailedBody = z.object({
+  status: z.literal('failed'),
+  reason: z.enum(['not_connected', 'send_error', 'timeout']),
+});
+const json = <T extends z.ZodTypeAny>(schema: T, description: string) => ({
+  description,
+  content: { 'application/json': { schema } },
+});
+const unauthorized = json(ErrorBody, 'Missing or wrong token');
+const security = [{ bearer: [] }];
+
+const sendRoute = createRoute({
+  method: 'post',
+  path: '/messages',
+  security,
+  request: { body: { required: true, content: { 'application/json': { schema: SendRequest } } } },
+  responses: {
+    200: json(z.object({ status: z.literal('sent'), messageId: z.string() }), 'Sent'),
+    400: json(ErrorBody, 'Invalid request'),
+    401: unauthorized,
+    409: json(z.object({ status: z.literal('in_progress') }), 'The same reference is still being sent'),
+    422: json(z.object({ status: z.literal('no_whatsapp') }), 'The number is not on WhatsApp'),
+    500: json(ErrorBody, 'The send ledger is unavailable'),
+    502: json(FailedBody, 'WhatsApp failed to send (reason send_error)'),
+    503: json(FailedBody, 'The WhatsApp session is not connected (reason not_connected)'),
+    504: json(FailedBody, 'WhatsApp did not answer in time (reason timeout)'),
+  },
+});
+
+const statusRoute = createRoute({
+  method: 'get',
+  path: '/session/status',
+  security,
+  responses: {
+    200: json(
+      z.object({ state: z.enum(['connecting', 'qr', 'connected']), phone: z.string().nullable() }),
+      'Session status',
+    ),
+    401: unauthorized,
+  },
+});
+
+const qrRoute = createRoute({
+  method: 'get',
+  path: '/session/qr',
+  security,
+  responses: { 200: json(z.object({ qr: z.string().nullable() }), 'Current QR code, if any'), 401: unauthorized },
+});
+
+const logoutRoute = createRoute({
+  method: 'post',
+  path: '/session/logout',
+  security,
+  responses: {
+    200: json(z.object({ status: z.literal('logged_out') }), 'Logged out'),
+    401: unauthorized,
+    500: json(ErrorBody, 'Logout failed'),
+  },
+});
+
+const healthRoute = createRoute({
+  method: 'get',
+  path: '/health',
+  responses: { 200: json(z.object({ ok: z.literal(true) }), 'Alive') },
+});
 
 interface Options {
   whatsapp: WhatsApp;
@@ -51,13 +123,29 @@ interface Options {
 }
 
 export function buildApp({ whatsapp, ledger, token, sendTimeoutMs = DEFAULT_SEND_TIMEOUT_MS }: Options) {
-  const app = express();
+  const app = new OpenAPIHono({
+    defaultHook: (result, c) => {
+      if (!result.success) {
+        return c.json(INVALID_REQUEST, 400);
+      }
+    },
+  });
 
-  app.get('/health', (_req, res) => res.json({ ok: true }));
+  app.openAPIRegistry.registerComponent('securitySchemes', 'bearer', { type: 'http', scheme: 'bearer' });
+
+  // Public routes, registered before the token check.
+  app.openapi(healthRoute, (c) => c.json({ ok: true as const }, 200));
+  app.doc31('/openapi.json', { openapi: '3.1.0', info: { title: 'Agenda Odonto messaging', version: '1.0.0' } });
 
   // Token first, so unauthenticated callers never get their body parsed.
-  app.use(requireToken(token));
-  app.use(express.json());
+  app.use('*', requireToken(token));
+  app.use(
+    '/messages',
+    bodyLimit({
+      maxSize: MAX_BODY_BYTES,
+      onError: (c) => c.json({ error: 'invalid_request', detail: 'body is too large' }, 413),
+    }),
+  );
 
   /** Looks up and sends; never throws. */
   async function attempt(phone: string, message: string): Promise<SendResult> {
@@ -80,76 +168,87 @@ export function buildApp({ whatsapp, ledger, token, sendTimeoutMs = DEFAULT_SEND
     }
   }
 
-  app.post('/messages', async (req, res) => {
-    const phone = normalizePhone(req.body?.phone);
-    const message: unknown = req.body?.message;
-    const reference: unknown = req.body?.reference;
-    if (
-      !phone ||
-      typeof message !== 'string' ||
-      !message.trim() ||
-      typeof reference !== 'string' ||
-      !reference.trim() ||
-      reference.length > MAX_REFERENCE_LENGTH
-    ) {
-      return res.status(400).json({
-        error: 'invalid_request',
-        detail: `phone (E.164, starting with +), message (non-empty string) and reference (non-empty string, at most ${MAX_REFERENCE_LENGTH} characters) are required`,
-      });
-    }
-
+  /** Runs the send flow and returns the ledger entry to answer with. */
+  async function send(phone: string, message: string, reference: string): Promise<LedgerEntry | null> {
     let claim: Claim;
     try {
       claim = await ledger.claim(reference, phone);
     } catch (err) {
       logger.error('Failed to claim reference', { reference, error: String(err) });
-      return res.status(500).json({ error: 'store_unavailable' });
+      return null;
     }
-    if (!claim.claimed) return respond(res, claim.existing);
+    if (!claim.claimed) return claim.existing;
 
     if (whatsapp.status().state !== 'connected') {
       const result: SendResult = { status: 'failed', reason: 'not_connected' };
       await finish(reference, result);
-      return respond(res, result);
+      return result;
     }
 
     let timedOut = false;
     // Keeps running after a timeout, so the final result is still recorded.
     const recorded = attempt(phone, message).then(async (result) => {
-      const final: SendResult = timedOut && result.status === 'failed' ? { status: 'failed', reason: 'timeout' } : result;
+      const final: SendResult =
+        timedOut && result.status === 'failed' ? { status: 'failed', reason: 'timeout' } : result;
       await finish(reference, final);
       return final;
     });
 
     try {
-      return respond(res, await withTimeout(recorded, sendTimeoutMs, () => (timedOut = true)));
+      return await withTimeout(recorded, sendTimeoutMs, () => (timedOut = true));
     } catch (err) {
       logger.error('Sending timed out', { reference, timeoutMs: sendTimeoutMs });
-      return respond(res, { status: 'failed', reason: 'timeout' });
+      return { status: 'failed', reason: 'timeout' };
+    }
+  }
+
+  app.openapi(sendRoute, async (c) => {
+    const { phone, message, reference } = c.req.valid('json');
+    const entry = await send(normalizePhone(phone) as string, message, reference);
+    if (!entry) return c.json({ error: 'store_unavailable' }, 500);
+    // Same status code for the first answer and for every repeat of the same reference.
+    switch (entry.status) {
+      case 'sent':
+        return c.json({ status: 'sent' as const, messageId: entry.messageId }, 200);
+      case 'no_whatsapp':
+        return c.json({ status: 'no_whatsapp' as const }, 422);
+      case 'in_progress':
+        return c.json({ status: 'in_progress' as const }, 409);
+    }
+    const failed = { status: 'failed' as const, reason: entry.reason };
+    switch (entry.reason) {
+      case 'not_connected':
+        return c.json(failed, 503);
+      case 'send_error':
+        return c.json(failed, 502);
+      case 'timeout':
+        return c.json(failed, 504);
     }
   });
 
-  app.get('/session/status', (_req, res) => res.json(whatsapp.status()));
+  app.openapi(statusRoute, (c) => c.json(whatsapp.status(), 200));
 
-  app.get('/session/qr', (_req, res) => res.json({ qr: whatsapp.qr() }));
+  app.openapi(qrRoute, (c) => c.json({ qr: whatsapp.qr() }, 200));
 
-  app.post('/session/logout', async (_req, res) => {
+  app.openapi(logoutRoute, async (c) => {
     try {
       await whatsapp.logout();
-      res.json({ status: 'logged_out' });
+      return c.json({ status: 'logged_out' as const }, 200);
     } catch (err) {
       logger.error('Logout failed', { error: String(err) });
-      res.status(500).json({ error: 'logout_failed' });
+      return c.json({ error: 'logout_failed' }, 500);
     }
   });
 
-  // Malformed JSON bodies.
-  app.use((err: { type?: string }, _req: Request, res: Response, next: NextFunction) => {
-    if (err.type === 'entity.parse.failed') {
-      res.status(400).json({ error: 'invalid_request', detail: 'body is not valid JSON' });
-      return;
+  app.onError((err, c) => {
+    if (err instanceof HTTPException) {
+      // Thrown by the body validator. Express answered both with 400.
+      if (err.status === 400) return c.json({ error: 'invalid_request', detail: 'body is not valid JSON' }, 400);
+      if (err.status === 415) return c.json(INVALID_REQUEST, 400);
+      return err.getResponse();
     }
-    next(err);
+    logger.error('Unhandled error', { error: String(err) });
+    return c.json({ error: 'internal_error' }, 500);
   });
 
   return app;

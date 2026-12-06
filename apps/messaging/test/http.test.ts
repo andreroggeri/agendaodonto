@@ -1,7 +1,5 @@
-import { AddressInfo } from 'net';
-import { Server } from 'http';
 import { PrismaClient } from '@prisma/client';
-import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/http/app';
 import { SendLedger } from '../src/store/send-ledger';
 import { FakeWhatsApp } from './fake-whatsapp';
@@ -20,13 +18,12 @@ let refCounter = 0;
 let reference: string;
 
 let whatsapp: FakeWhatsApp;
-let server: Server;
-let baseUrl: string;
+let app: ReturnType<typeof buildApp>;
 
 async function callRaw(path: string, body: string, token: string | null) {
   const headers: Record<string, string> = { 'content-type': 'application/json' };
   if (token !== null) headers.authorization = `Bearer ${token}`;
-  const res = await fetch(`${baseUrl}${path}`, { method: 'POST', headers, body });
+  const res = await app.request(path, { method: 'POST', headers, body });
   return { status: res.status, body: await res.json() };
 }
 
@@ -34,7 +31,7 @@ async function call(method: string, path: string, opts: { token?: string | null;
   const headers: Record<string, string> = { 'content-type': 'application/json' };
   const token = opts.token === undefined ? TOKEN : opts.token;
   if (token !== null) headers.authorization = `Bearer ${token}`;
-  const res = await fetch(`${baseUrl}${path}`, {
+  const res = await app.request(path, {
     method,
     headers,
     body: opts.body === undefined || method === 'GET' ? undefined : JSON.stringify(opts.body),
@@ -46,13 +43,7 @@ beforeEach(async () => {
   whatsapp = new FakeWhatsApp();
   whatsapp.accounts.set(PHONE_DIGITS, JID);
   reference = `${REF_PREFIX}${++refCounter}`;
-  server = buildApp({ whatsapp, ledger: new SendLedger(db), token: TOKEN, sendTimeoutMs: 100 }).listen(0);
-  await new Promise((resolve) => server.once('listening', resolve));
-  baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-});
-
-afterEach(async () => {
-  await new Promise((resolve) => server.close(resolve));
+  app = buildApp({ whatsapp, ledger: new SendLedger(db), token: TOKEN, sendTimeoutMs: 100 });
 });
 
 afterAll(async () => {
@@ -122,6 +113,17 @@ describe('POST /messages validation', () => {
   it('returns JSON 400 for malformed JSON', async () => {
     const res = await callRaw('/messages', '{not json', TOKEN);
     expect(res).toEqual({ status: 400, body: { error: 'invalid_request', detail: 'body is not valid JSON' } });
+  });
+
+  it('returns JSON 400 when the body is not sent as JSON', async () => {
+    const res = await app.request('/messages', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'text/plain' },
+      body: JSON.stringify({ phone: PHONE, message: 'Olá', reference }),
+    });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe('invalid_request');
+    expect(whatsapp.sent).toEqual([]);
   });
 
   it.each([
@@ -316,5 +318,19 @@ describe('session endpoints', () => {
     const res = await call('POST', '/session/logout');
     expect(res).toEqual({ status: 200, body: { status: 'logged_out' } });
     expect(whatsapp.loggedOut).toBe(true);
+  });
+});
+
+describe('GET /openapi.json', () => {
+  it('serves the spec without a token', async () => {
+    const res = await call('GET', '/openapi.json', { token: null });
+    expect(res.status).toBe(200);
+    expect(Object.keys(res.body.paths).sort()).toEqual([
+      '/health',
+      '/messages',
+      '/session/logout',
+      '/session/qr',
+      '/session/status',
+    ]);
   });
 });

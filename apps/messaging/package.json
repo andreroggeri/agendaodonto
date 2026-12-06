@@ -19,22 +19,24 @@
     "agendaodonto",
     "whatsapp"
   ],
-  "author": "Andr\u00e9 Roggeri Campos",
+  "author": "André Roggeri Campos",
   "license": "MIT",
   "bugs": {
     "url": "https://github.com/andreroggeri/agendaodonto/issues"
   },
   "homepage": "https://github.com/andreroggeri/agendaodonto#readme",
   "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "@hono/zod-openapi": "^1.6.4",
     "@prisma/client": "^5.4.2",
     "@whiskeysockets/baileys": "^6.7.24",
     "dotenv": "^16.0.3",
-    "express": "^4.22.3",
+    "hono": "^4.13.23",
     "pino": "^9.14.0",
-    "winston": "^3.10.0"
+    "winston": "^3.10.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/express": "^4.17.14",
     "@types/node": "^22.10.0",
     "@typescript-eslint/eslint-plugin": "^5.41.0",
     "eslint": "^8.35.0",
@@ -45,7 +47,7 @@
     "long": "^5.3.2",
     "prisma": "^5.4.2",
     "ts-node-dev": "^2.0.0",
-    "typescript": "^4.9.5",
+    "typescript": "^5.9.3",
     "vitest": "^4.1.12"
   }
 }
