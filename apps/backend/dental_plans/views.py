@@ -1,5 +1,6 @@
 from django.db.models import ProtectedError
 from rest_framework import status, viewsets
+from rest_framework.request import Request
 from rest_framework.response import Response
 
 from .models import DentalPlan
@@ -10,7 +11,7 @@ class DentalPlanViewSet(viewsets.ModelViewSet):
     queryset = DentalPlan.objects.all()
     serializer_class = DentalPlanSerializer
 
-    def destroy(self, request, *args, **kwargs):
+    def destroy(self, request: Request, *args: object, **kwargs: object) -> Response:
         plan = self.get_object()
         try:
             plan.delete()

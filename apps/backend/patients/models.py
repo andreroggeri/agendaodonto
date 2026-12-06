@@ -35,5 +35,5 @@ class Patient(models.Model):
     class Meta:
         ordering = [Lower("name"), "id"]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return self.name
