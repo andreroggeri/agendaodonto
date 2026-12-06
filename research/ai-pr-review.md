@@ -78,7 +78,7 @@ For a public repo none of this changes much: the code is already public.
 
 Independent numbers are thin. Vendor-run benchmarks disagree:
 
-- [Augment's benchmark](https://www.augmentcode.com/blog/we-benchmarked-7-ai-code-review-tools-on-real-world-prs-here-are-the-results) (June 2026): CodeRabbit ~35% precision, ~45% recall. In plain words: about 2 of 3 comments are not real bugs.
+- [Augment's benchmark](https://www.augmentcode.com/blog/we-benchmarked-7-ai-code-review-tools-on-real-world-prs-here-are-the-results) (Dec 2025, updated June 2026): CodeRabbit 36% precision, 43% recall. In plain words: about 2 of 3 comments are not real bugs.
 - [Martian Code Review Bench](https://www.coderabbit.ai/blog/coderabbit-tops-martian-code-review-benchmark) (Feb 2026): CodeRabbit claimed the top F1 at 51.2%. Later snapshots put other tools ahead ([The New Stack](https://thenewstack.io/github-reviewbench-code-review/)).
 
 So expect noise. The knobs that matter ([configuration reference](https://docs.coderabbit.ai/reference/configuration)):
