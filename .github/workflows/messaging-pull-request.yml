@@ -24,9 +24,9 @@ jobs:
       run:
         working-directory: apps/messaging
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: "npm"
@@ -41,9 +41,9 @@ jobs:
       run:
         working-directory: apps/messaging
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: "npm"
@@ -79,7 +79,7 @@ jobs:
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/messaging
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Find the PR's base
@@ -94,7 +94,7 @@ jobs:
           git fetch --no-tags origin "$base"
           echo "base=$base" >> "$GITHUB_ENV"
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: "npm"
@@ -107,7 +107,7 @@ jobs:
         run: npm test -- --coverage
       - name: Set up uv
         if: github.event_name == 'pull_request'
-        uses: astral-sh/setup-uv@v6
+        uses: astral-sh/setup-uv@v7
         with:
           version: "0.9.22"
       # Report-only for now: prints coverage of the lines this PR changes, never fails the job.
@@ -121,13 +121,13 @@ jobs:
       run:
         working-directory: apps/messaging
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
       - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
+        uses: docker/setup-qemu-action@v4
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
       - name: Docker build
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v7
         with:
           context: ./apps/messaging
           push: false
