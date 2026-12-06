@@ -48,7 +48,9 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         add_source_arguments(parser)
         parser.add_argument(
-            "--report", default=None, help="Report file. Default: /tmp/agendaodonto-legacy-import-report-<time>.md"
+            "--report",
+            default=None,
+            help="Report file. Default: agendaodonto-legacy-import-report-<time>.md in the system temp folder.",
         )
         parser.add_argument(
             "--noinput", "--no-input", action="store_false", dest="interactive", help="Do not ask to confirm the wipe."
