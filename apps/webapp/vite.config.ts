@@ -8,12 +8,13 @@ import { coverageConfigDefaults } from 'vitest/config'
 const apiTarget = process.env.API_PROXY_TARGET ?? 'http://localhost:8000'
 // Stands in for tinyauth in dev. Any email works; the backend creates the user on first request.
 const devRemoteEmail = process.env.DEV_REMOTE_EMAIL ?? 'dentist@example.com'
+const devRemoteName = process.env.DEV_REMOTE_NAME ?? 'Dentista'
 
 export default defineConfig({
   plugins: [tanstackRouter({ target: 'react', autoCodeSplitting: true }), react()],
   server: {
     proxy: {
-      '/api': { target: apiTarget, changeOrigin: true, headers: { 'Remote-Email': devRemoteEmail } },
+      '/api': { target: apiTarget, changeOrigin: true, headers: { 'Remote-Email': devRemoteEmail, 'Remote-Name': devRemoteName } },
     },
   },
   test: {

@@ -1,6 +1,7 @@
 import { useMediaQuery } from '@mantine/hooks'
 import { Link } from '@tanstack/react-router'
 import { useLayoutEffect, type ReactNode } from 'react'
+import { useApiMeRetrieve } from '../api/generated/endpoints'
 import { iconSize, media } from '../tokens'
 import { SessionBanner } from '../whatsapp/SessionBanner'
 import { NAV_ITEMS } from './nav'
@@ -36,6 +37,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               ))}
             </nav>
           )}
+          {!phone && <SignedInUser />}
         </div>
       </header>
 
@@ -58,4 +60,11 @@ export function AppShell({ children }: { children: ReactNode }) {
       )}
     </div>
   )
+}
+
+// Who is signed in, from tinyauth. The name when Pocket ID has one, else the email.
+function SignedInUser() {
+  const me = useApiMeRetrieve()
+  if (!me.data) return null
+  return <span className={classes.user}>{me.data.name || me.data.email}</span>
 }

@@ -1,14 +1,15 @@
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
-import type { WhatsAppStatus } from '../api/generated/model'
+import type { Me, WhatsAppStatus } from '../api/generated/model'
 
 // One MSW server for every test. Requests leave through the real fetcher and are answered here.
 // Tests add handlers with `server.use(http.get('/api/...', () => HttpResponse.json(...)))`;
 // they are dropped after each test. A request with no handler fails the test (see setup.ts).
 //
-// The one default: the app shell asks for the WhatsApp status on every screen. Connected means
-// no banner; WhatsApp and banner tests override it.
+// The defaults: the app shell asks for the WhatsApp status and the signed-in user on every screen.
+// Connected means no banner; WhatsApp and banner tests override it.
 export const server = setupServer(
+  http.get('/api/me/', () => HttpResponse.json<Me>({ email: 'dentist@example.com', name: '' })),
   http.get('/api/whatsapp/status/', () =>
     HttpResponse.json<WhatsAppStatus>({ state: 'connected', phone: '5511912345678' }),
   ),
