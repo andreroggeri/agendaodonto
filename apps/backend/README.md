@@ -7,8 +7,8 @@ Django API for Agenda Odonto. Local setup is in `docker-compose.yml` at the repo
 A one-off load of the old system's database into this one. Code: `core/legacy_import.py`.
 
 **Never commit or post patient data.** That covers the dump, the restored database and the
-import report. The report goes to `/tmp` by default and `*legacy-import-report*` is git-ignored as
-a safety net.
+import report. The report goes to the system temp folder by default and `*legacy-import-report*`
+is git-ignored as a safety net.
 
 ### What it does
 
