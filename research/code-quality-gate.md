@@ -106,7 +106,7 @@ What each app needs (same for Sonar, Codecov, Qlty or diff-cover):
 | App | Add | Report | Sonar property |
 |---|---|---|---|
 | backend | `pytest-cov` dev dependency; run `pytest --cov --cov-report=xml`; set `relative_files = true` under `[tool.coverage.run]` | `coverage.xml` (Cobertura) | `sonar.python.coverage.reportPaths` |
-| webapp | `@vitest/coverage-v8`; `test.coverage: { provider: 'v8', reporter: ['lcov','text'] }` | `coverage/lcov.info` | `sonar.javascript.lcov.reportPaths` |
+| webapp | `@vitest/coverage-v8`; `test.coverage: { provider: 'v8', reporter: ['lcov','json','text'] }` | `coverage/lcov.info` (+ `coverage-final.json` for Fallow) | `sonar.javascript.lcov.reportPaths` |
 | messaging | same as webapp | `coverage/lcov.info` | same |
 
 Sources: [Sonar docs: Python coverage](https://docs.sonarsource.com/sonarqube-cloud/enriching/test-coverage/python-test-coverage), [Sonar docs: JS/TS coverage](https://docs.sonarsource.com/sonarqube-cloud/enriching/test-coverage/javascript-typescript-test-coverage), [Vitest coverage docs](https://vitest.dev/guide/coverage).
@@ -178,7 +178,7 @@ Fallow config, per TS app (`.fallowrc.json`):
 ```json
 {
   "rules": { "introduced-clone-group": "error" },
-  "health": { "maxCognitive": 15, "maxCrap": 1000 },
+  "health": { "maxCognitive": 15, "maxCrap": 0 },
   "ignorePatterns": ["src/api/generated/**", "src/routeTree.gen.ts"]
 }
 ```
@@ -187,7 +187,7 @@ I checked this on a throwaway clone with Fallow 3.53.0. I copied `AppointmentFor
 
 - Without the rule, `--only dupes` reports "3 clone groups (warn)" and **exits 0**. New copies do not fail by default.
 - With `introduced-clone-group: error`, `--only dupes` fails: "✗ duplication: 2 clone groups", exit 1. `--only health` on the same change passes.
-- Without coverage, Fallow guesses a "CRAP" risk score and fails small new components on it (a 9-complexity component scored 72, limit 30). `maxCrap: 1000` turns that off. Once coverage exists, pass `--coverage coverage/coverage-final.json` and use the default 30 instead.
+- Without coverage, Fallow guesses a "CRAP" risk score and fails small new components on it (a 9-complexity component scored 72, limit 30). `maxCrap: 0` turns that check off (per Fallow's config schema). Once coverage exists, pass `--coverage coverage/coverage-final.json` and use the default 30 instead.
 
 Why these numbers:
 
@@ -205,23 +205,30 @@ Why these numbers:
 - uses: actions/checkout@v4
   with: { fetch-depth: 0 }
 - name: Find the PR's base
+  if: github.event_name == 'pull_request'
   env: { GH_TOKEN: "${{ github.token }}", PR: "${{ github.event.pull_request.number }}" }
   run: |
     base="$(gh api "repos/${{ github.repository }}/pulls/$PR" --jq .base.ref)"
     git fetch --no-tags origin "$base"
     echo "base=$base" >> "$GITHUB_ENV"
+- name: Coverage on changed lines
+  if: github.event_name == 'pull_request'
+  # backend: coverage.xml; webapp and messaging: coverage/lcov.info
+  run: diff-cover coverage.xml --compare-branch="origin/$base" --fail-under=80
 ```
+
+The app workflows also run on push to `main`, where there is no PR number. Both steps need `if: github.event_name == 'pull_request'`, or the base lookup fails and every merge to `main` goes red.
 
 ## 9. Rollout
 
 Each step is a small PR under the size cap.
 
-1. **Coverage reports.** Add `pytest-cov` (backend) and `@vitest/coverage-v8` (webapp, messaging); make CI write `coverage.xml` / `lcov.info`. No gate yet.
-2. **Run on every PR.** Drop `branches: [main]` from the `pull_request` trigger of the three app workflows. Add the diff-cover step after tests, comparing against the PR's real base, report-only (`|| true`).
+1. **Coverage reports.** Add `pytest-cov` (backend) and `@vitest/coverage-v8` (webapp, messaging); make CI write `coverage.xml` (backend) and, for Vitest, both the `lcov` and `json` reporters (`lcov.info` for diff-cover, `coverage-final.json` for Fallow's `--coverage`). No gate yet.
+2. **Run on every PR.** Drop `branches: [main]` from the `pull_request` trigger of the three app workflows. Add the diff-cover step after tests, comparing against the PR's real base, report-only (`|| true`). Guard the base lookup and diff-cover with `if: github.event_name == 'pull_request'`, since these workflows also run on push to `main`.
 3. **New `quality.yml` workflow** on all PRs: jscpd, complexipy (with snapshot), Fallow audit (`--only health,dupes`) for webapp and messaging. Failing.
 4. **Turn the coverage gate on** (remove `|| true`). Make all checks required in branch protection (André does this).
 5. **Document** the four commands in AGENTS.md so agents run them before opening a PR. Update FEATURES.md in the same PR.
-6. **Later, optional:** refactor `legacy_import.build` and `RuleForm`, then drop the snapshot. Once coverage exists, give Fallow `--coverage` and remove `maxCrap: 1000`.
+6. **Later, optional:** refactor `legacy_import.build` and `RuleForm`, then drop the snapshot. Once coverage exists, give Fallow `--coverage` and remove `maxCrap: 0`.
 
 ## Open questions
 
