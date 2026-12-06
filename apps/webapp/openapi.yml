@@ -780,8 +780,12 @@ components:
         email:
           type: string
           format: email
+        name:
+          type: string
+          description: Display name from tinyauth. Empty if unknown.
       required:
       - email
+      - name
     MessagingError:
       type: object
       properties:
