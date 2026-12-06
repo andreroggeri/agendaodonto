@@ -2,6 +2,7 @@ import { useMediaQuery } from '@mantine/hooks'
 import { Link } from '@tanstack/react-router'
 import { useLayoutEffect, type ReactNode } from 'react'
 import { iconSize, media } from '../tokens'
+import { SessionBanner } from '../whatsapp/SessionBanner'
 import { NAV_ITEMS } from './nav'
 import classes from './AppShell.module.css'
 
@@ -33,7 +34,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <main className={classes.main}>{children}</main>
+      <main className={classes.main}>
+        <SessionBanner />
+        {children}
+      </main>
 
       {phone && (
         <nav aria-label="Abas" className={classes.tabBar}>

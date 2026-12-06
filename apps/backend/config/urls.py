@@ -2,11 +2,14 @@ from django.contrib import admin
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView
 
-from core import views
+from core import views, whatsapp
 
 api_patterns = [
     path("me/", views.MeView.as_view(), name="me"),
     path("schema/", SpectacularAPIView.as_view(), name="schema"),
+    path("whatsapp/status/", whatsapp.WhatsAppStatusView.as_view(), name="whatsapp-status"),
+    path("whatsapp/qr/", whatsapp.WhatsAppQrView.as_view(), name="whatsapp-qr"),
+    path("whatsapp/logout/", whatsapp.WhatsAppLogoutView.as_view(), name="whatsapp-logout"),
     path("", include("dental_plans.urls")),
     path("", include("patients.urls")),
     path("", include("appointments.urls")),
