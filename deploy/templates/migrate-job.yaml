@@ -1,0 +1,34 @@
+{{- $labels := dict "root" . "component" "migrate" -}}
+# Runs Django migrations before new pods start. ArgoCD maps these Helm hooks to PreSync.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "agendaodonto.fullname" . }}-migrate
+  labels:
+    {{- include "agendaodonto.labels" $labels | nindent 4 }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      labels:
+        {{- include "agendaodonto.selectorLabels" $labels | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      containers:
+        - name: migrate
+          image: {{ include "agendaodonto.backendImage" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["python", "manage.py", "migrate", "--noinput"]
+          env:
+            {{- include "agendaodonto.backendEnv" . | nindent 12 }}
+          resources:
+            {{- toYaml .Values.backend.web.resources | nindent 12 }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

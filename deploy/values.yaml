@@ -1,0 +1,73 @@
+image:
+  # One tag for every image. CI rewrites this key on every merge to main.
+  tag: sha-0000000
+  pullPolicy: IfNotPresent
+  backend: ghcr.io/andreroggeri/agendaodonto-backend
+  messaging: ghcr.io/andreroggeri/agendaodonto-messaging
+
+nameOverride: ""
+fullnameOverride: ""
+
+hosts:
+  webapp: agendaodonto.com
+  api: api.agendaodonto.com
+
+# Secret with keys django-secret-key, service-token, messaging-token.
+appSecret: agendaodonto-secrets
+
+database:
+  # App DB (Django). The secret holds username and password.
+  app:
+    host: app-db-rw
+    name: agendaodonto
+    secret: app-db-app
+  # Messaging DB. The secret holds the full connection string under "uri".
+  messaging:
+    secret: messaging-db-app
+
+# Celery broker.
+redisUrl: redis://redis:6379/0
+
+backend:
+  # Extra env for web, worker, beat and the migration job.
+  env: []
+  web:
+    replicas: 1
+    resources:
+      requests:
+        cpu: 50m
+        memory: 256Mi
+      limits:
+        memory: 512Mi
+  worker:
+    concurrency: 2
+    resources:
+      requests:
+        cpu: 50m
+        memory: 256Mi
+      limits:
+        memory: 512Mi
+  beat:
+    resources:
+      requests:
+        cpu: 10m
+        memory: 128Mi
+      limits:
+        memory: 256Mi
+
+messaging:
+  env: []
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+
+ingress:
+  enabled: true
+  className: traefik
+  annotations: {}
+
+# Applied to every pod. Pin to the home nodes once they have a label.
+nodeSelector: {}
