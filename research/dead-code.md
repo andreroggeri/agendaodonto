@@ -178,7 +178,7 @@ Pinning Knip as a dev dependency keeps CI and local runs on the same version.
 
 ### CI step
 
-Add to the existing lint job in `webapp-pull-request.yml` and `messaging-pull-request.yml`, after `npm ci`:
+Add to the `check` job in `webapp-pull-request.yml` (after the Lint step) and to the `lint` job in `messaging-pull-request.yml` (after `npm ci`):
 
 ```yaml
       - name: Dead code (Knip)
