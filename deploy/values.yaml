@@ -29,9 +29,10 @@ database:
 # In-chart Postgres: CNPG clusters "app-db" and "messaging-db". Needs the CNPG operator.
 # Their "-app" secrets and "app-db-rw" host are what database.* above points at.
 postgres:
-  storageClass: longhorn
-  # Label the volumes for the nightly Longhorn backup.
-  backup: true
+  # Empty: the cluster's default StorageClass.
+  storageClass: ""
+  # Labels CNPG copies onto the pods, Services and volumes it creates.
+  inheritedLabels: {}
   app:
     size: 2Gi
   messaging:
@@ -102,8 +103,9 @@ webapp:
 
 ingress:
   enabled: true
-  className: traefik
+  # Empty: the cluster's default IngressClass.
+  className: ""
   annotations: {}
 
-# Applied to every pod. Pin to the home nodes once they have a label.
+# Applied to every pod.
 nodeSelector: {}

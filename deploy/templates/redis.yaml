@@ -1,5 +1,5 @@
 {{- /* Celery broker only: queued tasks can be lost on restart, so no volume. */ -}}
-{{- /* Plain Deployment, not paperless's Opstree Redis CR: plain helm install needs no Redis operator. */ -}}
+{{- /* A plain Deployment, so the chart needs no Redis operator. */ -}}
 {{- $labels := dict "root" . "component" "redis" -}}
 apiVersion: apps/v1
 kind: Deployment

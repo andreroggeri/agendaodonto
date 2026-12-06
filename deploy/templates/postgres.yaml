@@ -16,12 +16,10 @@ metadata:
     argocd.argoproj.io/sync-wave: "-1"
 spec:
   instances: 1
-  {{- if $pg.backup }}
-  # Puts the database volume in the nightly Longhorn backup group.
+  {{- with $pg.inheritedLabels }}
   inheritedMetadata:
     labels:
-      recurring-job.longhorn.io/source: enabled
-      recurring-job-group.longhorn.io/backup: enabled
+      {{- toYaml . | nindent 6 }}
   {{- end }}
   bootstrap:
     initdb:
