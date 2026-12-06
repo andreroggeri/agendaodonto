@@ -36,6 +36,7 @@ One line per item: name, what it does, link. Move items between sections as thei
 - **JS lint**: oxlint (type-aware) in messaging and webapp, with a shared base config. ([#330](https://github.com/andreroggeri/agendaodonto/issues/330), PR [#358](https://github.com/andreroggeri/agendaodonto/pull/358); [#331](https://github.com/andreroggeri/agendaodonto/issues/331), PR [#366](https://github.com/andreroggeri/agendaodonto/pull/366))
 - **Git hooks**: Lefthook pre-commit and pre-push, Claude Code lint hook; Ruff and ty on backend files. ([#362](https://github.com/andreroggeri/agendaodonto/pull/362), [#373](https://github.com/andreroggeri/agendaodonto/pull/373))
 - **Dead code checks**: Knip in webapp and messaging CI. ([#328](https://github.com/andreroggeri/agendaodonto/issues/328), PR [#368](https://github.com/andreroggeri/agendaodonto/pull/368))
+- **JS format**: oxfmt, one root config; messaging and webapp formatted and checked in CI. ([#332](https://github.com/andreroggeri/agendaodonto/issues/332)–[#334](https://github.com/andreroggeri/agendaodonto/issues/334))
 
 ## In progress
 
@@ -45,7 +46,6 @@ One line per item: name, what it does, link. Move items between sections as thei
 - **Security scanning**: CodeQL default setup. ([#355](https://github.com/andreroggeri/agendaodonto/pull/355))
 - **Dependabot for every app**: weekly updates for messaging, webapp (npm), backend (uv) and GitHub Actions; dev tools grouped into one PR per app. (Refs [#317](https://github.com/andreroggeri/agendaodonto/issues/317))
 - **Messaging runs as non-root**: the messaging container runs as the `node` user, not root. ([#346](https://github.com/andreroggeri/agendaodonto/issues/346))
-- **JS format**: oxfmt, one root config; messaging formatted and checked in CI, webapp has the scripts. ([#332](https://github.com/andreroggeri/agendaodonto/issues/332), PR [#364](https://github.com/andreroggeri/agendaodonto/pull/364))
 - **Messaging on TypeScript 7**: `tsc` 7 (same as the type-aware linter); `npm run dev` uses `tsx watch` instead of `ts-node-dev`. ([#335](https://github.com/andreroggeri/agendaodonto/issues/335), PR [#369](https://github.com/andreroggeri/agendaodonto/pull/369))
 - **Signed-in User's name**: the header shows the User's name from tinyauth's `Remote-Name` (email if none). ([#353](https://github.com/andreroggeri/agendaodonto/pull/353))
 

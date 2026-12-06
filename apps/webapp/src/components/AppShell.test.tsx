@@ -70,7 +70,9 @@ describe('AppShell', () => {
   })
 
   it("shows the signed-in User's name in the header", async () => {
-    server.use(http.get('/api/me/', () => HttpResponse.json<Me>({ email: 'andre@example.com', name: 'Andre Roggeri Campos' })))
+    server.use(
+      http.get('/api/me/', () => HttpResponse.json<Me>({ email: 'andre@example.com', name: 'Andre Roggeri Campos' })),
+    )
     mockScreen('laptop')
     renderApp()
     expect(await screen.findByText('Andre Roggeri Campos')).toBeInTheDocument()
