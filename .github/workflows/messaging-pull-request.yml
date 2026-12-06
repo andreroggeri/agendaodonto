@@ -8,6 +8,7 @@ on:
     paths:
       - apps/messaging/**
       - oxlint.base.json
+      - .oxfmtrc.json
       - .github/workflows/messaging-pull-request.yml
   push:
     branches:
@@ -15,6 +16,7 @@ on:
     paths:
       - apps/messaging/**
       - oxlint.base.json
+      - .oxfmtrc.json
       - .github/workflows/messaging-pull-request.yml
 
 jobs:
@@ -52,6 +54,8 @@ jobs:
         run: npm ci
       - name: Run linter
         run: npm run lint
+      - name: Check formatting
+        run: npm run format:check
 
   test:
     runs-on: ubuntu-latest
