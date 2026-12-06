@@ -7,12 +7,14 @@ on:
       - main
     paths:
       - apps/messaging/**
+      - oxlint.base.json
       - .github/workflows/messaging-pull-request.yml
   push:
     branches:
       - main
     paths:
       - apps/messaging/**
+      - oxlint.base.json
       - .github/workflows/messaging-pull-request.yml
 
 jobs:

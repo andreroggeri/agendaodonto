@@ -73,7 +73,7 @@ describe.skipIf(!process.env.DATABASE_URL)('Postgres auth state (needs DATABASE_
 
     // Postgres rejects a NUL character in JSON, so the second upsert fails.
     const bad = { session: { a: Buffer.from([1]), b: 'nul \u0000 byte', old: null } } as unknown as SignalDataSet;
-    await expect(keys.set(bad)).rejects.toThrow();
+    await expect(keys.set(bad)).rejects.toThrow('unsupported Unicode escape sequence');
 
     const rows = await db.whatsAppAuth.findMany();
     expect(rows.map((r) => r.id)).toEqual(['old']);
