@@ -2,6 +2,7 @@
 import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
+import { coverageConfigDefaults } from 'vitest/config'
 
 // The Django dev server (docker compose or `manage.py runserver`).
 const apiTarget = process.env.API_PROXY_TARGET ?? 'http://localhost:8000'
@@ -26,6 +27,13 @@ export default defineConfig({
     // CI runs in UTC, where local and UTC midnight are the same and such bugs would hide.
     env: { TZ: 'America/Sao_Paulo' },
     // Written only with --coverage (CI). lcov for code quality tools, json for coverage-final.json, text for the log.
-    coverage: { provider: 'v8', reporter: ['lcov', 'json', 'text'] },
+    coverage: {
+      provider: 'v8',
+      reporter: ['lcov', 'json', 'text'],
+      // All of src, so files no test loads still show as uncovered.
+      include: ['src/**'],
+      // Keep Vitest's defaults (test files etc.) and skip generated code and test helpers.
+      exclude: [...coverageConfigDefaults.exclude, 'src/api/generated/**', 'src/routeTree.gen.ts', 'src/test/**'],
+    },
   },
 })

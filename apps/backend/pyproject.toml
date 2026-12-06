@@ -35,3 +35,6 @@ filterwarnings = ["ignore:No directory at:UserWarning"]
 [tool.coverage.run]
 # Paths in coverage.xml relative to apps/backend, so other tools can map them to files.
 relative_files = true
+# Measure every app file, so files no test imports still show as uncovered.
+source = ["."]
+omit = ["tests/*", "*/migrations/*"]
