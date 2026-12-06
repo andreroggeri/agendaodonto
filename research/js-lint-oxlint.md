@@ -10,7 +10,7 @@ Scope: `apps/messaging` and `apps/webapp` on `main` (commit `bddeb01`). Tool ver
 - **Type-aware rules: yes, turn them on in both apps.** 18 of the active rules need type info (e.g. `no-floating-promises`, `no-misused-promises`). oxlint's type-aware mode runs them in 0.13 s on messaging, with the same result as ESLint.
 - **Same findings, much faster.** On `main`, ESLint and oxlint (with the same rules) both report 0 problems in `apps/messaging/src`. Median time: ESLint 1.78 s, oxlint 0.08 s, oxlint type-aware 0.13 s.
 - **Bug found:** `npm run lint` in messaging skips `src/index.ts`, `database.ts`, `logging.ts`, `settings.ts` and all tests (the unquoted glob `src/**/*.ts` only matches one folder level). The move fixes this.
-- **Formatter: oxfmt.** Same output as Prettier and Biome on our code (within 1 file), 5x faster than Prettier, same toolchain and config style as oxlint, and it can migrate the Prettier config. Keep each app's semicolon style for now so the reformat is small (29 files, 433 lines).
+- **Formatter: oxfmt.** Same output as Prettier and Biome on our code (within 1 file), 5x faster than Prettier, same toolchain and config style as oxlint, and it can migrate the Prettier config. Keep each app's semicolon style for now so the reformat is small (30 files, 434 lines). Run it only on code folders (`oxfmt src test`), not the whole app.
 - **TypeScript: separate work.** Open PR #299 already moves messaging to TS 5.9.3. Going to TS 7 needs `ts-node-dev` replaced, because TS 7 has no classic JS API. Do it in its own PR after the lint move.
 - **Migration: 6 small PRs**, all under the 500-line / 19-file cap. Start after #299 merges.
 
@@ -81,7 +81,7 @@ Sanity check that the type-aware rules really run: a scratch file with an un-awa
 
 Proposed config (section 6) on both apps:
 
-- messaging: 4 findings, all in tests (`no-unsafe-optional-chaining` x2, `require-array-sort-compare` x2). Run time 0.19 s for src + test.
+- messaging: 5 findings, all in tests (`no-unsafe-optional-chaining` x2, `require-array-sort-compare` x2, `vitest/require-to-throw-message` x1 at `test/pg-auth-state.test.ts:76`). Run time 0.19 s for src + test.
 - webapp: 7 findings. 3 `jsx-a11y/prefer-tag-over-role`, 2 `no-unnecessary-type-assertion`, 1 `no-misused-spread`, 1 `unbound-method`. Run time 0.39 s.
 
 ## 4. PR #299 (Express to Hono)
@@ -134,7 +134,7 @@ Layout: shared files at the repo root, each app keeps `oxlint`, `oxlint-tsgolint
 
 ```json
 {
-  "$schema": "./apps/messaging/node_modules/oxlint/configuration_schema.json",
+  "$schema": "https://raw.githubusercontent.com/oxc-project/oxc/main/npm/oxlint/configuration_schema.json",
   "plugins": ["typescript", "unicorn", "oxc", "import", "promise"],
   "categories": { "correctness": "error" },
   "rules": {
@@ -187,14 +187,22 @@ Layout: shared files at the repo root, each app keeps `oxlint`, `oxlint-tsgolint
   "singleQuote": true,
   "semi": false,
   "trailingComma": "all",
-  "ignorePatterns": ["apps/webapp/src/api/generated/**", "apps/webapp/src/routeTree.gen.ts"],
+  "sortPackageJson": false,
+  "ignorePatterns": [
+    "apps/webapp/src/api/generated/**",
+    "apps/webapp/src/routeTree.gen.ts",
+    "apps/webapp/openapi.yml",
+    "**/migrations/**"
+  ],
   "overrides": [{ "files": ["apps/messaging/**"], "options": { "semi": true } }]
 }
 ```
 
-Scripts in both apps: `"lint": "oxlint src test"` (webapp: `oxlint src`), `"format": "oxfmt"`, `"format:check": "oxfmt --check"`. CI runs `npm run lint` and `npm run format:check`.
+Scripts: messaging `"lint": "oxlint src test"`, `"format": "oxfmt src test"`, `"format:check": "oxfmt --check src test"`. Webapp: `oxlint src`, `oxfmt src`, `oxfmt --check src`. CI runs `npm run lint` and `npm run format:check`.
 
-Why not port all 140 standard rules: most of the extra "standard" rules are style (29) and pedantic (20) choices. The base keeps oxlint's `correctness` group plus the rules that catch real bugs. This keeps one short config for both apps. Every lint config above was run on `main`; results are in section 3. The oxfmt `ignorePatterns` and `overrides` keys were tested in a scratch repo.
+Scope the format scripts to code folders. Plain `oxfmt --check` also formats YAML, JSON, Markdown, TOML and CSS, and sorts `package.json` keys by default. On `main` it flags 9 files in messaging (adds `README.md`, `docker-compose.yml`, `package.json`, `tsconfig.json`, `prisma/migrations/migration_lock.toml`) and, in webapp, the generated `openapi.yml`, `package.json` and `README.md`. CI would then fail after every `npm run api:schema`. With the scoped scripts, oxfmt flags 4 files in messaging and 26 in webapp (25 `.ts`/`.tsx` plus `src/patients/Patients.module.css`, 1 line). The extra `ignorePatterns` and `sortPackageJson: false` only protect editor format-on-save; they do not stop plain `oxfmt` from flagging READMEs and `tsconfig.json`. Tested in the worktree on `main`.
+
+Why not port all 140 standard rules: most of the extra "standard" rules are style (29) and pedantic (20) choices. The base keeps oxlint's `correctness` group plus the rules that catch real bugs. This keeps one short config for both apps. Every lint config above was run on `main`; results are in section 3. The oxfmt config was tested in the worktree (not committed).
 
 ## 7. TypeScript 4.9 to current
 
@@ -228,11 +236,11 @@ Each PR must stay under 500 changed lines and 19 files (lock files exempt). Esti
 
 | # | PR | Files | Lines (est.) |
 |---|---|---|---|
-| 1 | **messaging: ESLint to oxlint.** Add `oxlint.base.json`, `apps/messaging/.oxlintrc.json`. Add `oxlint` + `oxlint-tsgolint`, remove 6 ESLint packages. Change `lint` script to `oxlint src test`, drop `lint:fix` or make it `oxlint --fix src test`. Delete `.eslintrc.js`. Fix the 4 test findings. Update FEATURES.md. | ~8 | ~120 |
+| 1 | **messaging: ESLint to oxlint.** Add `oxlint.base.json`, `apps/messaging/.oxlintrc.json`. Add `oxlint` + `oxlint-tsgolint`, remove 6 ESLint packages. Change `lint` script to `oxlint src test`, drop `lint:fix` or make it `oxlint --fix src test`. Delete `.eslintrc.js`. Fix the 5 test findings. Update FEATURES.md. | ~8 | ~120 |
 | 2 | **webapp: use the shared config + type-aware.** Add `apps/webapp/.oxlintrc.json`, add `oxlint-tsgolint`, simplify `lint` script, fix the 7 findings. | ~9 | ~60 |
 | 3 | **oxfmt setup + messaging format.** Root `.oxfmtrc.json`, `oxfmt` in both apps, `format`/`format:check` scripts, delete `apps/messaging/.prettierrc`, reformat messaging (4 files), add `format:check` to the messaging CI job. | ~10 | ~70 |
 | 4 | **webapp format, part 1:** `agenda/`, `api/`, `components/`, `dental-plans/` (13 files). Formatting only. | 13 | ~220 |
-| 5 | **webapp format, part 2:** the other 12 files, and add `format:check` to the webapp CI job. | 13 | ~200 |
+| 5 | **webapp format, part 2:** the other 12 `.ts`/`.tsx` files, `Patients.module.css` (1 line), and add `format:check` to the webapp CI job. | 15 | ~200 |
 | 6 | **messaging: TypeScript 7.** Bump `typescript` to 7.x, swap `ts-node-dev` for `tsx`. Check `npm run dev`, `npm run build`, Docker build. | ~3 | ~15 |
 
 Notes:
