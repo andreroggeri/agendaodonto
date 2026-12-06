@@ -1,5 +1,7 @@
 import pytest
 from django.contrib.auth import get_user_model
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.contrib.auth.models import Group
 from django.test import Client
 
@@ -16,7 +18,7 @@ class TestRemoteEmailHeader:
         response = client.get(ME_URL, headers=as_dentist)
 
         assert response.status_code == 200
-        assert response.json() == {"email": DENTIST_EMAIL}
+        assert response.json() == {"email": DENTIST_EMAIL, "name": ""}
 
     def test_email_is_lowercased_and_trimmed(self, client):
         response = client.get(ME_URL, headers={"Remote-Email": "  Dentist@Example.COM "})
@@ -39,7 +41,7 @@ class TestRemoteEmailHeader:
         response = client.get(ME_URL, headers=as_other_user)
 
         assert response.status_code == 200
-        assert response.json() == {"email": OTHER_EMAIL}
+        assert response.json() == {"email": OTHER_EMAIL, "name": ""}
         users = get_user_model().objects.order_by("username")
         assert [u.username for u in users] == [OTHER_EMAIL, DENTIST_EMAIL]
         assert all(u.is_staff and u.is_superuser for u in users)
@@ -74,6 +76,74 @@ class TestRemoteEmailHeader:
         response = client.get(ME_URL, headers={"Remote-Email": ""})
 
         assert response.status_code == 401
+
+
+class TestRemoteNameHeader:
+    NAME = "André Roggeri Campos"
+
+    def name_header(self, name):
+        return {"Remote-Email": DENTIST_EMAIL, "Remote-Name": name}
+
+    def stored_name(self):
+        user = get_user_model().objects.get(username=DENTIST_EMAIL)
+        return (user.first_name, user.last_name)
+
+    def test_name_is_saved_and_returned(self, client):
+        response = client.get(ME_URL, headers=self.name_header(self.NAME))
+
+        assert response.json() == {"email": DENTIST_EMAIL, "name": self.NAME}
+        assert self.stored_name() == ("André", "Roggeri Campos")
+
+    def test_utf8_bytes_on_the_wire_are_decoded(self, client):
+        # WSGI decodes header bytes as latin-1, so UTF-8 "é" arrives as "Ã©".
+        on_the_wire = self.NAME.encode("utf-8").decode("latin-1")
+
+        response = client.get(ME_URL, headers=self.name_header(on_the_wire))
+
+        assert response.json()["name"] == self.NAME
+
+    def test_name_is_updated_when_it_changes(self, client):
+        client.get(ME_URL, headers=self.name_header("Andre Campos"))
+
+        response = client.get(ME_URL, headers=self.name_header(self.NAME))
+
+        assert response.json()["name"] == self.NAME
+        assert self.stored_name() == ("André", "Roggeri Campos")
+
+    def test_same_name_is_not_written_again(self, client):
+        client.get(ME_URL, headers=self.name_header(self.NAME))
+
+        with CaptureQueriesContext(connection) as queries:
+            client.get(ME_URL, headers=self.name_header(self.NAME))
+
+        assert not [q for q in queries if q["sql"].startswith("UPDATE")]
+
+    @pytest.mark.parametrize("headers", [{}, {"Remote-Name": ""}, {"Remote-Name": "   "}])
+    def test_missing_or_empty_name_keeps_the_stored_one(self, client, headers):
+        client.get(ME_URL, headers=self.name_header(self.NAME))
+
+        response = client.get(ME_URL, headers={"Remote-Email": DENTIST_EMAIL, **headers})
+
+        assert response.status_code == 200
+        assert response.json()["name"] == self.NAME
+
+    def test_single_word_name(self, client):
+        response = client.get(ME_URL, headers=self.name_header("  Luana  "))
+
+        assert response.json()["name"] == "Luana"
+        assert self.stored_name() == ("Luana", "")
+
+    def test_long_name_is_trimmed_to_fit(self, client):
+        response = client.get(ME_URL, headers=self.name_header("A" * 200 + " " + "B" * 200))
+
+        assert response.status_code == 200
+        assert self.stored_name() == ("A" * 150, "B" * 150)
+
+    def test_admin_saves_the_name(self, client):
+        client.get("/admin/", headers=self.name_header("Andre"))
+        client.get("/admin/", headers=self.name_header(self.NAME))  # already logged in
+
+        assert self.stored_name() == ("André", "Roggeri Campos")
 
 
 class TestServiceToken:
