@@ -35,6 +35,7 @@ One line per item: name, what it does, link. Move items between sections as thei
 - **Feature list**: this file and the rule to keep it updated. ([#274](https://github.com/andreroggeri/agendaodonto/pull/274))
 - **JS lint**: oxlint (type-aware) in messaging; shared base config ready for webapp ([#331](https://github.com/andreroggeri/agendaodonto/issues/331)). ([#330](https://github.com/andreroggeri/agendaodonto/issues/330), PR [#358](https://github.com/andreroggeri/agendaodonto/pull/358))
 - **Git hooks**: Lefthook pre-commit and pre-push, Claude Code lint hook; Ruff and ty on backend files. ([#362](https://github.com/andreroggeri/agendaodonto/pull/362), [#373](https://github.com/andreroggeri/agendaodonto/pull/373))
+- **Backend lint and format**: Ruff, checked in CI. ([#365](https://github.com/andreroggeri/agendaodonto/pull/365))
 
 ## In progress
 

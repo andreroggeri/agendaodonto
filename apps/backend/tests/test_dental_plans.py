@@ -160,7 +160,10 @@ class TestDelete:
 
         response = api.delete(detail_url(plan))
 
-        assert response.json()["detail"] == "Este convênio tem 2 pacientes. Troque o convênio desses pacientes antes de excluir."
+        assert (
+            response.json()["detail"]
+            == "Este convênio tem 2 pacientes. Troque o convênio desses pacientes antes de excluir."
+        )
 
 
 class TestAuth:
