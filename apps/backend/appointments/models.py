@@ -40,5 +40,5 @@ class Appointment(models.Model):
     class Meta:
         ordering = ["start", "id"]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{self.patient} @ {self.start:%Y-%m-%d %H:%M}"

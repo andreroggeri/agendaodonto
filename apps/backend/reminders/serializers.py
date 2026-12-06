@@ -13,7 +13,7 @@ class ReminderRuleSerializer(serializers.ModelSerializer):
         model = ReminderRule
         fields = ["id", "lead_minutes", "message"]
 
-    def validate_message(self, message):
+    def validate_message(self, message: str) -> str:
         unknown = [token for token in BRACED.findall(message) if token not in PLACEHOLDERS]
         if unknown:
             raise serializers.ValidationError(

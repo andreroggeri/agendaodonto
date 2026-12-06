@@ -2,6 +2,7 @@ from django.db import transaction
 from drf_spectacular.utils import extend_schema
 from rest_framework import viewsets
 from rest_framework.decorators import action
+from rest_framework.request import Request
 from rest_framework.response import Response
 
 from .models import ReminderRule
@@ -17,15 +18,15 @@ class ReminderRuleViewSet(viewsets.ModelViewSet):
     serializer_class = ReminderRuleSerializer
     pagination_class = None
 
-    def perform_create(self, serializer):
+    def perform_create(self, serializer: ReminderRuleSerializer) -> None:
         with transaction.atomic():
             plan_for_rule(serializer.save())
 
-    def perform_update(self, serializer):
+    def perform_update(self, serializer: ReminderRuleSerializer) -> None:
         with transaction.atomic():
             plan_for_rule(serializer.save())
 
-    def perform_destroy(self, instance):
+    def perform_destroy(self, instance: ReminderRule) -> None:
         delete_rule(instance)
 
     @extend_schema(
@@ -34,7 +35,7 @@ class ReminderRuleViewSet(viewsets.ModelViewSet):
         responses=ReminderRulePreviewSerializer,
     )
     @action(detail=False, methods=["post"], url_path="preview")
-    def preview_create(self, request):
+    def preview_create(self, request: Request) -> Response:
         """What creating this rule would change. Writes nothing."""
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -46,7 +47,7 @@ class ReminderRuleViewSet(viewsets.ModelViewSet):
         responses=ReminderRulePreviewSerializer,
     )
     @action(detail=True, methods=["post"], url_path="preview")
-    def preview_update(self, request, pk=None):
+    def preview_update(self, request: Request, pk: str | None = None) -> Response:
         """What saving these values on the rule would change. Writes nothing."""
         rule = self.get_object()
         serializer = self.get_serializer(rule, data=request.data, partial=True)
@@ -59,6 +60,6 @@ class ReminderRuleViewSet(viewsets.ModelViewSet):
         operation_id="api_reminder_rules_preview_delete", request=None, responses=ReminderRulePreviewSerializer
     )
     @action(detail=True, methods=["get"], url_path="delete-preview")
-    def preview_destroy(self, request, pk=None):
+    def preview_destroy(self, request: Request, pk: str | None = None) -> Response:
         """What deleting the rule would change. Writes nothing."""
         return Response(preview_delete(self.get_object()))

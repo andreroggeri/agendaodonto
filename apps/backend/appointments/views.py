@@ -18,10 +18,10 @@ class AppointmentViewSet(viewsets.ModelViewSet):
     http_method_names = ["get", "post", "put", "patch", "head", "options"]
 
     # Every write re-plans the Appointment's Reminders, in the same transaction.
-    def perform_create(self, serializer):
+    def perform_create(self, serializer: AppointmentSerializer) -> None:
         with transaction.atomic():
             plan_for_appointment(serializer.save())
 
-    def perform_update(self, serializer):
+    def perform_update(self, serializer: AppointmentSerializer) -> None:
         with transaction.atomic():
             plan_for_appointment(serializer.save())
