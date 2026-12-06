@@ -124,6 +124,8 @@ function Pairing() {
       </ol>
       <div className={classes.qr}>
         {code ? (
+          // An <svg> cannot be an <img>; role="img" is how an SVG gets a text name.
+          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
           <QRCodeSVG value={code} size={QR_SIZE} marginSize={2} role="img" aria-label="Código QR do WhatsApp" />
         ) : qr.isError ? (
           <Text size="sm" role="alert">

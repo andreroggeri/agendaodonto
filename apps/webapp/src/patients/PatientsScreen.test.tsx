@@ -45,7 +45,7 @@ function servePatients(initial: Patient[]) {
   const save = (data: PatientRequest): Omit<Patient, 'id'> | undefined => {
     const digits = data.phone.replace(/\D/g, '')
     if (digits.length < 10) return undefined
-    return { ...data, phone: `+55${digits.slice(-11)}`, ...withPlan(data) } as Omit<Patient, 'id'>
+    return { ...data, phone: `+55${digits.slice(-11)}`, ...withPlan(data) }
   }
 
   server.use(
