@@ -17,12 +17,14 @@ All numbers below come from real runs on `apps/backend` (68 Python files, about 
 
 | Checker | Version | Stubs | Mode |
 |---|---|---|---|
-| ty | 1.2.0 (2026-12-04) | `django-types` 0.25.0 | default rules |
+| ty | 1.2.0 (2026-12-05) | `django-types` 0.25.0 | default rules |
 | Pyright | 1.1.414 | `django-types` 0.25.0 | CLI default (`standard`) |
 | mypy | 2.4.1 | `django-stubs` 6.1.3 + `djangorestframework-stubs` 3.18.2, both plugins on, `django_settings_module = config.settings_test` | default, then `--check-untyped-defs`, then `--strict` |
 | Pyrefly | 1.5.2 | `django-stubs` 6.1.3 (its docs require it), and `django-types` for comparison | presets `basic`, `default`, `strict` |
 
 ty 1.2.0 is the latest release, two minor versions after 1.0.0 ([releases](https://github.com/astral-sh/ty/releases)). Versions of the others: [Pyright releases](https://github.com/microsoft/pyright/releases), [mypy on PyPI](https://pypi.org/project/mypy/), [Pyrefly releases](https://github.com/facebook/pyrefly/releases), [django-stubs](https://github.com/typeddjango/django-stubs), [django-types](https://github.com/sbdchd/django-types).
+
+To reproduce the ty run before the rollout, point ty at an environment that has the project deps **and** `django-types`, for example a scratch venv: `uv venv /tmp/tyenv && uv pip install --python /tmp/tyenv -r <(uv export --frozen --all-groups --no-hashes) django-types celery-types`, then `uvx ty@1.2.0 check --python /tmp/tyenv`. Do not use `uv run --with django-types ty check`: ty then picks the project `.venv`, which has no `django-types`, and reports about 106 false errors on `Model.objects`. After the rollout `django-types` is a dev dependency, so plain `uv run ty check` is correct.
 
 One fact shapes every result: **only 4 of our 90 non-test functions have type annotations.** So most checking depends on what each tool infers on its own.
 
@@ -187,7 +189,7 @@ Each step is one PR. Sizes are estimates from the counts above.
 | 2 | Turn on `[tool.ty.analysis] return-type-inference = "always"`. Declare reverse relations under `TYPE_CHECKING` on `Patient` and `Appointment`; add `pk` to `ReminderLike`. | 10 | ~40 lines, ~6 files |
 | 3-7 | Annotate one Django app per PR (`reminders`, `appointments`, `patients`, `dental_plans`, `core`): parameters and return types of models, services, views, auth. About 90 functions in total; the biggest app is well under 200 lines of change. | new ones as found | 50-200 lines, under 10 files each |
 | 8 | Turn on `missing-type-argument` (12 today, e.g. bare `list[dict]`). | 12 | ~30 lines |
-| 9 | Turn on `strict-generic-narrowing`, and then other strict rules one at a time if they find things. Leave `missing-override-decorator` (31 hits, style only) off unless André wants it. | - | small |
+| 9 | Set `[tool.ty.analysis] strict-generic-narrowing = true` (an analysis option, not a rule: putting it under `[tool.ty.rules]` gives an "Unknown rule" warning, which fails CI). Then turn on other strict rules one at a time if they find things. Leave `missing-override-decorator` (31 hits, style only) off unless André wants it. | - | small |
 | Later | Tests: annotate fixtures and helpers per test file, only when touching them. Re-check DRF stubs and ty's `django-stubs` support at each ty minor bump. | - | - |
 
 Rule of thumb for every step: if a rule or option produces more fixes than fit in one PR, enable it for some folders first with `[[tool.ty.overrides]]`, then widen it in the next PR.
@@ -196,4 +198,4 @@ Rule of thumb for every step: if a rule or option produces more fixes than fit i
 
 - **Bug #1 is not fixed here** (research only). It belongs in the first ty PR, or in its own tiny PR if André wants it sooner.
 - **`djangorestframework-types`:** left out because it only added false positives. Worth a re-test in a few ty releases.
-- **Tests in scope:** included from the start, since they found the reverse-relation and `_id` cases. If test noise becomes a problem, an override can set test-only rules to `warn`.
+- **Tests in scope:** included from the start, since they found the reverse-relation and `_id` cases. If test noise becomes a problem, an override can set test-only rules to `ignore` (not `warn`: warnings fail CI by default).
