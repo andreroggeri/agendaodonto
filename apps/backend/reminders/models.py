@@ -9,8 +9,8 @@ from .planning import ReminderStatus
 MAX_LEAD_MINUTES = 30 * 24 * 60
 
 
-class LiveRuleManager(models.Manager):
-    def get_queryset(self):
+class LiveRuleManager(models.Manager["ReminderRule"]):
+    def get_queryset(self) -> models.QuerySet["ReminderRule"]:
         return super().get_queryset().filter(deleted_at__isnull=True)
 
 
@@ -31,12 +31,12 @@ class ReminderRule(models.Model):
     deleted_at = models.DateTimeField(null=True, blank=True, editable=False)
 
     objects = LiveRuleManager()
-    all_objects = models.Manager()
+    all_objects = models.Manager["ReminderRule"]()
 
     class Meta:
         ordering = ["-lead_minutes", "id"]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{self.lead_minutes} min before"
 
 
@@ -61,9 +61,9 @@ class Reminder(models.Model):
             models.UniqueConstraint(fields=["appointment", "rule"], name="one_reminder_per_appointment_and_rule"),
         ]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{self.appointment} - {self.rule} ({self.status})"
 
-    def message(self):
+    def message(self) -> str:
         """The rule's text filled in for this Appointment."""
         return render_message(self.rule.message, self.appointment.patient.name, self.appointment.start)

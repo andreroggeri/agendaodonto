@@ -59,7 +59,7 @@ class ReminderChange:
 
 def plan_reminders(
     appointment: AppointmentLike,
-    rules: list[RuleLike],
+    rules: Sequence[RuleLike],
     reminders: Sequence[ReminderLike],
     now: datetime,
 ) -> list[ReminderChange]:
@@ -84,7 +84,9 @@ def plan_reminders(
     return changes
 
 
-def _status(appointment, before, due_at, now):
+def _status(
+    appointment: AppointmentLike, before: ReminderLike | None, due_at: datetime, now: datetime
+) -> ReminderStatus:
     if appointment.status == "cancelled":
         return ReminderStatus.CANCELLED
     # Already planned for this time: it is the sweep's to send, even if it just came due.
