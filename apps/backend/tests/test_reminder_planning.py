@@ -183,7 +183,7 @@ class TestRuleLeadTimeChanged:
 
 
 def test_unsent_and_final_statuses():
-    assert UNSENT == {"planned", "skipped", "cancelled"}
+    assert {"planned", "skipped", "cancelled"} == UNSENT
     assert set(ReminderStatus.values) - UNSENT == {"sent", "no_whatsapp", "failed"}
 
 

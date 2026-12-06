@@ -15,10 +15,10 @@ import hmac
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.core.exceptions import ValidationError
-from django.core.validators import validate_email
 from django.contrib.auth.backends import RemoteUserBackend
 from django.contrib.auth.middleware import RemoteUserMiddleware
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
 from rest_framework import authentication, exceptions
 
 REMOTE_EMAIL_META_KEY = "HTTP_REMOTE_EMAIL"
