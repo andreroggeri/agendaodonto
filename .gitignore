@@ -2,6 +2,11 @@
 **/.scannerwork
 # Legacy import reports hold patient data (see apps/backend/README.md).
 *legacy-import-report*
+# Personal settings, not shared.
+.claude/settings.local.json
+.claude/worktrees/
+lefthook-local.yml
+
 # Tool caches (Fallow, complexipy)
 .fallow/
 .complexipy_cache/
