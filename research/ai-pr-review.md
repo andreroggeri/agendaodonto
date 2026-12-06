@@ -4,7 +4,7 @@ Research for issue #296. Researched 2026-12-05 by Claude (AI agent) on André's 
 
 ## Short answer
 
-- **Fit: yes, for CodeRabbit**, if André confirms that the "no cloud LLM providers" rule is about patient data and the AI features, not about reviewing public code. My reading is that it does not cover it (section 1), but that is André's call.
+- **Fit: yes, for CodeRabbit.** André confirmed on 2026-12-05 that the "no cloud LLM providers" rule applies to the app only; the code repo may use cloud LLMs (section 1).
 - **Recommended tool: CodeRabbit** (free on public repos, V2 `.coderabbit.yaml`, `chill` profile). It reads `AGENTS.md` and `CLAUDE.md` on its own, and can be told to read `GLOSSARY.md`.
 - **Footgun:** the repo has 3 stars. CodeRabbit does **not** auto-review public repos with fewer than 10 stars. Someone must comment `@coderabbitai review` on each PR. Agents can do that when they mark a PR ready.
 - **PR-Agent on the home box: possible, not as good.** It is still maintained (MIT, v0.51.0 on 2026-11-30), but the models that fit the box are small (3B active). PR-Agent's own docs call local models better for "experimentation" than production review. It also needs a network path from GitHub to the box (Tailscale in the workflow is the cleanest).
@@ -28,7 +28,9 @@ Related lines that *are* in the repo:
 | Issue #191, Notes | "This repo is public: never post patient data in issues." | Issues |
 | Issue #204 (research) | "All AI runs self-hosted on the home AMD Ryzen AI Max+ 395" | The AI features |
 
-### Analysis (for André to confirm)
+**Decision (André, 2026-12-05):** the rule is for the app only. The code repo can use cloud LLMs, the same way coding agents already do.
+
+### Analysis (before the decision)
 
 Arguments that the rule does **not** cover code review:
 
@@ -287,7 +289,7 @@ Tailscale ACL: allow `tag:ci` to reach only `ai-box:8001`. Start `llama-server` 
 
 ## Open questions
 
-1. **For André:** does "No cloud LLM providers" cover dev tooling on public code? (My reading: no. See section 1.)
+1. ~~Does "No cloud LLM providers" cover dev tooling on public code?~~ Answered: no, it is for the app only (André, 2026-12-05).
 2. Exact CodeRabbit rate limit at 3 stars. Check with `@coderabbitai rate limit` after install.
 3. Real noise level on our PRs. Only the 2-week trial will tell.
 4. PR-Agent quality with Qwen3.6-35B-A3B was not tested. If the self-hosted path is picked, run it on 5 past PRs that had known bugs before wiring it into CI.
