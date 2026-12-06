@@ -1,7 +1,9 @@
 name: Release
 
-# A release is a merge to main: build every image, push it to GHCR, then point the chart at it.
+# A release is a merge to main: build every image, push it to GHCR, point the chart at it,
+# then tag the commit and publish a GitHub Release. Versions are dated: YYYY-MM-DD.N (UTC).
 on:
+  # Branches only, no `tags:` filter, so pushing the release tag does not start a run.
   push:
     branches:
       - main
@@ -20,8 +22,26 @@ permissions:
   contents: read
 
 jobs:
+  version:
+    name: Pick the version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # N is one past the highest release tag of today. Runs are serialized, so no two pick the same N.
+      - name: Compute YYYY-MM-DD.N
+        id: version
+        run: |
+          today=$(date -u +%Y-%m-%d)
+          last=$(git tag -l "$today.*" | sed -nE "s/^$today\.([0-9]+)$/\1/p" | sort -n | tail -1)
+          echo "version=$today.$(( ${last:-0} + 1 ))" >> "$GITHUB_OUTPUT"
+
   images:
     name: Image (${{ matrix.name }})
+    needs: version
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -31,9 +51,9 @@ jobs:
         name: [backend, messaging, webapp]
     steps:
       - uses: actions/checkout@v4
-      - name: Image tag
-        id: tag
-        run: echo "tag=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+      - name: Short SHA
+        id: sha
+        run: echo "short=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
       # QEMU emulates arm64 on the amd64 runner.
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
@@ -48,7 +68,8 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           tags: |
-            ghcr.io/andreroggeri/agendaodonto-${{ matrix.name }}:${{ steps.tag.outputs.tag }}
+            ghcr.io/andreroggeri/agendaodonto-${{ matrix.name }}:${{ needs.version.outputs.version }}
+            ghcr.io/andreroggeri/agendaodonto-${{ matrix.name }}:sha-${{ steps.sha.outputs.short }}
             ghcr.io/andreroggeri/agendaodonto-${{ matrix.name }}:latest
           # Links the GHCR package to this repo, so this workflow's token may push to it.
           labels: |
@@ -58,41 +79,49 @@ jobs:
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
 
   # Runs only when all three images pushed. ArgoCD syncs deploy/ and rolls out the new tag.
-  bump-tag:
-    name: Point the chart at the new images
-    needs: images
+  release:
+    name: Point the chart at the new images and publish the release
+    needs: [version, images]
     # A manual run from another branch must not point main at unmerged images.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      # main requires a pull request; GITHUB_TOKEN cannot bypass that, an admin token can.
+      GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: main
-          # main requires a pull request; GITHUB_TOKEN cannot bypass that, an admin token can.
           token: ${{ secrets.RELEASE_TOKEN || github.token }}
       - name: Set image.tag in deploy/values.yaml
         env:
           FILE: deploy/values.yaml
         run: |
-          export TAG="sha-${GITHUB_SHA::7}"
           # yq drops blank lines, so apply only its real change (diff -B) to keep the file's layout.
-          yq '.image.tag = strenv(TAG)' "$FILE" > /tmp/values.yaml
+          yq '.image.tag = strenv(VERSION)' "$FILE" > /tmp/values.yaml
           diff -B "$FILE" /tmp/values.yaml | patch "$FILE" || true
-          test "$(yq '.image.tag' "$FILE")" = "$TAG"
+          test "$(yq '.image.tag' "$FILE")" = "$VERSION"
           git diff -- "$FILE"
       - name: Commit and push to main
         run: |
-          tag="sha-${GITHUB_SHA::7}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add deploy/values.yaml
-          if git diff --cached --quiet; then echo "Already at $tag"; exit 0; fi
-          git commit -m "chore(deploy): release $tag [skip ci]"
+          if git diff --cached --quiet; then echo "Already at $VERSION"; exit 0; fi
+          git commit -m "chore(deploy): release $VERSION [skip ci]"
           # Another merge may land meanwhile; rebase onto it and retry.
           for _ in 1 2 3; do
             git push origin HEAD:main && exit 0
             git pull --rebase origin main
           done
           exit 1
+      - name: Tag the release commit
+        run: |
+          git tag "$VERSION"
+          git push origin "refs/tags/$VERSION"
+      # Notes list the pull requests merged since the previous release.
+      - name: Publish the GitHub Release
+        run: gh release create "$VERSION" --title "$VERSION" --generate-notes --verify-tag

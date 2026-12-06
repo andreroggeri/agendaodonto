@@ -36,11 +36,7 @@ Use `agendaodonto` as the release name so resource names are short (`agendaodont
 
 ## Image tag
 
-All images share one tag: `image.tag` in `deploy/values.yaml`. CI rewrites that key on every merge to `main`, e.g.:
-
-```sh
-yq -i '.image.tag = "sha-abc1234"' deploy/values.yaml
-```
+All images share one tag: `image.tag` in `deploy/values.yaml`. On every merge to `main`, the release workflow sets it to the release version `YYYY-MM-DD.N` (UTC date, N counts that day's releases), e.g. `2026-12-06.2`. The same version is the git tag and the GitHub Release. Images are also tagged `sha-<7 chars>` and `latest`.
 
 ## Secrets and data
 
