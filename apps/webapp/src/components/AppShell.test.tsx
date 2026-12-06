@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse, type PathParams } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { Appointment, DentalPlan, PaginatedPatientList, ReminderRule } from '../api/generated/model'
+import type { Appointment, DentalPlan, Me, PaginatedPatientList, ReminderRule } from '../api/generated/model'
 import { mockScreen, renderApp } from '../test/render'
 import { server } from '../test/server'
 
@@ -67,6 +67,21 @@ describe('AppShell', () => {
     renderApp()
     expect(await screen.findByRole('heading', { level: 1, name: 'Hoje' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Agenda' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it("shows the signed-in User's name in the header", async () => {
+    server.use(http.get('/api/me/', () => HttpResponse.json<Me>({ email: 'andre@example.com', name: 'Andre Roggeri Campos' })))
+    mockScreen('laptop')
+    renderApp()
+    expect(await screen.findByText('Andre Roggeri Campos')).toBeInTheDocument()
+    expect(screen.queryByText('andre@example.com')).not.toBeInTheDocument()
+  })
+
+  it('shows the email when the name is unknown', async () => {
+    server.use(http.get('/api/me/', () => HttpResponse.json<Me>({ email: 'andre@example.com', name: '' })))
+    mockScreen('laptop')
+    renderApp()
+    expect(await screen.findByText('andre@example.com')).toBeInTheDocument()
   })
 
   it.each(LABELS)('navigates to %s', async (label) => {
