@@ -41,4 +41,4 @@ pre-push:
       glob:
         - "apps/backend/**/*.py"
         - "apps/webapp/orval.config.ts"
-      run: npm --prefix apps/webapp run api:generate && git diff --exit-code -- apps/webapp/openapi.yml apps/webapp/src/api/generated
+      run: test -d apps/webapp/node_modules || { echo "Pushing backend changes needs apps/webapp/node_modules, run npm ci in apps/webapp first"; exit 1; }; npm --prefix apps/webapp run api:generate && git diff --exit-code -- apps/webapp/openapi.yml apps/webapp/src/api/generated
