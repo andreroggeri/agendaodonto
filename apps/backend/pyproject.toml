@@ -35,6 +35,9 @@ python-version = "3.13"
 [tool.ty.src]
 exclude = ["**/migrations/**"]
 
+[tool.ty.analysis]
+return-type-inference = "always"
+
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "config.settings_test"
 testpaths = ["tests"]

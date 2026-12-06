@@ -38,6 +38,7 @@ class RuleLike(Protocol):
 
 
 class ReminderLike(Protocol):
+    pk: int
     rule_id: int
     due_at: datetime
     status: str
