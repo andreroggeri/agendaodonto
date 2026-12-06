@@ -191,12 +191,14 @@ pre-commit:
     # - name: backend ruff
     #   root: apps/backend/
     #   glob: "apps/backend/**/*.py"
+    #   exclude: ["apps/backend/**/migrations/**"]  # files passed by name skip the tool's own exclude list
     #   run: uv run --frozen ruff check --fix {staged_files} && uv run --frozen ruff format {staged_files}
     #   stage_fixed: true
     # Add right after the #292 rollout PR (ty + django-types in dev deps, 7 findings fixed):
     # - name: backend ty
     #   root: apps/backend/
     #   glob: "apps/backend/**/*.py"
+    #   exclude: ["apps/backend/**/migrations/**"]  # files passed by name skip the tool's own exclude list
     #   run: uv run --frozen ty check {staged_files}
 
 pre-push:
