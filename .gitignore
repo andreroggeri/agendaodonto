@@ -4,4 +4,5 @@
 *legacy-import-report*
 # Personal settings, not shared.
 .claude/settings.local.json
+.claude/worktrees/
 lefthook-local.yml
