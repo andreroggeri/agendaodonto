@@ -1,7 +1,14 @@
+from typing import TYPE_CHECKING
+
 from django.db import models
 from django.db.models.functions import Lower
 
 from dental_plans.models import DentalPlan
+
+if TYPE_CHECKING:
+    from django.db.models.manager import RelatedManager
+
+    from appointments.models import Appointment
 
 
 class Patient(models.Model):
@@ -21,6 +28,9 @@ class Patient(models.Model):
         DentalPlan, null=True, blank=True, on_delete=models.PROTECT, related_name="patients"
     )
     card_number = models.CharField(max_length=50, blank=True)
+
+    if TYPE_CHECKING:  # reverse relation, for the type checker only
+        appointments: RelatedManager[Appointment]
 
     class Meta:
         ordering = [Lower("name"), "id"]

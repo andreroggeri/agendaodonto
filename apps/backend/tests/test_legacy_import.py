@@ -144,13 +144,16 @@ def test_patients_merged_skipped_and_normalized(run_import):
 
     ana = patient("ana SOUZA")  # the record with more Appointments keeps its name
     assert ana.phone == "+5511987654321"
+    assert ana.dental_plan is not None
     assert (ana.dental_plan.name, ana.card_number) == ("Amil", "A1")  # only the other record had them
     assert ana.appointments.count() == 3  # moved from the merged record
 
     bruno = patient("Bruno Lima")
+    assert bruno.dental_plan is not None
     assert (bruno.dental_plan.name, bruno.card_number) == ("Amil", "B2")  # differed: more Appointments wins
 
     gil = patient("Gil Nunes")
+    assert gil.dental_plan is not None
     assert (gil.dental_plan.name, gil.card_number) == ("Amil", "")  # X9 is the other plan's card
 
     assert Patient.objects.filter(phone="+5511977778888").count() == 2  # shared family phone

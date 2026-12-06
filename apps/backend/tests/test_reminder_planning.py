@@ -34,6 +34,7 @@ class Reminder:
     rule_id: int
     due_at: datetime
     status: str
+    pk: int = 0
 
 
 def at(day, hour, minute=0):
