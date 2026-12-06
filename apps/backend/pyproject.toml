@@ -18,6 +18,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "complexipy==9.0.0",
     "deptry>=0.25.1",
     "pytest>=8.3",
     "pytest-django>=4.11",

@@ -1,0 +1,5 @@
+{
+  "rules": { "introduced-clone-group": "error" },
+  "health": { "maxCognitive": 15, "maxCrap": 0 },
+  "ignorePatterns": ["src/api/generated/**", "src/routeTree.gen.ts"]
+}

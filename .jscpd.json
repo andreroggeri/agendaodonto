@@ -1,0 +1,16 @@
+{
+  "format": [
+    "python",
+    "typescript",
+    "tsx"
+  ],
+  "ignore": [
+    "**/node_modules/**",
+    "**/migrations/**",
+    "apps/webapp/src/api/generated/**",
+    "**/routeTree.gen.ts"
+  ],
+  "reporters": [
+    "console"
+  ]
+}
