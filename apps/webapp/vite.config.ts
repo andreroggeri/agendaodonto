@@ -25,5 +25,7 @@ export default defineConfig({
     // The practice's timezone (-03:00), so tests see the same day boundaries as the Dentist.
     // CI runs in UTC, where local and UTC midnight are the same and such bugs would hide.
     env: { TZ: 'America/Sao_Paulo' },
+    // Written only with --coverage (CI). lcov for code quality tools, json for coverage-final.json, text for the log.
+    coverage: { provider: 'v8', reporter: ['lcov', 'json', 'text'] },
   },
 })

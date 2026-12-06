@@ -19,6 +19,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "pytest>=8.3",
+    "pytest-cov>=7.0",
     "pytest-django>=4.11",
     "responses>=0.26.3",
 ]
@@ -30,3 +31,7 @@ package = false
 DJANGO_SETTINGS_MODULE = "config.settings_test"
 testpaths = ["tests"]
 filterwarnings = ["ignore:No directory at:UserWarning"]
+
+[tool.coverage.run]
+# Paths in coverage.xml relative to apps/backend, so other tools can map them to files.
+relative_files = true
