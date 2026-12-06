@@ -1,5 +1,7 @@
 version: 2
 
+# Dev tools (linters, type checkers, test runners) are grouped so each app
+# gets one dev-dependency PR per week instead of one PR per tool.
 updates:
   - package-ecosystem: "npm"
     directory: "/apps/messaging"
@@ -9,3 +11,56 @@ updates:
     labels:
       - "dependencies"
       - "backend"
+      - "javascript"
+    groups:
+      dev-dependencies:
+        dependency-type: "development"
+
+  - package-ecosystem: "npm"
+    directory: "/apps/webapp"
+    schedule:
+      interval: "weekly"
+    target-branch: "main"
+    labels:
+      - "dependencies"
+      - "frontend"
+      - "javascript"
+    groups:
+      dev-dependencies:
+        dependency-type: "development"
+
+  # Dependabot does not support `dependency-type` in groups for uv,
+  # so the dev group lists the tools by name. Add new dev tools here.
+  - package-ecosystem: "uv"
+    directory: "/apps/backend"
+    schedule:
+      interval: "weekly"
+    target-branch: "main"
+    labels:
+      - "dependencies"
+      - "backend"
+      - "python"
+    groups:
+      dev-dependencies:
+        patterns:
+          - "*-types"
+          - "complexipy"
+          - "deptry"
+          - "diff-cover"
+          - "pytest"
+          - "pytest-*"
+          - "responses"
+          - "ruff"
+          - "ty"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    target-branch: "main"
+    labels:
+      - "dependencies"
+    groups:
+      github-actions:
+        patterns:
+          - "*"
