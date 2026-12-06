@@ -41,14 +41,17 @@ function serveRules(initial: Omit<ReminderRule, 'id'>[], preview: ReminderRulePr
     http.get<PathParams, never, ReminderRule[]>('/api/reminder-rules/', () =>
       HttpResponse.json([...rules].sort((a, b) => b.lead_minutes - a.lead_minutes)),
     ),
-    http.post<PathParams, ReminderRuleRequest, ReminderRule | FieldErrors>('/api/reminder-rules/', async ({ request }) => {
-      const body = await request.json()
-      received.created.push(body)
-      if (invalid(body)) return HttpResponse.json(UNKNOWN_PLACEHOLDER, { status: 400 })
-      const rule = { id: nextId++, ...body }
-      rules.push(rule)
-      return HttpResponse.json(rule, { status: 201 })
-    }),
+    http.post<PathParams, ReminderRuleRequest, ReminderRule | FieldErrors>(
+      '/api/reminder-rules/',
+      async ({ request }) => {
+        const body = await request.json()
+        received.created.push(body)
+        if (invalid(body)) return HttpResponse.json(UNKNOWN_PLACEHOLDER, { status: 400 })
+        const rule = { id: nextId++, ...body }
+        rules.push(rule)
+        return HttpResponse.json(rule, { status: 201 })
+      },
+    ),
     http.patch<{ id: string }, PatchedReminderRuleRequest, ReminderRule | FieldErrors>(
       '/api/reminder-rules/:id/',
       async ({ request, params }) => {
@@ -57,7 +60,7 @@ function serveRules(initial: Omit<ReminderRule, 'id'>[], preview: ReminderRulePr
         received.updated.push({ id, body })
         if (invalid(body)) return HttpResponse.json(UNKNOWN_PLACEHOLDER, { status: 400 })
         rules = rules.map((r) => (r.id === id ? { ...r, ...body } : r))
-        return HttpResponse.json(rules.find((r) => r.id === id)!)
+        return HttpResponse.json(rules.find((r) => r.id === id))
       },
     ),
     http.delete<{ id: string }>('/api/reminder-rules/:id/', ({ params }) => {

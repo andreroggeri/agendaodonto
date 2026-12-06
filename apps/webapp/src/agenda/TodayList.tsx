@@ -26,7 +26,9 @@ export function TodayList({ now, onEdit }: { now: Date; onEdit: (appointment: Ap
       </div>
     )
   }
-  return <DayCards appointments={today.data} now={now} label="Consultas de hoje" busy={today.isFetching} onEdit={onEdit} />
+  return (
+    <DayCards appointments={today.data} now={now} label="Consultas de hoje" busy={today.isFetching} onEdit={onEdit} />
+  )
 }
 
 type DayCardsProps = {

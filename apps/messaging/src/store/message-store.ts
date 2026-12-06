@@ -53,7 +53,7 @@ export function toRow(message: WAMessage, source: MessageSource): MessageRow | n
   const { remoteJid, id, fromMe, participant } = message.key;
   if (!remoteJid || !id || remoteJid === 'status@broadcast') return null;
   const content = message.message;
-  const type = content ? Object.keys(content).find((k) => k !== 'messageContextInfo') ?? null : null;
+  const type = content ? (Object.keys(content).find((k) => k !== 'messageContextInfo') ?? null) : null;
   const text =
     content?.conversation ??
     content?.extendedTextMessage?.text ??

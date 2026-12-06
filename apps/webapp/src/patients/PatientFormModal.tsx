@@ -30,7 +30,9 @@ export function PatientFormModal({ target, onClose }: { target: PatientFormTarge
       centered
     >
       {/* Keyed so the form starts fresh for each Patient. */}
-      {shown !== null && <PatientForm key={editing ? shown.id : 'new'} patient={editing ? shown : null} onDone={onClose} />}
+      {shown !== null && (
+        <PatientForm key={editing ? shown.id : 'new'} patient={editing ? shown : null} onDone={onClose} />
+      )}
     </Modal>
   )
 }
@@ -83,7 +85,14 @@ function PatientForm({ patient, onDone }: { patient: Patient | null; onDone: () 
 
   return (
     <form className={classes.form} onSubmit={onSubmit} noValidate>
-      <TextInput label="Nome" maxLength={100} autoComplete="off" data-autofocus key={form.key('name')} {...form.getInputProps('name')} />
+      <TextInput
+        label="Nome"
+        maxLength={100}
+        autoComplete="off"
+        data-autofocus
+        key={form.key('name')}
+        {...form.getInputProps('name')}
+      />
       <TextInput
         label="Telefone"
         type="tel"
@@ -110,7 +119,13 @@ function PatientForm({ patient, onDone }: { patient: Patient | null; onDone: () 
         {...form.getInputProps('dental_plan')}
         error={form.errors.dental_plan ?? (plans.isError ? 'Não foi possível carregar os convênios.' : undefined)}
       />
-      <TextInput label="Carteirinha" maxLength={50} autoComplete="off" key={form.key('card_number')} {...form.getInputProps('card_number')} />
+      <TextInput
+        label="Carteirinha"
+        maxLength={50}
+        autoComplete="off"
+        key={form.key('card_number')}
+        {...form.getInputProps('card_number')}
+      />
       {formError && <FormError message={formError} />}
       <div className={classes.formActions}>
         <Button variant="default" onClick={onDone}>

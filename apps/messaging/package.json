@@ -4,13 +4,16 @@
   "description": "WhatsApp layer for Agenda Odonto: send, receive and store messages",
   "main": "dist/index.js",
   "scripts": {
-    "dev": "tsnd src/index.ts",
+    "dev": "tsx watch src/index.ts",
     "build": "tsc",
     "start": "node dist/index.js",
     "test": "vitest run",
+    "knip": "knip",
     "lint": "oxlint src test",
     "lint:fix": "oxlint --fix src test",
-    "quality:fallow": "fallow audit --only health,dupes"
+    "quality:fallow": "fallow audit --only health,dupes",
+    "format": "oxfmt src test",
+    "format:check": "oxfmt --check src test"
   },
   "repository": {
     "type": "git",
@@ -39,13 +42,16 @@
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
+    "@vitest/coverage-v8": "^4.1.12",
     "fallow": "3.53.0",
+    "knip": "^6.52.0",
     "long": "^5.3.2",
+    "oxfmt": "0.81.0",
     "oxlint": "^1.96.0",
     "oxlint-tsgolint": "^7.0.2009",
     "prisma": "^5.4.2",
-    "ts-node-dev": "^2.0.0",
-    "typescript": "^5.9.3",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
     "vitest": "^4.1.12"
   }
 }

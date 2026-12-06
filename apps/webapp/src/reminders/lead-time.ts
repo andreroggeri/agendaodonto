@@ -3,13 +3,16 @@
 export type LeadUnit = 'days' | 'hours' | 'minutes'
 export type LeadTime = { amount: number; unit: LeadUnit }
 
-export const UNIT_MINUTES: Record<LeadUnit, number> = { days: 24 * 60, hours: 60, minutes: 1 }
+const UNIT_MINUTES: Record<LeadUnit, number> = { days: 24 * 60, hours: 60, minutes: 1 }
 const UNIT_NAMES: Record<LeadUnit, [string, string]> = {
   days: ['dia', 'dias'],
   hours: ['hora', 'horas'],
   minutes: ['minuto', 'minutos'],
 }
-export const UNIT_OPTIONS = (['minutes', 'hours', 'days'] as const).map((unit) => ({ value: unit, label: UNIT_NAMES[unit][1] }))
+export const UNIT_OPTIONS = (['minutes', 'hours', 'days'] as const).map((unit) => ({
+  value: unit,
+  label: UNIT_NAMES[unit][1],
+}))
 
 // The API's limit: 30 days.
 export const MAX_LEAD_MINUTES = 30 * UNIT_MINUTES.days

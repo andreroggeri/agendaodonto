@@ -28,7 +28,11 @@ describe('AppShell', () => {
     mockScreen('laptop')
     renderApp()
     const nav = await screen.findByRole('navigation', { name: 'Menu' })
-    expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual(LABELS)
+    expect(
+      within(nav)
+        .getAllByRole('link')
+        .map((l) => l.textContent),
+    ).toEqual(LABELS)
     expect(screen.queryByRole('navigation', { name: 'Abas' })).not.toBeInTheDocument()
   })
 
@@ -36,7 +40,11 @@ describe('AppShell', () => {
     mockScreen('phone')
     renderApp()
     const tabs = await screen.findByRole('navigation', { name: 'Abas' })
-    expect(within(tabs).getAllByRole('link').map((l) => l.textContent)).toEqual(LABELS)
+    expect(
+      within(tabs)
+        .getAllByRole('link')
+        .map((l) => l.textContent),
+    ).toEqual(LABELS)
     expect(screen.queryByRole('navigation', { name: 'Menu' })).not.toBeInTheDocument()
   })
 
@@ -62,7 +70,9 @@ describe('AppShell', () => {
   })
 
   it("shows the signed-in User's name in the header", async () => {
-    server.use(http.get('/api/me/', () => HttpResponse.json<Me>({ email: 'andre@example.com', name: 'Andre Roggeri Campos' })))
+    server.use(
+      http.get('/api/me/', () => HttpResponse.json<Me>({ email: 'andre@example.com', name: 'Andre Roggeri Campos' })),
+    )
     mockScreen('laptop')
     renderApp()
     expect(await screen.findByText('Andre Roggeri Campos')).toBeInTheDocument()
