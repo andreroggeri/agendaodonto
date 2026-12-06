@@ -38,3 +38,4 @@ if (( lines > max_lines || files > max_files )); then
   echo "Too big. Split the PR, or ask André for the size-exemption label." >&2
   exit 1
 fi
+
