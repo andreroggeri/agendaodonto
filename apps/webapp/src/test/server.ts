@@ -9,5 +9,7 @@ import type { WhatsAppStatus } from '../api/generated/model'
 // The one default: the app shell asks for the WhatsApp status on every screen. Connected means
 // no banner; WhatsApp and banner tests override it.
 export const server = setupServer(
-  http.get('/api/whatsapp/status/', () => HttpResponse.json<WhatsAppStatus>({ state: 'connected', phone: '5511912345678' })),
+  http.get('/api/whatsapp/status/', () =>
+    HttpResponse.json<WhatsAppStatus>({ state: 'connected', phone: '5511912345678' }),
+  ),
 )

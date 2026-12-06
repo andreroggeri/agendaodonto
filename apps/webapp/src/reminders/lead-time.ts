@@ -9,7 +9,10 @@ const UNIT_NAMES: Record<LeadUnit, [string, string]> = {
   hours: ['hora', 'horas'],
   minutes: ['minuto', 'minutos'],
 }
-export const UNIT_OPTIONS = (['minutes', 'hours', 'days'] as const).map((unit) => ({ value: unit, label: UNIT_NAMES[unit][1] }))
+export const UNIT_OPTIONS = (['minutes', 'hours', 'days'] as const).map((unit) => ({
+  value: unit,
+  label: UNIT_NAMES[unit][1],
+}))
 
 // The API's limit: 30 days.
 export const MAX_LEAD_MINUTES = 30 * UNIT_MINUTES.days
