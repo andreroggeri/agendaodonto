@@ -118,10 +118,18 @@ jobs:
             git pull --rebase origin main
           done
           exit 1
+      # Each step below is safe to re-run ("Re-run failed jobs" keeps the version job's output).
       - name: Tag the release commit
         run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/$VERSION" >/dev/null; then
+            echo "Tag $VERSION already exists"; exit 0
+          fi
           git tag "$VERSION"
           git push origin "refs/tags/$VERSION"
       # Notes list the pull requests merged since the previous release.
       - name: Publish the GitHub Release
-        run: gh release create "$VERSION" --title "$VERSION" --generate-notes --verify-tag
+        run: |
+          if gh release view "$VERSION" >/dev/null 2>&1; then
+            echo "Release $VERSION already exists"; exit 0
+          fi
+          gh release create "$VERSION" --title "$VERSION" --generate-notes --verify-tag
