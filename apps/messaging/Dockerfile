@@ -1,11 +1,15 @@
 FROM node:22
 
 WORKDIR /app
+RUN chown node:node /app
 
-COPY package*.json ./
+# Run as the image's built-in non-root user.
+USER node
+
+COPY --chown=node:node package*.json ./
 RUN npm ci
 
-COPY . .
+COPY --chown=node:node . .
 RUN npx prisma generate && npm run build
 
 ENV NODE_ENV=production

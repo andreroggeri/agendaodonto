@@ -29,7 +29,7 @@ describe('toRow', () => {
       source: 'live',
       timestamp: new Date(1_700_000_000_000),
     });
-    expect((row?.raw as { messageTimestamp: unknown }).messageTimestamp).toBe('1700000000');
+    expect((row!.raw as { messageTimestamp: unknown }).messageTimestamp).toBe('1700000000');
   });
 
   it('keeps media bytes as base64 in raw', () => {
@@ -40,7 +40,7 @@ describe('toRow', () => {
     };
     const row = toRow(msg, 'history');
     expect(row).toMatchObject({ type: 'imageMessage', text: 'x-ray', fromMe: true });
-    expect((row?.raw as any).message.imageMessage.mediaKey).toBe('AQID');
+    expect((row!.raw as any).message.imageMessage.mediaKey).toBe('AQID');
   });
 
   it('skips status broadcasts and messages without id', () => {

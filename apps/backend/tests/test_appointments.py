@@ -80,7 +80,8 @@ class TestList:
         response = api.get(f"{LIST_URL}?start__gte=2026-12-07T00:00:00-03:00&start__lt=2026-12-14T00:00:00-03:00")
 
         assert ids(response) == [first.pk, last.pk]
-        assert before.pk not in ids(response) and after.pk not in ids(response)
+        assert before.pk not in ids(response)
+        assert after.pk not in ids(response)
 
     def test_date_range_accepts_utc_times(self, api):
         appointment = make_appointment(start=at(7, 22))  # 01:00 UTC on the 8th
