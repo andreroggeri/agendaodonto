@@ -1,0 +1,38 @@
+{{- $labels := dict "root" . "component" "beat" -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "agendaodonto.fullname" . }}-beat
+  labels:
+    {{- include "agendaodonto.labels" $labels | nindent 4 }}
+  annotations:
+    # After the migration job (wave 0) on ArgoCD syncs.
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  # Two beats would queue every scheduled task twice: exactly one, never overlapping.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "agendaodonto.selectorLabels" $labels | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "agendaodonto.selectorLabels" $labels | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: beat
+          image: {{ include "agendaodonto.backendImage" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          # The schedule file is scratch state; keep it out of the app directory.
+          command: ["celery", "-A", "config", "beat", "--loglevel", "info", "--schedule", "/tmp/celerybeat-schedule"]
+          env:
+            {{- include "agendaodonto.backendEnv" . | nindent 12 }}
+          resources:
+            {{- toYaml .Values.backend.beat.resources | nindent 12 }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

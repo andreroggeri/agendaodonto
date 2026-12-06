@@ -1,0 +1,68 @@
+{{- $labels := dict "root" . "component" "web" -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "agendaodonto.fullname" . }}-web
+  labels:
+    {{- include "agendaodonto.labels" $labels | nindent 4 }}
+  annotations:
+    # After the migration job (wave 0) on ArgoCD syncs.
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  replicas: {{ .Values.backend.web.replicas }}
+  selector:
+    matchLabels:
+      {{- include "agendaodonto.selectorLabels" $labels | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "agendaodonto.selectorLabels" $labels | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: web
+          image: {{ include "agendaodonto.backendImage" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            {{- include "agendaodonto.backendEnv" . | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 8000
+              protocol: TCP
+          # /health/ checks the database, so it gates traffic but does not restart the pod.
+          readinessProbe:
+            httpGet:
+              path: /health/
+              port: http
+              httpHeaders:
+                - name: Host
+                  value: {{ .Values.hosts.api }}
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 30
+            failureThreshold: 5
+          resources:
+            {{- toYaml .Values.backend.web.resources | nindent 12 }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "agendaodonto.fullname" . }}-web
+  labels:
+    {{- include "agendaodonto.labels" $labels | nindent 4 }}
+spec:
+  type: ClusterIP
+  ports:
+    - port: 8000
+      targetPort: http
+      protocol: TCP
+      name: http
+  selector:
+    {{- include "agendaodonto.selectorLabels" $labels | nindent 4 }}

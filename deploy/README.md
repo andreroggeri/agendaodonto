@@ -1,0 +1,71 @@
+# deploy
+
+Helm chart for Agenda Odonto. Built for a homelab setup, but nothing in it depends on that.
+
+It runs web (gunicorn), Celery worker, Celery beat (one pod), messaging, the webapp (nginx), Redis, two CNPG Postgres clusters, and a Job for Django migrations.
+
+## Prerequisites
+
+- The [CloudNativePG](https://cloudnative-pg.io) operator (the chart creates `Cluster` resources).
+- An ingress controller. Set `ingress.className` if it is not the cluster default.
+- A StorageClass for the DB volumes. `postgres.storageClass` empty means the cluster default.
+- The `appSecret` in the namespace (see below).
+
+## Install order
+
+The migration Job must run after the in-chart app DB is up.
+
+- **Plain `helm install`**: the Job is a `post-install` hook (the DB is created by the same install) and a `pre-upgrade` hook after that. An init container waits until the DB accepts connections.
+
+  The first Postgres start can take longer than Helm's 5-minute hook timeout, so give the first install more time:
+
+  ```sh
+  helm install agendaodonto deploy --timeout 10m
+  ```
+
+- **Works with ArgoCD too**: DBs and Redis are sync wave -1. The Job is a `Sync` hook in wave 0. Web, worker and beat are wave 1, so new code starts only after migrations pass.
+
+## Render locally
+
+```sh
+helm lint deploy
+helm template agendaodonto deploy
+```
+
+Use `agendaodonto` as the release name so resource names are short (`agendaodonto-web`, `agendaodonto-messaging`, ...).
+
+## Image tag
+
+All images share one tag: `image.tag` in `deploy/values.yaml`. CI rewrites that key on every merge to `main`, e.g.:
+
+```sh
+yq -i '.image.tag = "sha-abc1234"' deploy/values.yaml
+```
+
+## Secrets and data
+
+Create this one yourself:
+
+- `appSecret` (`agendaodonto-secrets`): keys `django-secret-key`, `service-token`, `messaging-token`.
+
+```sh
+kubectl create secret generic agendaodonto-secrets \
+  --from-literal=django-secret-key="$(openssl rand -hex 32)" \
+  --from-literal=service-token="$(openssl rand -hex 32)" \
+  --from-literal=messaging-token="$(openssl rand -hex 32)"
+```
+
+The chart creates the rest:
+
+- CNPG cluster `app-db`: the operator writes secret `app-db-app` (`username`, `password`) and Service `app-db-rw`.
+- CNPG cluster `messaging-db`: the operator writes secret `messaging-db-app` (`uri`).
+- Redis Deployment and Service `redis`: Celery broker only, no volume. Queued tasks are lost on restart. A plain Deployment, so no Redis operator is needed.
+
+`postgres.inheritedLabels` are copied onto everything CNPG creates, the DB volumes included. Use it for storage-specific labels, e.g. Longhorn recurring backups:
+
+```yaml
+postgres:
+  inheritedLabels:
+    recurring-job.longhorn.io/source: enabled
+    recurring-job-group.longhorn.io/backup: enabled
+```

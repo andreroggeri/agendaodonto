@@ -139,6 +139,8 @@ SPECTACULAR_SETTINGS = {
     "ENUM_NAME_OVERRIDES": {
         "AppointmentStatusEnum": "appointments.models.Appointment.Status",
         "ReminderStatusEnum": "reminders.planning.ReminderStatus",
+        "WhatsAppSessionStateEnum": "core.whatsapp.SESSION_STATES",
+        "MessagingErrorCodeEnum": "core.whatsapp.ERROR_CODES",
     },
 }
 
