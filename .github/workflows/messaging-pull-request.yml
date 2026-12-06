@@ -3,8 +3,6 @@ name: Messaging - Pull Request checks
 on:
   pull_request:
     types: [opened, synchronize, reopened]
-    branches:
-      - main
     paths:
       - apps/messaging/**
       - oxlint.base.json
@@ -82,6 +80,19 @@ jobs:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/messaging
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Find the PR's base
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        # Read the base from the API: for stacked PRs, github.base_ref can be
+        # the stack's trunk (main) instead of the PR's own base branch.
+        run: |
+          base="$(gh api "repos/${{ github.repository }}/pulls/$PR" --jq .base.ref)"
+          git fetch --no-tags origin "$base"
+          echo "base=$base" >> "$GITHUB_ENV"
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
@@ -93,7 +104,16 @@ jobs:
       - name: Apply migrations
         run: npx prisma migrate deploy
       - name: Run tests
-        run: npm test
+        run: npm test -- --coverage
+      - name: Set up uv
+        if: github.event_name == 'pull_request'
+        uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.9.22"
+      # Report-only for now: prints coverage of the lines this PR changes, never fails the job.
+      - name: Coverage on changed lines
+        if: github.event_name == 'pull_request'
+        run: uvx diff-cover@12.0.0 coverage/lcov.info --compare-branch="origin/$base" --fail-under=80 || true
 
   docker-build:
     runs-on: ubuntu-latest
