@@ -49,9 +49,7 @@ def test_api_rejects_form_encoded_posts(client, as_dentist):
 
 @pytest.mark.urls("tests.urls")
 def test_api_accepts_json_posts(client, as_dentist):
-    response = client.post(
-        "/api/test-echo/", data={"a": "b"}, content_type="application/json", headers=as_dentist
-    )
+    response = client.post("/api/test-echo/", data={"a": "b"}, content_type="application/json", headers=as_dentist)
 
     assert response.status_code == 200
     assert response.json() == {"a": "b"}
