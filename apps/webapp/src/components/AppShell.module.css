@@ -76,6 +76,13 @@
   color: var(--ao-primary-text);
 }
 
+.user {
+  flex-shrink: 0;
+  font-size: var(--ao-fs-sm);
+  color: var(--ao-text-muted);
+  white-space: nowrap;
+}
+
 .main {
   max-width: var(--ao-max-width);
   margin: 0 auto;
