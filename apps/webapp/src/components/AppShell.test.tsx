@@ -28,7 +28,11 @@ describe('AppShell', () => {
     mockScreen('laptop')
     renderApp()
     const nav = await screen.findByRole('navigation', { name: 'Menu' })
-    expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual(LABELS)
+    expect(
+      within(nav)
+        .getAllByRole('link')
+        .map((l) => l.textContent),
+    ).toEqual(LABELS)
     expect(screen.queryByRole('navigation', { name: 'Abas' })).not.toBeInTheDocument()
   })
 
@@ -36,7 +40,11 @@ describe('AppShell', () => {
     mockScreen('phone')
     renderApp()
     const tabs = await screen.findByRole('navigation', { name: 'Abas' })
-    expect(within(tabs).getAllByRole('link').map((l) => l.textContent)).toEqual(LABELS)
+    expect(
+      within(tabs)
+        .getAllByRole('link')
+        .map((l) => l.textContent),
+    ).toEqual(LABELS)
     expect(screen.queryByRole('navigation', { name: 'Menu' })).not.toBeInTheDocument()
   })
 
