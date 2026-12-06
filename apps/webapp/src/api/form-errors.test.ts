@@ -14,7 +14,11 @@ describe('parseApiErrors', () => {
   })
 
   it('turns non_field_errors and unknown keys into the form-level message', () => {
-    const error = new ApiError(400, { non_field_errors: ['Conflito de horário.'], other: ['Errado.'], name: ['Já existe.'] })
+    const error = new ApiError(400, {
+      non_field_errors: ['Conflito de horário.'],
+      other: ['Errado.'],
+      name: ['Já existe.'],
+    })
     expect(parseApiErrors(error, FIELDS)).toEqual({
       fieldErrors: { name: 'Já existe.' },
       formError: 'Conflito de horário. Errado.',
@@ -49,7 +53,10 @@ describe('parseApiErrors', () => {
   })
 
   it('blames the connection when no response arrived', () => {
-    expect(parseApiErrors(new TypeError('Failed to fetch'), FIELDS)).toEqual({ fieldErrors: {}, formError: NETWORK_ERROR })
+    expect(parseApiErrors(new TypeError('Failed to fetch'), FIELDS)).toEqual({
+      fieldErrors: {},
+      formError: NETWORK_ERROR,
+    })
   })
 })
 

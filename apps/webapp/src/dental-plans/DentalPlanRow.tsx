@@ -29,10 +29,22 @@ export function DentalPlanRow({ plan, editing, onEdit, onDoneEditing, onDelete }
           <Text fw={500} className={classes.grow}>
             {plan.name}
           </Text>
-          <ActionIcon variant="subtle" color="gray" className={classes.icon} aria-label={`Renomear ${plan.name}`} onClick={onEdit}>
+          <ActionIcon
+            variant="subtle"
+            color="gray"
+            className={classes.icon}
+            aria-label={`Renomear ${plan.name}`}
+            onClick={onEdit}
+          >
             <Pencil size={iconSize.md} aria-hidden />
           </ActionIcon>
-          <ActionIcon variant="subtle" color="gray" className={classes.icon} aria-label={`Excluir ${plan.name}`} onClick={onDelete}>
+          <ActionIcon
+            variant="subtle"
+            color="gray"
+            className={classes.icon}
+            aria-label={`Excluir ${plan.name}`}
+            onClick={onDelete}
+          >
             <Trash2 size={iconSize.md} aria-hidden />
           </ActionIcon>
         </>

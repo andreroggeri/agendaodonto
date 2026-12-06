@@ -25,7 +25,12 @@ export function AppShell({ children }: { children: ReactNode }) {
           {!phone && (
             <nav aria-label="Menu" className={classes.topNav}>
               {NAV_ITEMS.map((item) => (
-                <Link key={item.to} to={item.to} className={classes.navItem} data-end={item.to === '/whatsapp' || undefined}>
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  className={classes.navItem}
+                  data-end={item.to === '/whatsapp' || undefined}
+                >
                   {item.label}
                 </Link>
               ))}
