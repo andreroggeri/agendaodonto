@@ -43,13 +43,19 @@ updates:
     groups:
       dev-dependencies:
         patterns:
+          - "*-types"
           - "complexipy"
           - "deptry"
+          - "diff-cover"
           - "pytest"
           - "pytest-*"
           - "responses"
           - "ruff"
           - "ty"
+    ignore:
+      # ty minors are bumped on purpose (#363 pins <1.3).
+      - dependency-name: "ty"
+        update-types: ["version-update:semver-minor"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
