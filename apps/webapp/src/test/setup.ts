@@ -28,4 +28,4 @@ window.ResizeObserver ??= class {
   unobserve() {}
   disconnect() {}
 }
-Element.prototype.scrollIntoView ??= () => {}
+if (!Element.prototype.scrollIntoView) Element.prototype.scrollIntoView = () => {}

@@ -57,7 +57,7 @@ function serveRules(initial: Omit<ReminderRule, 'id'>[], preview: ReminderRulePr
         received.updated.push({ id, body })
         if (invalid(body)) return HttpResponse.json(UNKNOWN_PLACEHOLDER, { status: 400 })
         rules = rules.map((r) => (r.id === id ? { ...r, ...body } : r))
-        return HttpResponse.json(rules.find((r) => r.id === id)!)
+        return HttpResponse.json(rules.find((r) => r.id === id))
       },
     ),
     http.delete<{ id: string }>('/api/reminder-rules/:id/', ({ params }) => {

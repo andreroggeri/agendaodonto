@@ -14,7 +14,7 @@ export function SessionBanner() {
   if (!down || onWhatsAppPage) return null
 
   return (
-    <div className={classes.banner} role="status">
+    <output className={classes.banner}>
       <span>
         {status.isError
           ? 'O WhatsApp está fora do ar. Os lembretes podem não estar saindo.'
@@ -23,6 +23,6 @@ export function SessionBanner() {
       <Link to="/whatsapp" className={classes.bannerLink}>
         Ver WhatsApp
       </Link>
-    </div>
+    </output>
   )
 }
