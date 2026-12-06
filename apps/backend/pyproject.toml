@@ -18,6 +18,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "diff-cover>=10",
     "pytest>=8.3",
     "pytest-cov>=7.0",
     "pytest-django>=4.11",
