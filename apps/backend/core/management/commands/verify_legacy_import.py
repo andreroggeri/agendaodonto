@@ -1,23 +1,29 @@
 """Compare the imported data with the old database. Prints PASS/FAIL per line. See README.md."""
 
 from collections import Counter
+from collections.abc import Iterator
+from typing import Unpack
 
-from django.core.management.base import BaseCommand, CommandError
+from django.core.management.base import BaseCommand, CommandError, CommandParser
 from django.db.models import Count
 from django.db.models.functions import ExtractYear
 
 from appointments.models import Appointment
 from core import legacy_import
-from core.management.commands.import_legacy import add_source_arguments, read_source
+from core.management.commands.import_legacy import SourceOptions, add_source_arguments, read_source
 from dental_plans.models import DentalPlan
 from patients.models import Patient
 from reminders.models import ReminderRule
 
 
+class VerifyOptions(SourceOptions):
+    expect_merges: int | None
+
+
 class Command(BaseCommand):
     help = "Check Patient, Appointment and Dental plan counts against the old database."
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser: CommandParser) -> None:
         add_source_arguments(parser)
         parser.add_argument(
             "--expect-merges",
@@ -27,7 +33,7 @@ class Command(BaseCommand):
             help="Patients expected to be merged away as exact duplicates. FAIL when it differs.",
         )
 
-    def handle(self, *args, **options):
+    def handle(self, *args: str, **options: Unpack[VerifyOptions]) -> None:
         source = read_source(options)
         self.stdout.write(
             f"Source: {len(source.patients)} Patients and {len(source.appointments)} Appointments after leaving out"
@@ -41,7 +47,7 @@ class Command(BaseCommand):
             raise CommandError(f"{failures} check(s) failed.")
         self.stdout.write(self.style.SUCCESS("All checks passed."))
 
-    def checks(self, source, expect_merges):
+    def checks(self, source: legacy_import.Source, expect_merges: int | None) -> Iterator[tuple[str, int, int]]:
         # Expected Patients: source minus the test Dentist's (left out by the query) minus exact
         # duplicates merged away. The merge count uses the import's own rule, so --expect-merges
         # checks it against a number counted by hand.
@@ -67,7 +73,7 @@ class Command(BaseCommand):
         yield "Dental plans", len({legacy_import.plan_key(p["name"]) for p in source.plans}), DentalPlan.objects.count()
         yield "Reminder rules", 1, ReminderRule.objects.count()
 
-    def report(self, label, expected, actual):
+    def report(self, label: str, expected: int, actual: int) -> bool:
         ok = expected == actual
         status = self.style.SUCCESS("PASS") if ok else self.style.ERROR("FAIL")
         self.stdout.write(f"{status} {label}: expected {expected}, got {actual}")

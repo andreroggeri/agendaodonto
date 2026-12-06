@@ -13,6 +13,7 @@ Errors:
 
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import Literal, TypedDict, cast
 
 import requests
 from django.conf import settings
@@ -46,7 +47,19 @@ class SendResult:
     message_id: str | None = None
 
 
-def _call(method, path, *, timeout, json=None, maybe_sent_on_504=False):
+class SessionStatus(TypedDict):
+    state: Literal["connecting", "qr", "connected"]
+    phone: str | None
+
+
+def _call(
+    method: str,
+    path: str,
+    *,
+    timeout: tuple[int, int],
+    json: dict[str, str] | None = None,
+    maybe_sent_on_504: bool = False,
+) -> requests.Response:
     try:
         response = requests.request(
             method,
@@ -64,14 +77,14 @@ def _call(method, path, *, timeout, json=None, maybe_sent_on_504=False):
     return response
 
 
-def _body(response):
+def _body(response: requests.Response) -> dict[str, object]:
     try:
         return response.json()
     except ValueError as exc:
         raise MessagingError(f"{response.request.method} {response.request.path_url}: body is not JSON") from exc
 
 
-def _ok(response):
+def _ok(response: requests.Response) -> dict[str, object]:
     if response.status_code != 200:
         raise MessagingError(
             f"{response.request.method} {response.request.path_url}: {response.status_code} {response.text[:200]}"
@@ -79,7 +92,7 @@ def _ok(response):
     return _body(response)
 
 
-def send_message(phone, text, reference):
+def send_message(phone: str, text: str, reference: str) -> SendResult:
     """Send `text` to `phone` (E.164, e.g. "+5511999999999").
 
     `reference` identifies this send (e.g. "reminder-42"). Messaging sends each reference at
@@ -93,7 +106,8 @@ def send_message(phone, text, reference):
         maybe_sent_on_504=True,
     )
     if response.status_code == 200:
-        return SendResult(SendStatus.SENT, _body(response).get("messageId"))
+        # cast: messaging's response shape, trusted, not checked here.
+        return SendResult(SendStatus.SENT, cast(str | None, _body(response).get("messageId")))
     if response.status_code == 422:
         return SendResult(SendStatus.NO_WHATSAPP)
     if response.status_code == 409:
@@ -101,16 +115,18 @@ def send_message(phone, text, reference):
     raise MessagingError(f"POST /messages: {response.status_code} {response.text[:200]}")
 
 
-def session_status():
-    """WhatsApp session: {"state": "connecting" | "qr" | "connected", "phone": str | None}."""
-    return _ok(_call("GET", "/session/status", timeout=SESSION_TIMEOUT))
+def session_status() -> SessionStatus:
+    """WhatsApp session state and the paired phone."""
+    # cast: messaging's response shape, trusted, not checked here.
+    return cast(SessionStatus, _ok(_call("GET", "/session/status", timeout=SESSION_TIMEOUT)))
 
 
-def session_qr():
+def session_qr() -> str | None:
     """Current pairing QR code as a string, or None when there is none."""
-    return _ok(_call("GET", "/session/qr", timeout=SESSION_TIMEOUT)).get("qr")
+    # cast: messaging's response shape, trusted, not checked here.
+    return cast(str | None, _ok(_call("GET", "/session/qr", timeout=SESSION_TIMEOUT)).get("qr"))
 
 
-def session_logout():
+def session_logout() -> None:
     """Unpair WhatsApp. Messaging then starts a new pairing."""
     _ok(_call("POST", "/session/logout", timeout=SESSION_TIMEOUT))

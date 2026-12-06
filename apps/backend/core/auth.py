@@ -17,24 +17,28 @@ so the network must only let Traefik and messaging reach Django.
 
 import contextlib
 import hmac
+from collections.abc import Mapping
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.backends import RemoteUserBackend
 from django.contrib.auth.middleware import RemoteUserMiddleware
+from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
+from django.http import HttpRequest
 from rest_framework import authentication, exceptions
+from rest_framework.request import Request
 
 REMOTE_EMAIL_META_KEY = "HTTP_REMOTE_EMAIL"
 REMOTE_NAME_META_KEY = "HTTP_REMOTE_NAME"
 
 
-def normalize_email(email):
+def normalize_email(email: str | None) -> str:
     return (email or "").strip().lower()
 
 
-def get_or_create_user(email):
+def get_or_create_user(email: str | None) -> AbstractUser | None:
     """Return the active user for `email`, creating it on first use. None if invalid."""
     email = normalize_email(email)
     User = get_user_model()
@@ -55,7 +59,7 @@ def get_or_create_user(email):
     return user if user.is_active else None
 
 
-def remote_name(meta):
+def remote_name(meta: Mapping[str, str]) -> str:
     """The `Remote-Name` header, whitespace collapsed. Empty if missing."""
     name = meta.get(REMOTE_NAME_META_KEY) or ""
     # WSGI hands us header bytes decoded as latin-1. Undo that if they were UTF-8.
@@ -64,7 +68,7 @@ def remote_name(meta):
     return " ".join(name.split())
 
 
-def sync_name(user, meta):
+def sync_name(user: AbstractUser, meta: Mapping[str, str]) -> None:
     """Save the `Remote-Name` header on the user. Writes only when the name changed."""
     name = remote_name(meta)
     if not name:
@@ -81,7 +85,7 @@ def sync_name(user, meta):
 class RemoteEmailAuthentication(authentication.BaseAuthentication):
     """DRF: authenticate the user from the `Remote-Email` header."""
 
-    def authenticate(self, request):
+    def authenticate(self, request: Request) -> tuple[AbstractUser, None] | None:
         email = normalize_email(request.META.get(REMOTE_EMAIL_META_KEY))
         if not email:
             return None  # 401
@@ -90,7 +94,7 @@ class RemoteEmailAuthentication(authentication.BaseAuthentication):
             raise exceptions.PermissionDenied("Invalid or deactivated user.")
         return (user, None)
 
-    def authenticate_header(self, request):
+    def authenticate_header(self, request: Request) -> str:
         return "Remote-Email"
 
 
@@ -98,20 +102,23 @@ class RemoteEmailBackend(RemoteUserBackend):
     """Django admin: log the user in from the `Remote-Email` header."""
 
     # Django binds credentials by keyword, so `remote_user` replaces the stub's username/password.
-    def authenticate(self, request, remote_user):  # ty: ignore[incompatible-method-override]
+    def authenticate(  # ty: ignore[incompatible-method-override]
+        self, request: HttpRequest | None, remote_user: str
+    ) -> AbstractUser | None:
         return get_or_create_user(remote_user)
 
-    def clean_username(self, username):
+    def clean_username(self, username: str) -> str:
         return normalize_email(username)
 
 
 class RemoteEmailMiddleware(RemoteUserMiddleware):
     header = REMOTE_EMAIL_META_KEY
 
-    def process_request(self, request):
+    def process_request(self, request: HttpRequest) -> None:
         # The one place the name is saved: this runs before DRF on /api/ too.
         super().process_request(request)
-        if request.META.get(self.header) and request.user.is_authenticated:
+        # The user model is an AbstractUser; the isinstance check narrows the type for ty.
+        if request.META.get(self.header) and isinstance(request.user, AbstractUser) and request.user.is_authenticated:
             sync_name(request.user, request.META)
 
 
@@ -124,7 +131,7 @@ class ServiceUser:
     is_superuser = False
     pk = None
 
-    def __str__(self):
+    def __str__(self) -> str:
         return "messaging-service"
 
 
@@ -133,7 +140,7 @@ class ServiceTokenAuthentication(authentication.BaseAuthentication):
 
     keyword = b"bearer"
 
-    def authenticate(self, request):
+    def authenticate(self, request: Request) -> tuple[ServiceUser, None] | None:
         parts = authentication.get_authorization_header(request).split()
         if not parts or parts[0].lower() != self.keyword:
             return None  # 401
@@ -142,5 +149,5 @@ class ServiceTokenAuthentication(authentication.BaseAuthentication):
             raise exceptions.AuthenticationFailed("Invalid service token.")
         return (ServiceUser(), None)
 
-    def authenticate_header(self, request):
+    def authenticate_header(self, request: Request) -> str:
         return "Bearer"

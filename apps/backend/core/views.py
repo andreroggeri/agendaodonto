@@ -1,15 +1,16 @@
 from django.db import DatabaseError, connection
-from django.http import JsonResponse
+from django.http import HttpRequest, JsonResponse
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .auth import ServiceTokenAuthentication
 
 
-def health(request):
+def health(request: HttpRequest) -> JsonResponse:
     """No auth. Used by Kubernetes probes and Uptime Kuma."""
     try:
         with connection.cursor() as cursor:
@@ -28,7 +29,7 @@ class MeView(APIView):
     """The signed-in user."""
 
     @extend_schema(responses=MeSerializer)
-    def get(self, request):
+    def get(self, request: Request) -> Response:
         return Response(MeSerializer({"email": request.user.email, "name": request.user.get_full_name()}).data)
 
 
@@ -46,5 +47,5 @@ class StatusSerializer(serializers.Serializer):
 
 class InternalPingView(InternalAPIView):
     @extend_schema(responses=StatusSerializer)
-    def get(self, request):
+    def get(self, request: Request) -> Response:
         return Response({"status": "ok"})
