@@ -31,7 +31,8 @@ class ReminderRule(models.Model):
     deleted_at = models.DateTimeField(null=True, blank=True, editable=False)
 
     objects = LiveRuleManager()
-    all_objects = models.Manager()
+    # Ruff reads this manager as a field; it must stay below `objects`, which is the default manager.
+    all_objects = models.Manager()  # noqa: DJ012
 
     class Meta:
         ordering = ["-lead_minutes", "id"]

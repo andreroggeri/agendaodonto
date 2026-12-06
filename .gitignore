@@ -6,3 +6,7 @@
 .claude/settings.local.json
 .claude/worktrees/
 lefthook-local.yml
+
+# Tool caches (Fallow, complexipy)
+.fallow/
+.complexipy_cache/

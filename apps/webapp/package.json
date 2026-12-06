@@ -12,7 +12,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "api:schema": "cd ../backend && uv run python manage.py spectacular --settings config.settings_test --file ../webapp/openapi.yml",
-    "api:generate": "npm run api:schema && orval"
+    "api:generate": "npm run api:schema && orval",
+    "quality:fallow": "fallow audit --only health,dupes",
+    "quality:dupes": "cd ../.. && jscpd apps --min-tokens 100 --threshold 1"
   },
   "dependencies": {
     "@fontsource-variable/fraunces": "^5.3.0",
@@ -37,6 +39,8 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
+    "fallow": "3.53.0",
+    "jscpd": "5.4.3",
     "jsdom": "^31.0.1",
     "msw": "^3.0.8",
     "orval": "^8.50.0",
