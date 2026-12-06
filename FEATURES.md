@@ -33,18 +33,23 @@ One line per item: name, what it does, link. Move items between sections as thei
 - **Helm chart and image builds**: generic chart in `deploy/` (web, worker, beat, messaging, webapp, two CNPG DBs, Redis); each merge to `main` builds multi-arch images and publishes a dated release (`YYYY-MM-DD.N`). ([#228](https://github.com/andreroggeri/agendaodonto/issues/228), PRs [#285](https://github.com/andreroggeri/agendaodonto/pull/285), [#288](https://github.com/andreroggeri/agendaodonto/pull/288), [#289](https://github.com/andreroggeri/agendaodonto/pull/289))
 - **Infra repo changes**: ArgoCD syncs `deploy/` from `main`; `agendaodonto.com` (`www` redirects), `api.` and `auth.` go through the Cloudflare Tunnel; login gate is a dedicated tinyauth backed by a dedicated Pocket ID on `id.agendaodonto.com`, letting only the Dentist through. ([#229](https://github.com/andreroggeri/agendaodonto/issues/229), commits in [andreroggeri/infrastructure](https://github.com/andreroggeri/infrastructure/compare/c68dbea...5204e85))
 - **Feature list**: this file and the rule to keep it updated. ([#274](https://github.com/andreroggeri/agendaodonto/pull/274))
-- **JS lint**: oxlint (type-aware) in messaging; shared base config ready for webapp ([#331](https://github.com/andreroggeri/agendaodonto/issues/331)). ([#330](https://github.com/andreroggeri/agendaodonto/issues/330), PR [#358](https://github.com/andreroggeri/agendaodonto/pull/358))
+- **JS lint**: oxlint (type-aware) in messaging and webapp, with a shared base config. ([#330](https://github.com/andreroggeri/agendaodonto/issues/330), PR [#358](https://github.com/andreroggeri/agendaodonto/pull/358); [#331](https://github.com/andreroggeri/agendaodonto/issues/331), PR [#388](https://github.com/andreroggeri/agendaodonto/pull/388))
 - **Git hooks**: Lefthook pre-commit and pre-push, Claude Code lint hook; Ruff and ty on backend files. ([#362](https://github.com/andreroggeri/agendaodonto/pull/362), [#373](https://github.com/andreroggeri/agendaodonto/pull/373))
 - **Backend lint and format**: Ruff, checked in CI. ([#365](https://github.com/andreroggeri/agendaodonto/pull/365))
+- **Dead code checks**: Knip in webapp and messaging CI. ([#328](https://github.com/andreroggeri/agendaodonto/issues/328), PR [#387](https://github.com/andreroggeri/agendaodonto/pull/387))
+- **JS format**: oxfmt, one root config; messaging and webapp formatted and checked in CI. ([#332](https://github.com/andreroggeri/agendaodonto/issues/332)–[#334](https://github.com/andreroggeri/agendaodonto/issues/334), PRs [#387](https://github.com/andreroggeri/agendaodonto/pull/387), [#389](https://github.com/andreroggeri/agendaodonto/pull/389), [#390](https://github.com/andreroggeri/agendaodonto/pull/390))
+- **Messaging on TypeScript 7**: `tsc` 7 (same as the type-aware linter); `npm run dev` uses `tsx watch` instead of `ts-node-dev`. ([#335](https://github.com/andreroggeri/agendaodonto/issues/335), PR [#387](https://github.com/andreroggeri/agendaodonto/pull/387))
 
 ## In progress
 
-- **Dead code checks**: deptry in backend CI flags unused Python dependencies. ([#329](https://github.com/andreroggeri/agendaodonto/issues/329), PR [#356](https://github.com/andreroggeri/agendaodonto/pull/356))
+- **Unused Python dependencies**: deptry in backend CI flags unused Python dependencies. ([#329](https://github.com/andreroggeri/agendaodonto/issues/329), PR [#356](https://github.com/andreroggeri/agendaodonto/pull/356))
 - **Quality check on new code**: CI fails a PR that adds a complex function (cognitive complexity over 15) or duplicate code. ([#350](https://github.com/andreroggeri/agendaodonto/issues/350))
 - **Messaging on Hono**: the messaging HTTP API moves from Express to Hono, same contract, plus an OpenAPI spec at `/openapi.json`. ([#299](https://github.com/andreroggeri/agendaodonto/pull/299))
 - **Security scanning**: CodeQL default setup. ([#355](https://github.com/andreroggeri/agendaodonto/pull/355))
 - **Dependabot for every app**: weekly updates for messaging, webapp (npm), backend (uv) and GitHub Actions; dev tools grouped into one PR per app. (Refs [#317](https://github.com/andreroggeri/agendaodonto/issues/317))
 - **Messaging runs as non-root**: the messaging container runs as the `node` user, not root. ([#346](https://github.com/andreroggeri/agendaodonto/issues/346))
+- **Coverage reports**: backend, webapp and messaging CI write test coverage reports and print a summary; no minimum yet. ([#348](https://github.com/andreroggeri/agendaodonto/issues/348), PR [#372](https://github.com/andreroggeri/agendaodonto/pull/372))
+- **Coverage on changed lines**: app CI runs on every PR, stacked ones too, and prints how much of the changed lines tests cover (target 80%, report-only for now). ([#349](https://github.com/andreroggeri/agendaodonto/issues/349))
 - **Signed-in User's name**: the header shows the User's name from tinyauth's `Remote-Name` (email if none). ([#353](https://github.com/andreroggeri/agendaodonto/pull/353))
 
 ## Planned

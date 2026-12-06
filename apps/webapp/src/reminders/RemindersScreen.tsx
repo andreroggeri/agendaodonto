@@ -20,7 +20,11 @@ export function RemindersScreen() {
             Cada consulta recebe um lembrete por regra, pelo WhatsApp.
           </Text>
         </div>
-        <Button variant="default" leftSection={<Plus size={iconSize.md} aria-hidden />} onClick={() => setEditing('new')}>
+        <Button
+          variant="default"
+          leftSection={<Plus size={iconSize.md} aria-hidden />}
+          onClick={() => setEditing('new')}
+        >
           Nova regra
         </Button>
       </div>
