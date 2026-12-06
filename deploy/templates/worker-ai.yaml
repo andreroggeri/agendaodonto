@@ -1,0 +1,35 @@
+{{- $labels := dict "root" . "component" "worker-ai" -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "agendaodonto.fullname" . }}-worker-ai
+  labels:
+    {{- include "agendaodonto.labels" $labels | nindent 4 }}
+  annotations:
+    # After the migration job (wave 0) on ArgoCD syncs.
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "agendaodonto.selectorLabels" $labels | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "agendaodonto.selectorLabels" $labels | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: worker-ai
+          image: {{ include "agendaodonto.backendImage" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          # Dedicated to background AI tasks; low concurrency avoids saturating local inference.
+          command: ["celery", "-A", "config", "worker", "--loglevel", "info", "--queues", "ai", "--concurrency", {{ .Values.backend.workerAi.concurrency | quote }}]
+          env:
+            {{- include "agendaodonto.backendEnv" . | nindent 12 }}
+          resources:
+            {{- toYaml .Values.backend.workerAi.resources | nindent 12 }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

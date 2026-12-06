@@ -13,7 +13,7 @@ hosts:
   webapp: agendaodonto.com
   api: api.agendaodonto.com
 
-# Secret with keys django-secret-key, service-token, messaging-token.
+# Secret with keys django-secret-key, service-token, messaging-token, and optional ai-api-key.
 appSecret: agendaodonto-secrets
 
 database:
@@ -55,7 +55,7 @@ redis:
       memory: 128Mi
 
 backend:
-  # Extra env for web, worker, beat and the migration job.
+  # Extra env for web, worker, worker-ai, beat and the migration job.
   env: []
   web:
     replicas: 1
@@ -67,6 +67,14 @@ backend:
         memory: 512Mi
   worker:
     concurrency: 2
+    resources:
+      requests:
+        cpu: 50m
+        memory: 256Mi
+      limits:
+        memory: 512Mi
+  workerAi:
+    concurrency: 1
     resources:
       requests:
         cpu: 50m
@@ -106,6 +114,20 @@ ingress:
   # Empty: the cluster's default IngressClass.
   className: ""
   annotations: {}
+
+# Optional internal AI service (OpenAI-compatible). Blank baseUrl keeps AI disabled.
+ai:
+  baseUrl: ""
+  models:
+    default: ""
+    replies: ""
+    extraction: ""
+    vision: ""
+    assistant: ""
+  # Namespace hosting the internal AI service (allowed by NetworkPolicy only for backend pods).
+  namespace: ai
+  networkPolicy:
+    enabled: true
 
 # Applied to every pod.
 nodeSelector: {}

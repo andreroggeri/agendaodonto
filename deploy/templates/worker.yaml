@@ -24,7 +24,8 @@ spec:
           image: {{ include "agendaodonto.backendImage" . }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           # Without a fixed concurrency Celery forks one process per node CPU.
-          command: ["celery", "-A", "config", "worker", "--loglevel", "info", "--concurrency", {{ .Values.backend.worker.concurrency | quote }}]
+          # Restricted to the default queue so AI tasks never stall Reminder delivery.
+          command: ["celery", "-A", "config", "worker", "--loglevel", "info", "--queues", "celery", "--concurrency", {{ .Values.backend.worker.concurrency | quote }}]
           env:
             {{- include "agendaodonto.backendEnv" . | nindent 12 }}
           resources:

@@ -42,7 +42,7 @@ app.kubernetes.io/managed-by: {{ .root.Release.Service }}
 {{- end }}
 
 {{/*
-Env shared by every backend container: web, worker, beat and the migration job.
+Env shared by every backend container: web, worker, worker-ai, beat and the migration job.
 */}}
 {{- define "agendaodonto.backendEnv" -}}
 - name: DJANGO_SECRET_KEY
@@ -85,6 +85,24 @@ Env shared by every backend container: web, worker, beat and the migration job.
     secretKeyRef:
       name: {{ .Values.appSecret }}
       key: messaging-token
+- name: AI_BASE_URL
+  value: {{ .Values.ai.baseUrl | quote }}
+- name: AI_API_KEY
+  valueFrom:
+    secretKeyRef:
+      name: {{ .Values.appSecret }}
+      key: ai-api-key
+      optional: true
+- name: AI_MODEL
+  value: {{ .Values.ai.models.default | quote }}
+- name: AI_MODEL_REPLIES
+  value: {{ .Values.ai.models.replies | quote }}
+- name: AI_MODEL_EXTRACTION
+  value: {{ .Values.ai.models.extraction | quote }}
+- name: AI_MODEL_VISION
+  value: {{ .Values.ai.models.vision | quote }}
+- name: AI_MODEL_ASSISTANT
+  value: {{ .Values.ai.models.assistant | quote }}
 {{- with .Values.backend.env }}
 {{ toYaml . }}
 {{- end }}

@@ -2,7 +2,7 @@
 
 Helm chart for Agenda Odonto. Built for a homelab setup, but nothing in it depends on that.
 
-It runs web (gunicorn), Celery worker, Celery beat (one pod), messaging, the webapp (nginx), Redis, two CNPG Postgres clusters, and a Job for Django migrations.
+It runs web (gunicorn), Celery worker (`celery` queue), Celery AI worker (`ai` queue), Celery beat (one pod), messaging, the webapp (nginx), Redis, two CNPG Postgres clusters, a Job for Django migrations, and egress `NetworkPolicy` rules.
 
 ## Prerequisites
 
@@ -23,7 +23,7 @@ The migration Job must run after the in-chart app DB is up.
   helm install agendaodonto deploy --timeout 10m
   ```
 
-- **Works with ArgoCD too**: DBs and Redis are sync wave -1. The Job is a `Sync` hook in wave 0. Web, worker and beat are wave 1, so new code starts only after migrations pass.
+- **Works with ArgoCD too**: DBs and Redis are sync wave -1. The Job is a `Sync` hook in wave 0. Web, worker, worker-ai and beat are wave 1, so new code starts only after migrations pass.
 
 ## Render locally
 
@@ -42,7 +42,7 @@ All images share one tag: `image.tag` in `deploy/values.yaml`. On every merge to
 
 Create this one yourself:
 
-- `appSecret` (`agendaodonto-secrets`): keys `django-secret-key`, `service-token`, `messaging-token`.
+- `appSecret` (`agendaodonto-secrets`): keys `django-secret-key`, `service-token`, `messaging-token`, and optional `ai-api-key`.
 
 ```sh
 kubectl create secret generic agendaodonto-secrets \
@@ -65,3 +65,10 @@ postgres:
     recurring-job.longhorn.io/source: enabled
     recurring-job-group.longhorn.io/backup: enabled
 ```
+
+## AI
+
+AI starts disabled when `ai.baseUrl` is empty. To point backend pods at an internal OpenAI-compatible service, set `ai.baseUrl` and at least `ai.models.default` (per-slot overrides: `replies`, `extraction`, `vision`, `assistant`), and optionally add key `ai-api-key` to `appSecret`.
+
+- **Dedicated worker**: `worker-ai` consumes only the `ai` queue (`backend.workerAi.concurrency`, default `1`); `worker` consumes only `celery` so background AI jobs never delay Reminders.
+- **NetworkPolicy**: enabled by default (`ai.networkPolicy.enabled: true`). Only `web`, `worker`, and `worker-ai` may reach `ai.namespace` (default `ai`); `messaging`, `webapp`, `beat`, `migrate`, `redis`, and both Postgres clusters are restricted to their required traffic and blocked from internal AI services.
