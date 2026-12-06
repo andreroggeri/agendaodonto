@@ -29,3 +29,7 @@ One line per item. Use [`GLOSSARY.md`](GLOSSARY.md) terms. Never put patient dat
 - Run `npm ci` in a Node app before committing to it. Committing backend changes needs nothing (`uv run` creates its env), but pushing them needs `npm ci` in `apps/webapp`: the pre-push check regenerates the API client.
 - One-time setup per machine: `brew install lefthook` (or `uv tool install lefthook`), then `lefthook install` in the main checkout. Worktrees share its hooks. Don't use the npm package: its `postinstall` rewrites the hooks on every `npm ci`.
 - Personal tweaks go in `lefthook-local.yml` (ignored by git).
+
+## Dead code
+
+Before finishing work in `apps/webapp` or `apps/messaging`, run `npm run knip` there. Remove what it reports. If a finding is wrong, fix the Knip config, do not add ignore comments.

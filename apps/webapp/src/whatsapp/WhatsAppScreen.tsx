@@ -4,7 +4,14 @@ import { useState } from 'react'
 import { useApiWhatsappLogout, useApiWhatsappQr } from '../api/generated/endpoints'
 import { FormError } from '../components/FormError'
 import { formatPhone } from '../patients/phone'
-import { BANNER_POLL_MS, PAIRING_POLL_MS, isConnected, messagingErrorText, useRefreshWhatsApp, useWhatsAppStatus } from './queries'
+import {
+  BANNER_POLL_MS,
+  PAIRING_POLL_MS,
+  isConnected,
+  messagingErrorText,
+  useRefreshWhatsApp,
+  useWhatsAppStatus,
+} from './queries'
 import classes from './WhatsApp.module.css'
 
 const QR_SIZE = 240
@@ -124,6 +131,8 @@ function Pairing() {
       </ol>
       <div className={classes.qr}>
         {code ? (
+          // An <svg> cannot be an <img>; role="img" is how an SVG gets a text name.
+          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
           <QRCodeSVG value={code} size={QR_SIZE} marginSize={2} role="img" aria-label="Código QR do WhatsApp" />
         ) : qr.isError ? (
           <Text size="sm" role="alert">

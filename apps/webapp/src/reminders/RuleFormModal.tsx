@@ -31,7 +31,13 @@ export function RuleFormModal({ target, onClose }: { target: RuleFormTarget; onC
   if (target !== null && target !== shown) setShown(target)
   const editing = shown !== null && shown !== 'new'
   return (
-    <Modal opened={target !== null} onClose={onClose} title={editing ? 'Editar regra' : 'Nova regra'} fullScreen={phone} centered>
+    <Modal
+      opened={target !== null}
+      onClose={onClose}
+      title={editing ? 'Editar regra' : 'Nova regra'}
+      fullScreen={phone}
+      centered
+    >
       {shown !== null && <RuleForm key={editing ? shown.id : 'new'} rule={editing ? shown : null} onDone={onClose} />}
     </Modal>
   )
@@ -40,9 +46,15 @@ export function RuleFormModal({ target, onClose }: { target: RuleFormTarget; onC
 type Values = { amount: number | string; unit: LeadUnit; message: string }
 
 // The confirm step: what the API says saving or deleting would do to future Reminders.
-type Pending = { action: 'save'; data: ReminderRuleRequest; summary: string } | { action: 'delete'; id: number; summary: string | null }
+type Pending =
+  | { action: 'save'; data: ReminderRuleRequest; summary: string }
+  | { action: 'delete'; id: number; summary: string | null }
 
-const DEFAULT_RULE = { amount: 1, unit: 'days' as const, message: 'Olá {nome}, lembramos da sua consulta em {data} às {hora}.' }
+const DEFAULT_RULE = {
+  amount: 1,
+  unit: 'days' as const,
+  message: 'Olá {nome}, lembramos da sua consulta em {data} às {hora}.',
+}
 
 function RuleForm({ rule, onDone }: { rule: ReminderRule | null; onDone: () => void }) {
   const refresh = useRefreshReminderRules()
@@ -53,7 +65,10 @@ function RuleForm({ rule, onDone }: { rule: ReminderRule | null; onDone: () => v
     initialValues: rule ? { ...toLeadTime(rule.lead_minutes), message: rule.message } : DEFAULT_RULE,
     validate: {
       amount: (amount, { unit }) =>
-        typeof amount === 'number' && Number.isInteger(amount) && amount >= 1 && fromLeadTime({ amount, unit }) <= MAX_LEAD_MINUTES
+        typeof amount === 'number' &&
+        Number.isInteger(amount) &&
+        amount >= 1 &&
+        fromLeadTime({ amount, unit }) <= MAX_LEAD_MINUTES
           ? null
           : 'A antecedência vai de 1 minuto a 30 dias.',
       message: (message) => (message.trim() ? null : 'Escreva a mensagem.'),
@@ -94,7 +109,11 @@ function RuleForm({ rule, onDone }: { rule: ReminderRule | null; onDone: () => v
     setStepError(null)
     setCheckingDelete(true)
     try {
-      setPending({ action: 'delete', id: rule.id, summary: describePreview(await apiReminderRulesPreviewDelete(rule.id)) })
+      setPending({
+        action: 'delete',
+        id: rule.id,
+        summary: describePreview(await apiReminderRulesPreviewDelete(rule.id)),
+      })
     } catch (error) {
       setStepError(applyApiErrors(form, error))
     } finally {
@@ -138,7 +157,11 @@ function RuleForm({ rule, onDone }: { rule: ReminderRule | null; onDone: () => v
           <Button variant="default" onClick={() => setPending(null)}>
             Voltar
           </Button>
-          <Button color={deleting ? 'red' : undefined} onClick={() => void confirm()} loading={create.isPending || update.isPending || remove.isPending}>
+          <Button
+            color={deleting ? 'red' : undefined}
+            onClick={() => void confirm()}
+            loading={create.isPending || update.isPending || remove.isPending}
+          >
             {deleting ? 'Excluir' : 'Confirmar'}
           </Button>
         </div>
@@ -149,7 +172,13 @@ function RuleForm({ rule, onDone }: { rule: ReminderRule | null; onDone: () => v
   return (
     <form className={classes.form} onSubmit={onSubmit} noValidate>
       <div className={classes.formRow}>
-        <NumberInput label="Antecedência" min={1} allowDecimal={false} data-autofocus {...form.getInputProps('amount')} />
+        <NumberInput
+          label="Antecedência"
+          min={1}
+          allowDecimal={false}
+          data-autofocus
+          {...form.getInputProps('amount')}
+        />
         <Select label="Unidade" data={UNIT_OPTIONS} allowDeselect={false} {...form.getInputProps('unit')} />
       </div>
       <Textarea label="Mensagem" description={PLACEHOLDER_HELP} minRows={4} {...form.getInputProps('message')} />
@@ -166,7 +195,13 @@ function RuleForm({ rule, onDone }: { rule: ReminderRule | null; onDone: () => v
       {error && <FormError message={error} />}
       <div className={classes.formActions}>
         {rule && (
-          <Button variant="subtle" color="red" className={classes.deleteAction} onClick={() => void askDelete()} loading={checkingDelete}>
+          <Button
+            variant="subtle"
+            color="red"
+            className={classes.deleteAction}
+            onClick={() => void askDelete()}
+            loading={checkingDelete}
+          >
             Excluir regra
           </Button>
         )}

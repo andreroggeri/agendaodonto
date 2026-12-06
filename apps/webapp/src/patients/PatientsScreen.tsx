@@ -97,7 +97,12 @@ export function PatientsScreen() {
 }
 
 function pageLabel(control: 'first' | 'previous' | 'last' | 'next') {
-  const labels = { first: 'Primeira página', previous: 'Página anterior', next: 'Próxima página', last: 'Última página' }
+  const labels = {
+    first: 'Primeira página',
+    previous: 'Página anterior',
+    next: 'Próxima página',
+    last: 'Última página',
+  }
   return { 'aria-label': labels[control] }
 }
 

@@ -20,7 +20,9 @@ dependencies = [
 dev = [
     "complexipy==9.0.0",
     "deptry>=0.25.1",
+    "diff-cover>=10",
     "pytest>=8.3",
+    "pytest-cov>=7.0",
     "pytest-django>=4.11",
     "responses>=0.26.3",
     "ruff==0.17.6",
@@ -80,3 +82,10 @@ ignore = [
 
 [tool.ruff.lint.mccabe]
 max-complexity = 12
+
+[tool.coverage.run]
+# Paths in coverage.xml relative to apps/backend, so other tools can map them to files.
+relative_files = true
+# Measure every app file, so files no test imports still show as uncovered.
+source = ["."]
+omit = ["tests/*", "*/migrations/*"]

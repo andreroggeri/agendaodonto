@@ -30,7 +30,7 @@ beforeEach(async () => {
   await freshFetcher()
   sessionStorage.clear()
   // jsdom cannot reload the page.
-  vi.stubGlobal('location', { ...window.location, reload })
+  vi.stubGlobal('location', { href: window.location.href, origin: window.location.origin, reload })
 })
 
 afterEach(() => {

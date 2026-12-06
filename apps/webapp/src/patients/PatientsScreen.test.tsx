@@ -45,7 +45,7 @@ function servePatients(initial: Patient[]) {
   const save = (data: PatientRequest): Omit<Patient, 'id'> | undefined => {
     const digits = data.phone.replace(/\D/g, '')
     if (digits.length < 10) return undefined
-    return { ...data, phone: `+55${digits.slice(-11)}`, ...withPlan(data) } as Omit<Patient, 'id'>
+    return { ...data, phone: `+55${digits.slice(-11)}`, ...withPlan(data) }
   }
 
   server.use(
@@ -59,7 +59,9 @@ function servePatients(initial: Patient[]) {
       // Not the server's default of 50, so a screen that forgets page_size shows the wrong pages.
       const pageSize = Number(query.get('page_size') ?? 10)
       const found = patients
-        .filter((p) => !search || p.name.toLowerCase().includes(search) || (digits.length >= 4 && p.phone.includes(digits)))
+        .filter(
+          (p) => !search || p.name.toLowerCase().includes(search) || (digits.length >= 4 && p.phone.includes(digits)),
+        )
         .sort((a, b) => a.name.localeCompare(b.name))
       return HttpResponse.json({
         count: found.length,
@@ -77,16 +79,19 @@ function servePatients(initial: Patient[]) {
       patients.push(created)
       return HttpResponse.json(created, { status: 201 })
     }),
-    http.patch<{ id: string }, PatientRequest, Patient | FieldErrors>('/api/patients/:id/', async ({ request, params }) => {
-      const id = Number(params.id)
-      const body = await request.json()
-      received.updated.push({ id, body })
-      const saved = save(body)
-      if (!saved) return HttpResponse.json(PHONE_ERROR, { status: 400 })
-      const updated = { ...saved, id }
-      patients = patients.map((p) => (p.id === id ? updated : p))
-      return HttpResponse.json(updated)
-    }),
+    http.patch<{ id: string }, PatientRequest, Patient | FieldErrors>(
+      '/api/patients/:id/',
+      async ({ request, params }) => {
+        const id = Number(params.id)
+        const body = await request.json()
+        received.updated.push({ id, body })
+        const saved = save(body)
+        if (!saved) return HttpResponse.json(PHONE_ERROR, { status: 400 })
+        const updated = { ...saved, id }
+        patients = patients.map((p) => (p.id === id ? updated : p))
+        return HttpResponse.json(updated)
+      },
+    ),
   )
   return received
 }
@@ -115,7 +120,10 @@ describe.each(['laptop', 'phone'] as const)('Pacientes screen (%s)', (kind) => {
       patient(2, 'Ana Exemplo'),
     ])
     open()
-    expect(await shownPatients()).toEqual(['AEAna Exemplo(11) 90000-0000', 'PTPaciente Teste(11) 91234-5678 · Plano Alfa'])
+    expect(await shownPatients()).toEqual([
+      'AEAna Exemplo(11) 90000-0000',
+      'PTPaciente Teste(11) 91234-5678 · Plano Alfa',
+    ])
   })
 
   it('searches as the Dentist types', async () => {
@@ -175,7 +183,12 @@ describe.each(['laptop', 'phone'] as const)('Pacientes screen (%s)', (kind) => {
 
   it('edits a Patient, starting from the saved values', async () => {
     const received = servePatients([
-      patient(1, 'Paciente Teste', { phone: '+5511912345678', dental_plan: 1, dental_plan_name: 'Plano Alfa', card_number: '42' }),
+      patient(1, 'Paciente Teste', {
+        phone: '+5511912345678',
+        dental_plan: 1,
+        dental_plan_name: 'Plano Alfa',
+        card_number: '42',
+      }),
     ])
     open()
 
@@ -192,7 +205,10 @@ describe.each(['laptop', 'phone'] as const)('Pacientes screen (%s)', (kind) => {
 
     await waitFor(async () => expect(await shownPatients()).toEqual(['PEPaciente Editado(11) 91234-5678 · Plano Alfa']))
     expect(received.updated).toEqual([
-      { id: 1, body: { name: 'Paciente Editado', phone: '(11) 91234-5678', sex: 'F', dental_plan: 1, card_number: '42' } },
+      {
+        id: 1,
+        body: { name: 'Paciente Editado', phone: '(11) 91234-5678', sex: 'F', dental_plan: 1, card_number: '42' },
+      },
     ])
   })
 
@@ -245,7 +261,9 @@ describe.each(['laptop', 'phone'] as const)('Pacientes screen (%s)', (kind) => {
 describe('Pacientes screen states', () => {
   it('pages through many Patients', async () => {
     mockScreen('laptop')
-    const many = Array.from({ length: PAGE_SIZE + 1 }, (_, i) => patient(i + 1, `Paciente ${String(i).padStart(3, '0')}`))
+    const many = Array.from({ length: PAGE_SIZE + 1 }, (_, i) =>
+      patient(i + 1, `Paciente ${String(i).padStart(3, '0')}`),
+    )
     const received = servePatients(many)
     renderApp('/pacientes')
 
@@ -259,7 +277,9 @@ describe('Pacientes screen states', () => {
 
   it('goes back to page 1 when the search changes', async () => {
     mockScreen('laptop')
-    const many = Array.from({ length: PAGE_SIZE + 1 }, (_, i) => patient(i + 1, `Paciente ${String(i).padStart(3, '0')}`))
+    const many = Array.from({ length: PAGE_SIZE + 1 }, (_, i) =>
+      patient(i + 1, `Paciente ${String(i).padStart(3, '0')}`),
+    )
     const received = servePatients(many)
     renderApp('/pacientes')
     await shownPatients()

@@ -3,7 +3,7 @@ import type { Reminder, ReminderStatusEnum } from '../api/generated/model'
 import { formatLeadTime } from '../reminders/lead-time'
 import classes from './AppointmentReminders.module.css'
 
-export const REMINDER_STATUS_LABEL: Record<ReminderStatusEnum, string> = {
+const REMINDER_STATUS_LABEL: Record<ReminderStatusEnum, string> = {
   planned: 'Planejado',
   sent: 'Enviado',
   no_whatsapp: 'Sem WhatsApp',

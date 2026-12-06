@@ -8,7 +8,7 @@ import { requireToken } from './auth';
 import { normalizePhone } from './phone';
 
 /** Upper bound for lookup + send, so callers know the worst case. */
-export const DEFAULT_SEND_TIMEOUT_MS = 20_000;
+const DEFAULT_SEND_TIMEOUT_MS = 20_000;
 
 class TimeoutError extends Error {}
 
