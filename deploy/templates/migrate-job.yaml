@@ -1,5 +1,13 @@
 {{- $labels := dict "root" . "component" "migrate" -}}
-# Runs Django migrations before new pods start. ArgoCD maps these Helm hooks to PreSync.
+{{- /*
+Runs Django migrations once the app DB is up.
+- ArgoCD: a Sync hook in wave 0, after the DBs and Redis (wave -1) are healthy and
+  before web, worker and beat (wave 1). ArgoCD ignores the Helm hook annotations
+  because its own hook annotation is set.
+- Plain helm: post-install (the in-chart DB must exist first), then pre-upgrade so
+  later releases migrate before new pods roll out. The init container waits for
+  the DB to accept connections.
+*/}}
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -7,7 +15,10 @@ metadata:
   labels:
     {{- include "agendaodonto.labels" $labels | nindent 4 }}
   annotations:
-    helm.sh/hook: pre-install,pre-upgrade
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+    argocd.argoproj.io/sync-wave: "0"
+    helm.sh/hook: post-install,pre-upgrade
     helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
 spec:
   backoffLimit: 3
@@ -19,6 +30,26 @@ spec:
     spec:
       restartPolicy: Never
       automountServiceAccountToken: false
+      initContainers:
+        - name: wait-for-db
+          image: {{ include "agendaodonto.backendImage" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command:
+            - python
+            - -c
+            - |
+              import os, time, psycopg
+              while True:
+                  try:
+                      psycopg.connect(host=os.environ["POSTGRES_HOST"], dbname=os.environ["POSTGRES_DB"],
+                                      user=os.environ["POSTGRES_USER"], password=os.environ["POSTGRES_PASSWORD"],
+                                      connect_timeout=5).close()
+                      break
+                  except psycopg.OperationalError as e:
+                      print("waiting for database:", e, flush=True)
+                      time.sleep(5)
+          env:
+            {{- include "agendaodonto.backendEnv" . | nindent 12 }}
       containers:
         - name: migrate
           image: {{ include "agendaodonto.backendImage" . }}

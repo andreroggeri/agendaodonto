@@ -32,7 +32,7 @@ One line per item: name, what it does, link. Move items between sections as thei
 
 ## In progress
 
-- **Helm chart and image builds**: chart in `deploy/` with web, worker, beat, messaging. ([#228](https://github.com/andreroggeri/agendaodonto/issues/228), PR [#285](https://github.com/andreroggeri/agendaodonto/pull/285))
+- **Helm chart and image builds**: chart in `deploy/` runs web, worker, beat, messaging, webapp, two CNPG DBs and Redis; CI builds the backend, messaging and webapp images. ([#228](https://github.com/andreroggeri/agendaodonto/issues/228), PRs [#285](https://github.com/andreroggeri/agendaodonto/pull/285), [#288](https://github.com/andreroggeri/agendaodonto/pull/288), [#289](https://github.com/andreroggeri/agendaodonto/pull/289))
 - **Reminder sending**: Celery beat every 5 minutes, retries, result stored on each Reminder. ([#226](https://github.com/andreroggeri/agendaodonto/issues/226), PR [#284](https://github.com/andreroggeri/agendaodonto/pull/284))
 - **WhatsApp page**: session status, QR code to pair, disconnect, banner when the session drops. ([#225](https://github.com/andreroggeri/agendaodonto/issues/225), PRs [#286](https://github.com/andreroggeri/agendaodonto/pull/286), [#290](https://github.com/andreroggeri/agendaodonto/pull/290))
 

@@ -5,6 +5,9 @@ metadata:
   name: {{ include "agendaodonto.fullname" . }}-worker
   labels:
     {{- include "agendaodonto.labels" $labels | nindent 4 }}
+  annotations:
+    # After the migration job (wave 0) on ArgoCD syncs.
+    argocd.argoproj.io/sync-wave: "1"
 spec:
   replicas: 1
   selector:
