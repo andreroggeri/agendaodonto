@@ -1,6 +1,10 @@
 import { useQueryClient, type Query } from '@tanstack/react-query'
 import { ApiError } from '../api/fetcher'
-import { getApiWhatsappQrQueryKey, getApiWhatsappStatusQueryKey, useApiWhatsappStatus } from '../api/generated/endpoints'
+import {
+  getApiWhatsappQrQueryKey,
+  getApiWhatsappStatusQueryKey,
+  useApiWhatsappStatus,
+} from '../api/generated/endpoints'
 import type { MessagingError, WhatsAppStatus } from '../api/generated/model'
 
 // While pairing the QR changes every few seconds; the banner only needs to notice a drop.

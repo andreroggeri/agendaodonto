@@ -4,7 +4,14 @@ import { useState } from 'react'
 import { useApiWhatsappLogout, useApiWhatsappQr } from '../api/generated/endpoints'
 import { FormError } from '../components/FormError'
 import { formatPhone } from '../patients/phone'
-import { BANNER_POLL_MS, PAIRING_POLL_MS, isConnected, messagingErrorText, useRefreshWhatsApp, useWhatsAppStatus } from './queries'
+import {
+  BANNER_POLL_MS,
+  PAIRING_POLL_MS,
+  isConnected,
+  messagingErrorText,
+  useRefreshWhatsApp,
+  useWhatsAppStatus,
+} from './queries'
 import classes from './WhatsApp.module.css'
 
 const QR_SIZE = 240
