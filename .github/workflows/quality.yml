@@ -1,0 +1,70 @@
+# Quality checks on new code: complex functions and duplicate code.
+# See research/code-quality-gate.md, section 8. Run the same commands locally before opening a PR.
+name: Quality
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  # Fails on any function with cognitive complexity over 15.
+  # Today's offenders are listed in apps/backend/complexipy-snapshot.json and may not get worse.
+  python-complexity:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.9.22"
+      - name: Complex functions (complexipy)
+        run: uvx complexipy@9.0.0 . --max-complexity-allowed 15
+
+  # Fails on a new function with cognitive complexity over 15, or a new duplicate block, in this PR.
+  # Config: .fallowrc.json in each app.
+  ts-quality:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [webapp, messaging]
+    defaults:
+      run:
+        working-directory: apps/${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: apps/webapp/.nvmrc
+      - name: Find the PR's base
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        # Read the base from the API: for stacked PRs, github.base_ref can be
+        # the stack's trunk (main) instead of the PR's own base branch.
+        run: |
+          base="$(gh api "repos/${{ github.repository }}/pulls/$PR" --jq .base.ref)"
+          git fetch --no-tags origin "$base"
+          echo "base=$base" >> "$GITHUB_ENV"
+      - name: Complex functions and new duplicates (Fallow)
+        run: npx --yes fallow@3.53.0 audit --only health,dupes --base "origin/$base"
+
+  # Fails when duplicated code across apps/ (Python and TypeScript) goes over 1%.
+  # Config: .jscpd.json (formats and ignored paths).
+  duplicates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: apps/webapp/.nvmrc
+      - name: Repo-wide duplicates (jscpd)
+        run: npx --yes jscpd@5.4.3 apps --min-tokens 100 --threshold 1

@@ -1,0 +1,12 @@
+[
+  {
+    "path": "core/legacy_import.py",
+    "file_name": "legacy_import.py",
+    "functions": [
+      {
+        "name": "build",
+        "complexity": 36
+      }
+    ]
+  }
+]
