@@ -39,6 +39,7 @@ One line per item: name, what it does, link. Move items between sections as thei
 
 - **Messaging on Hono**: the messaging HTTP API moves from Express to Hono, same contract, plus an OpenAPI spec at `/openapi.json`. ([#299](https://github.com/andreroggeri/agendaodonto/pull/299))
 - **JS format**: oxfmt, one root config; messaging formatted and checked in CI, webapp has the scripts. ([#332](https://github.com/andreroggeri/agendaodonto/issues/332), PR [#364](https://github.com/andreroggeri/agendaodonto/pull/364))
+- **Coverage reports**: backend, webapp and messaging CI write test coverage reports and print a summary; no minimum yet. ([#348](https://github.com/andreroggeri/agendaodonto/issues/348), PR [#372](https://github.com/andreroggeri/agendaodonto/pull/372))
 
 ## Planned
 

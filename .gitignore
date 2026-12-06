@@ -2,3 +2,7 @@
 **/.scannerwork
 # Legacy import reports hold patient data (see apps/backend/README.md).
 *legacy-import-report*
+# Test coverage reports, written in CI.
+coverage.xml
+.coverage
+coverage/

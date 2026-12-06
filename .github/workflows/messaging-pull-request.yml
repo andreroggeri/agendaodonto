@@ -93,7 +93,7 @@ jobs:
       - name: Apply migrations
         run: npx prisma migrate deploy
       - name: Run tests
-        run: npm test
+        run: npm test -- --coverage
 
   docker-build:
     runs-on: ubuntu-latest
