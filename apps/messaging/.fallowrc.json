@@ -1,0 +1,4 @@
+{
+  "rules": { "introduced-clone-group": "error" },
+  "health": { "maxCognitive": 15, "maxCrap": 0 }
+}

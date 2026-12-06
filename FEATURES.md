@@ -38,6 +38,7 @@ One line per item: name, what it does, link. Move items between sections as thei
 ## In progress
 
 - **Dead code checks**: deptry in backend CI flags unused Python dependencies. ([#329](https://github.com/andreroggeri/agendaodonto/issues/329), PR [#356](https://github.com/andreroggeri/agendaodonto/pull/356))
+- **Quality check on new code**: CI fails a PR that adds a complex function (cognitive complexity over 15) or duplicate code. ([#350](https://github.com/andreroggeri/agendaodonto/issues/350))
 - **Messaging on Hono**: the messaging HTTP API moves from Express to Hono, same contract, plus an OpenAPI spec at `/openapi.json`. ([#299](https://github.com/andreroggeri/agendaodonto/pull/299))
 - **Security scanning**: CodeQL default setup. ([#355](https://github.com/andreroggeri/agendaodonto/pull/355))
 - **Dependabot for every app**: weekly updates for messaging, webapp (npm), backend (uv) and GitHub Actions; dev tools grouped into one PR per app. (Refs [#317](https://github.com/andreroggeri/agendaodonto/issues/317))
