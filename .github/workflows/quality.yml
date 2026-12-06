@@ -23,8 +23,12 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           version: "0.9.22"
+          enable-cache: true
+          cache-dependency-glob: apps/backend/uv.lock
+      - name: Install dev dependencies
+        run: uv sync --frozen --only-dev
       - name: Complex functions (complexipy)
-        run: uvx complexipy@9.0.0 . --max-complexity-allowed 15 --failed
+        run: uv run --no-sync complexipy . --max-complexity-allowed 15 --failed
 
   # Fails on a new function with cognitive complexity over 15, or a new duplicate block, in this PR.
   # Config: .fallowrc.json in each app.
@@ -44,6 +48,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: apps/webapp/.nvmrc
+          cache: npm
+          cache-dependency-path: apps/${{ matrix.app }}/package-lock.json
+      - name: Install dependencies
+        run: npm ci
       - name: Find the PR's base
         env:
           GH_TOKEN: ${{ github.token }}
@@ -55,7 +63,7 @@ jobs:
           git fetch --no-tags origin "$base"
           echo "base=$base" >> "$GITHUB_ENV"
       - name: Complex functions and new duplicates (Fallow)
-        run: npx --yes fallow@3.53.0 audit --only health,dupes --base "origin/$base"
+        run: ./node_modules/.bin/fallow audit --only health,dupes --base "origin/$base"
 
   # Fails when duplicated code across apps/ (Python and TypeScript) goes over 1%.
   # Config: .jscpd.json (formats and ignored paths).
@@ -66,5 +74,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: apps/webapp/.nvmrc
+          cache: npm
+          cache-dependency-path: apps/webapp/package-lock.json
+      # jscpd is a devDependency of apps/webapp; it scans all of apps/ from the repo root.
+      - name: Install dependencies
+        run: npm ci
+        working-directory: apps/webapp
       - name: Repo-wide duplicates (jscpd)
-        run: npx --yes jscpd@5.4.3 apps --min-tokens 100 --threshold 1
+        run: apps/webapp/node_modules/.bin/jscpd apps --min-tokens 100 --threshold 1
