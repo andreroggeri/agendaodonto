@@ -4,9 +4,10 @@
   any email tinyauth sends and creates the user on first request. tinyauth's allowlist
   is the only access control. Every user is a superuser; all see the same practice.
   Used by the API (DRF) and by Django admin (middleware + backend).
-- Name: tinyauth also sends the display name in `Remote-Name` (from Pocket ID). On each
-  request we save it on the user (first word in first_name, the rest in last_name) when
-  it changed. Missing or empty keeps the stored name. Email stays the identity.
+- Name: tinyauth also sends the display name in `Remote-Name` (from Pocket ID). The
+  middleware runs on every path (API and admin) and saves it on the user (first word in
+  first_name, the rest in last_name) when it changed. Missing or empty keeps the stored
+  name. Email stays the identity.
 - Messaging: sends `Authorization: Bearer <SERVICE_TOKEN>`, accepted only on
   /internal/ endpoints.
 
@@ -88,7 +89,6 @@ class RemoteEmailAuthentication(authentication.BaseAuthentication):
         user = get_or_create_user(email)
         if user is None:
             raise exceptions.PermissionDenied("Invalid or deactivated user.")
-        sync_name(user, request.META)
         return (user, None)
 
     def authenticate_header(self, request):
@@ -109,6 +109,7 @@ class RemoteEmailMiddleware(RemoteUserMiddleware):
     header = REMOTE_EMAIL_META_KEY
 
     def process_request(self, request):
+        # The one place the name is saved: this runs before DRF on /api/ too.
         super().process_request(request)
         if request.META.get(self.header) and request.user.is_authenticated:
             sync_name(request.user, request.META)
