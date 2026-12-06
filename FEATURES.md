@@ -31,18 +31,22 @@ One line per item: name, what it does, link. Move items between sections as thei
 - **Reminder sending**: Celery beat every 5 minutes, retries, result stored on each Reminder. ([#226](https://github.com/andreroggeri/agendaodonto/issues/226), PRs [#284](https://github.com/andreroggeri/agendaodonto/pull/284), [#287](https://github.com/andreroggeri/agendaodonto/pull/287))
 - **WhatsApp page**: session status, QR code to pair, disconnect, banner when the session drops. ([#225](https://github.com/andreroggeri/agendaodonto/issues/225), PRs [#286](https://github.com/andreroggeri/agendaodonto/pull/286), [#290](https://github.com/andreroggeri/agendaodonto/pull/290))
 - **Helm chart and image builds**: generic chart in `deploy/` (web, worker, beat, messaging, webapp, two CNPG DBs, Redis); each merge to `main` builds multi-arch images and publishes a dated release (`YYYY-MM-DD.N`). ([#228](https://github.com/andreroggeri/agendaodonto/issues/228), PRs [#285](https://github.com/andreroggeri/agendaodonto/pull/285), [#288](https://github.com/andreroggeri/agendaodonto/pull/288), [#289](https://github.com/andreroggeri/agendaodonto/pull/289))
+- **Infra repo changes**: ArgoCD syncs `deploy/` from `main`; `agendaodonto.com` (`www` redirects), `api.` and `auth.` go through the Cloudflare Tunnel; login gate is a dedicated tinyauth backed by a dedicated Pocket ID on `id.agendaodonto.com`, letting only the Dentist through. ([#229](https://github.com/andreroggeri/agendaodonto/issues/229), commits in [andreroggeri/infrastructure](https://github.com/andreroggeri/infrastructure/compare/c68dbea...5204e85))
 - **Feature list**: this file and the rule to keep it updated. ([#274](https://github.com/andreroggeri/agendaodonto/pull/274))
+- **JS lint**: oxlint (type-aware) in messaging; shared base config ready for webapp ([#331](https://github.com/andreroggeri/agendaodonto/issues/331)). ([#330](https://github.com/andreroggeri/agendaodonto/issues/330), PR [#358](https://github.com/andreroggeri/agendaodonto/pull/358))
 - **Git hooks**: Lefthook pre-commit and pre-push, Claude Code lint hook; Ruff and ty on backend files. ([#362](https://github.com/andreroggeri/agendaodonto/pull/362), [#373](https://github.com/andreroggeri/agendaodonto/pull/373))
 
 ## In progress
 
+- **Dead code checks**: deptry in backend CI flags unused Python dependencies. ([#329](https://github.com/andreroggeri/agendaodonto/issues/329), PR [#356](https://github.com/andreroggeri/agendaodonto/pull/356))
 - **Messaging on Hono**: the messaging HTTP API moves from Express to Hono, same contract, plus an OpenAPI spec at `/openapi.json`. ([#299](https://github.com/andreroggeri/agendaodonto/pull/299))
+- **Security scanning**: CodeQL default setup. ([#355](https://github.com/andreroggeri/agendaodonto/pull/355))
+- **Messaging runs as non-root**: the messaging container runs as the `node` user, not root. ([#346](https://github.com/andreroggeri/agendaodonto/issues/346))
 
 ## Planned
 
 Rest of Phase 1.
 
-- **Infra repo changes**: ArgoCD, tinyauth, tunnel, DNS. ([#229](https://github.com/andreroggeri/agendaodonto/issues/229))
 - **Lockdown, backups, monitoring**: NetworkPolicy, restic to B2, Uptime Kuma. ([#230](https://github.com/andreroggeri/agendaodonto/issues/230))
 - **Cutover**: final import, re-pair WhatsApp, Dentist sign-off, remove from Dokku. ([#231](https://github.com/andreroggeri/agendaodonto/issues/231))
 

@@ -20,8 +20,8 @@ pre-commit:
       run: test -d node_modules || { echo "No node_modules here, run npm ci first"; exit 1; }; ./node_modules/.bin/tsc --noEmit
     - name: messaging lint
       root: apps/messaging/
-      glob: "apps/messaging/src/**/*.ts"
-      run: test -d node_modules || { echo "No node_modules here, run npm ci first"; exit 1; }; ./node_modules/.bin/eslint {staged_files}
+      glob: "apps/messaging/{src,test}/**/*.ts"
+      run: test -d node_modules || { echo "No node_modules here, run npm ci first"; exit 1; }; ./node_modules/.bin/oxlint {staged_files}
     - name: messaging typecheck
       root: apps/messaging/
       glob: "apps/messaging/**/*.ts"

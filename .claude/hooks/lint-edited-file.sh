@@ -8,7 +8,7 @@ rel=${file#"$top"/}
 case "$rel" in
   apps/webapp/src/api/generated/*|apps/webapp/src/routeTree.gen.ts) exit 0 ;;
   apps/webapp/src/*.ts|apps/webapp/src/*.tsx) app=webapp; cmd="node_modules/.bin/oxlint" ;;
-  apps/messaging/src/*.ts) app=messaging; cmd="node_modules/.bin/eslint" ;;
+  apps/messaging/src/*.ts|apps/messaging/test/*.ts) app=messaging; cmd="node_modules/.bin/oxlint" ;;
   apps/backend/*/migrations/*) exit 0 ;;
   apps/backend/*.py)
     # Backend folder comes from the file's path: $CLAUDE_PROJECT_DIR stays on the main checkout in worktrees.
