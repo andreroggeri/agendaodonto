@@ -67,6 +67,8 @@ jobs:
         run: uv sync --frozen
       - name: Unused dependencies (deptry)
         run: uv run deptry .
+      - name: Type check
+        run: uv run ty check
       - name: Check migrations
         run: uv run python manage.py makemigrations --check --dry-run
         env:
