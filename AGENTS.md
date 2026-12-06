@@ -20,7 +20,3 @@ A PR may change at most **500 lines** (added + deleted) and at most **19 files**
 - **Dropping a feature**: move it to "Dropped" with a short reason.
 
 One line per item. Use [`GLOSSARY.md`](GLOSSARY.md) terms. Never put patient data in it.
-
-## Before committing
-
-- Backend: run `uv run ty check` in `apps/backend`.
