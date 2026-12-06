@@ -7,4 +7,4 @@ os.environ.setdefault("MESSAGING_TOKEN", "test-messaging-token")
 os.environ.setdefault("WEBAPP_ORIGIN", "http://localhost:5173")
 os.environ.setdefault("POSTGRES_PASSWORD", "agendaodonto")
 
-from .settings import *  # noqa: E402,F403
+from .settings import *

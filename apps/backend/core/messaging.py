@@ -74,8 +74,7 @@ def _body(response):
 def _ok(response):
     if response.status_code != 200:
         raise MessagingError(
-            f"{response.request.method} {response.request.path_url}: "
-            f"{response.status_code} {response.text[:200]}"
+            f"{response.request.method} {response.request.path_url}: {response.status_code} {response.text[:200]}"
         )
     return _body(response)
 
