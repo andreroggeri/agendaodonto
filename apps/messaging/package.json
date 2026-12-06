@@ -33,7 +33,7 @@
     "@whiskeysockets/baileys": "^6.7.24",
     "dotenv": "^16.0.3",
     "hono": "^4.13.23",
-    "pino": "^9.14.0",
+    "pino": "^10.4.0",
     "winston": "^3.10.0",
     "zod": "^4.6.7"
   },
