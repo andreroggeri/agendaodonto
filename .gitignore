@@ -10,3 +10,8 @@ lefthook-local.yml
 # Tool caches (Fallow, complexipy)
 .fallow/
 .complexipy_cache/
+
+# Test coverage reports, written in CI.
+coverage.xml
+.coverage
+coverage/

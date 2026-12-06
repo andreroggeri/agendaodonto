@@ -46,6 +46,8 @@ One line per item: name, what it does, link. Move items between sections as thei
 - **Security scanning**: CodeQL default setup. ([#355](https://github.com/andreroggeri/agendaodonto/pull/355))
 - **Messaging runs as non-root**: the messaging container runs as the `node` user, not root. ([#346](https://github.com/andreroggeri/agendaodonto/issues/346))
 - **Messaging on TypeScript 7**: `tsc` 7 (same as the type-aware linter); `npm run dev` uses `tsx watch` instead of `ts-node-dev`. ([#335](https://github.com/andreroggeri/agendaodonto/issues/335), PR [#369](https://github.com/andreroggeri/agendaodonto/pull/369))
+- **Coverage reports**: backend, webapp and messaging CI write test coverage reports and print a summary; no minimum yet. ([#348](https://github.com/andreroggeri/agendaodonto/issues/348), PR [#372](https://github.com/andreroggeri/agendaodonto/pull/372))
+- **Coverage on changed lines**: app CI runs on every PR, stacked ones too, and prints how much of the changed lines tests cover (target 80%, report-only for now). ([#349](https://github.com/andreroggeri/agendaodonto/issues/349))
 
 ## Planned
 
