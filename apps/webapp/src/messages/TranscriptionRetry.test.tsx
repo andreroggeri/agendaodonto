@@ -59,3 +59,29 @@ it('keeps every in-flight transcription retry disabled, not only the latest', as
   for (const done of release) done()
   await waitFor(() => expect(first).toBeEnabled())
 })
+
+it('keeps the retry button disabled until the refreshed messages arrive', async () => {
+  let transcribed = false
+  let refreshed: (() => void) | undefined
+  server.use(
+    http.get<PathParams, never, Conversation[]>('/api/conversations/', () => HttpResponse.json([CONVERSATION])),
+    http.get<PathParams, never, ChatMessage[]>('/api/conversations/:id/messages/', async () => {
+      if (!transcribed) return HttpResponse.json([failedAudio(11)])
+      await new Promise<void>((resolve) => (refreshed = resolve))
+      return HttpResponse.json([{ ...failedAudio(11), transcript_status: 'pending' }])
+    }),
+    http.post<PathParams, never, ChatMessage>('/api/conversations/:id/messages/:messageId/transcribe/', () => {
+      transcribed = true
+      return HttpResponse.json({ ...failedAudio(11), transcript_status: 'pending' })
+    }),
+  )
+  mockScreen('laptop')
+  renderApp('/mensagens')
+
+  const button = await screen.findByRole('button', { name: 'Tentar novamente' })
+  await userEvent.click(button)
+  await waitFor(() => expect(refreshed).toBeDefined())
+  expect(button).toBeDisabled()
+  refreshed?.()
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Tentar novamente' })).not.toBeInTheDocument())
+})

@@ -71,9 +71,8 @@ export function useRetryTranscription() {
   const qc = useQueryClient()
   return useApiConversationsMessagesTranscribe({
     mutation: {
-      onSuccess: (_data, vars) => {
-        void qc.invalidateQueries({ queryKey: getApiConversationsMessagesListQueryKey(vars.id) })
-      },
+      // Settle only after the refresh, so the retry button never re-enables over a stale "failed".
+      onSuccess: (_data, vars) => qc.invalidateQueries({ queryKey: getApiConversationsMessagesListQueryKey(vars.id) }),
     },
   })
 }
