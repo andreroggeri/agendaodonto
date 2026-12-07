@@ -13,8 +13,15 @@ import type {
 } from '../api/generated/model'
 import { formatPhone } from '../patients/phone'
 import { iconSize } from '../tokens'
-import { useConversationMessages, useRetryTranscription, useSendReply, useToggleMute } from './queries'
+import {
+  useConversationMessages,
+  useRetryTranscription,
+  useSendReply,
+  useSendSuggestion,
+  useToggleMute,
+} from './queries'
 import classes from './Messages.module.css'
+import { SuggestionCard } from './SuggestionCard'
 
 const MEDIA: Record<string, string> = {
   audioMessage: '🎵 Áudio — ouvir no WhatsApp',
@@ -117,8 +124,7 @@ export function ConversationThread(p: {
         <div ref={endRef} />
       </div>
 
-      {p.composerSlot}
-      <ReplyComposer key={conversation.id} conversation={conversation} />
+      <ReplyComposer key={conversation.id} conversation={conversation} composerSlot={p.composerSlot} />
     </Paper>
   )
 }
@@ -199,15 +205,36 @@ function AppointmentSummary({ label, appointment }: { label: string; appointment
   )
 }
 
-function ReplyComposer({ conversation }: { conversation: Conversation }) {
+function ReplyComposer({ conversation, composerSlot }: { conversation: Conversation; composerSlot?: ReactNode }) {
   const [draft, setDraft] = useState('')
+  const [suggestionId, setSuggestionId] = useState<number>()
+  const inputRef = useRef<HTMLTextAreaElement>(null)
   const sendReply = useSendReply()
-  const canSend = Boolean(conversation.phone && draft.trim() && !sendReply.isPending)
+  const sendSuggestion = useSendSuggestion()
+  const sending = sendReply.isPending || sendSuggestion.isPending
+  const canSend = Boolean(conversation.phone && draft.trim() && !sending)
 
   function submit() {
-    const text = draft.trim()
-    if (!text || !conversation.phone || sendReply.isPending) return
-    sendReply.mutate({ id: conversation.id, data: { text } }, { onSuccess: () => setDraft('') })
+    if (!canSend) return
+    sendReply.mutate(
+      { id: conversation.id, data: { text: draft.trim(), suggestion_id: suggestionId } },
+      {
+        onSuccess: () => {
+          setDraft('')
+          setSuggestionId(undefined)
+        },
+        onError: (error) => {
+          if (error instanceof ApiError && error.status === 409) setSuggestionId(undefined)
+        },
+      },
+    )
+  }
+
+  function editSuggestion(id: number, text: string) {
+    sendReply.reset()
+    setDraft(text)
+    setSuggestionId(id)
+    inputRef.current?.focus()
   }
 
   function handleSubmit(e: FormEvent) {
@@ -222,15 +249,19 @@ function ReplyComposer({ conversation }: { conversation: Conversation }) {
     }
   }
 
-  return (
+  const editExpired = sendReply.error instanceof ApiError && sendReply.error.status === 409
+  const composer = (
     <form className={classes.composer} onSubmit={handleSubmit}>
       {sendReply.isError && (
         <p role="alert" className={classes.error}>
-          {replyErrorMessage(sendReply.error)}
+          {editExpired
+            ? 'Esta sugestão mudou. O texto foi preservado. Envie novamente como resposta manual.'
+            : replyErrorMessage(sendReply.error)}
         </p>
       )}
       <div className={classes.composerRow}>
         <Textarea
+          ref={inputRef}
           className={classes.composerInput}
           aria-label="Escreva uma resposta"
           placeholder={conversation.phone ? 'Escreva uma resposta…' : 'Conversa sem número para resposta'}
@@ -253,6 +284,20 @@ function ReplyComposer({ conversation }: { conversation: Conversation }) {
         </Button>
       </div>
     </form>
+  )
+  return (
+    <>
+      {composerSlot ?? (
+        <SuggestionCard
+          conversation={conversation}
+          sending={sending}
+          sendError={sendSuggestion.isError ? replyErrorMessage(sendSuggestion.error) : null}
+          onSend={(id) => sendSuggestion.mutate({ id: conversation.id, suggestionId: id })}
+          onEdit={editSuggestion}
+        />
+      )}
+      {composer}
+    </>
   )
 }
 
