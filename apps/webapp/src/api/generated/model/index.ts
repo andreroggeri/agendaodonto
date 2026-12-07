@@ -6,10 +6,19 @@
  */
 
 export * from './apiAppointmentsListParams';
+export * from './apiConversationsListFilter';
+export * from './apiConversationsListParams';
 export * from './apiPatientsListParams';
 export * from './appointment';
 export * from './appointmentRequest';
 export * from './appointmentStatusEnum';
+export * from './chatMessage';
+export * from './chatMessageSourceEnum';
+export * from './conversation';
+export * from './conversationAppointment';
+export * from './conversationLastMessage';
+export * from './conversationPatient';
+export * from './conversationSummary';
 export * from './dentalPlan';
 export * from './dentalPlanRequest';
 export * from './me';
@@ -17,6 +26,7 @@ export * from './messagingError';
 export * from './messagingErrorCodeEnum';
 export * from './paginatedPatientList';
 export * from './patchedAppointmentRequest';
+export * from './patchedConversationUpdateRequest';
 export * from './patchedDentalPlanRequest';
 export * from './patchedPatientRequest';
 export * from './patchedReminderRuleRequest';
@@ -27,6 +37,9 @@ export * from './reminderRule';
 export * from './reminderRulePreview';
 export * from './reminderRuleRequest';
 export * from './reminderStatusEnum';
+export * from './replyError';
+export * from './replyErrorCodeEnum';
+export * from './sendMessageRequest';
 export * from './sexEnum';
 export * from './whatsAppQr';
 export * from './whatsAppSessionStateEnum';
