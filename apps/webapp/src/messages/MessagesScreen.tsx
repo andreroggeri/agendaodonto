@@ -31,26 +31,15 @@ export function MessagesScreen(p: { initialPatientId?: number; initialConversati
     patientId: p.initialPatientId,
   })
   const [debouncedSearch] = useDebouncedValue(query.search, 250)
-  const [selection, setSelection] = useState({
-    id: p.initialConversationId ?? null,
-    autoOpen: Boolean(p.initialPatientId),
-  })
-
   const listQuery = useConversations({ filter: query.filter, search: debouncedSearch, patientId: query.patientId })
   const conversations = listQuery.data ?? []
-  // Save the automatic pick, so a poll that reorders the list does not switch threads.
-  const autoPick = selection.id === null && (!phone || selection.autoOpen) ? conversations[0] : undefined
-  if (autoPick) setSelection({ id: autoPick.id, autoOpen: false })
-
-  // The open thread does not depend on the list filter: fetch it when the list does not have it.
-  const listed = selection.id !== null ? conversations.find((c) => c.id === selection.id) : undefined
-  const [lastListed, setLastListed] = useState<Conversation | null>(null)
-  if (listed && listed !== lastListed) setLastListed(listed)
-  const fetched = useConversation(selection.id, listQuery.isSuccess && !listed)
-  const active = listed ?? fetched.data ?? (lastListed?.id === selection.id ? lastListed : null)
+  const { active, select } = useActiveConversation(conversations, listQuery.isSuccess, {
+    initialId: p.initialConversationId ?? null,
+    autoOpen: !phone || Boolean(p.initialPatientId),
+  })
 
   if (phone && active) {
-    return <ConversationThread conversation={active} onBack={() => setSelection({ id: null, autoOpen: false })} phone />
+    return <ConversationThread conversation={active} onBack={() => select(null)} phone />
   }
 
   const list = (
@@ -61,7 +50,7 @@ export function MessagesScreen(p: { initialPatientId?: number; initialConversati
       query={query}
       activeId={active?.id ?? null}
       onChange={(patch) => setQuery((q) => ({ ...q, ...patch, patientId: undefined }))}
-      onSelect={(id) => setSelection({ id, autoOpen: false })}
+      onSelect={select}
     />
   )
 
@@ -78,6 +67,26 @@ export function MessagesScreen(p: { initialPatientId?: number; initialConversati
       )}
     </Stack>
   )
+}
+
+/** The open thread. It does not depend on the list filter: it is fetched by id when the list does not have it. */
+function useActiveConversation(
+  conversations: Conversation[],
+  listLoaded: boolean,
+  initial: { initialId: number | null; autoOpen: boolean },
+) {
+  const [selection, setSelection] = useState({ id: initial.initialId, autoOpen: initial.autoOpen })
+  // Save the automatic pick, so a poll that reorders the list does not switch threads.
+  const autoPick = selection.id === null && selection.autoOpen ? conversations[0] : undefined
+  if (autoPick) setSelection({ id: autoPick.id, autoOpen: false })
+
+  const listed = selection.id !== null ? conversations.find((c) => c.id === selection.id) : undefined
+  const [lastListed, setLastListed] = useState<Conversation | null>(null)
+  if (listed && listed !== lastListed) setLastListed(listed)
+  const fetched = useConversation(selection.id, listLoaded && !listed)
+  const active = listed ?? fetched.data ?? (lastListed?.id === selection.id ? lastListed : null)
+  const select = (id: number | null) => setSelection({ id, autoOpen: false })
+  return { active, select }
 }
 
 function DesktopThread({ active }: { active: Conversation | null }) {
