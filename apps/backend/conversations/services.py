@@ -1,6 +1,5 @@
 """Outbound reply sending for 1:1 WhatsApp conversations."""
 
-from functools import partial
 from uuid import uuid4
 
 from django.db import transaction
@@ -11,8 +10,6 @@ from core.messaging import SendStatus
 
 from .ingest import MessageData, upsert_chat_message
 from .models import ChatMessage, Conversation
-from .style_corpus import is_automated_reminder
-from .tasks import index_dentist_reply
 
 
 class ReplyError(Exception):
@@ -40,9 +37,7 @@ def send_reply(conversation: Conversation, text: str) -> ChatMessage:
     data = MessageData(result.message_id or reference, True, "conversation", body, now, ChatMessage.Source.LIVE, False)
     with transaction.atomic():
         locked = Conversation.objects.select_for_update().get(pk=conversation.pk)
-        message, created, _ = upsert_chat_message(locked, data)
-        if not created and not locked.muted and not is_automated_reminder(message):
-            transaction.on_commit(partial(index_dentist_reply.delay, message.id))
+        message, _, _ = upsert_chat_message(locked, data)
         if locked.last_message_at is None or now > locked.last_message_at:
             locked.last_message_at = now
         locked.awaiting_reply = False

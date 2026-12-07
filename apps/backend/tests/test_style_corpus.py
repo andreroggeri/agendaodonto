@@ -1,8 +1,10 @@
 from datetime import UTC, datetime, timedelta
+from unittest.mock import MagicMock
 
 import pytest
 
-from ai.client import AIDisabledError, AIEmbeddingResult
+from ai.client import AIDisabledError, AIEmbeddingResult, AIError, AIUnavailableError
+from ai.tasks import AI_TASK_MAX_RETRIES
 from config.celery import app as celery_app
 from conversations import style_corpus
 from conversations import tasks as conv_tasks
@@ -112,3 +114,22 @@ def test_retrieve_similar_examples_orders_by_cosine_and_filters_inactive_muted_a
     monkeypatch.setattr(style_corpus, "create_embedding", fail_disabled)
     assert style_corpus.retrieve_similar_examples("Oi") == []
     assert style_corpus.retrieve_similar_examples("   ") == []
+
+
+@pytest.mark.parametrize(
+    ("exc", "expected", "calls"),
+    [
+        (AIDisabledError("off"), None, 1),
+        (AIUnavailableError("busy"), None, AI_TASK_MAX_RETRIES + 1),
+        (AIError("bad"), "skipped", 1),
+    ],
+)
+def test_index_dentist_reply_error_routing(monkeypatch, exc, expected, calls):
+    monkeypatch.setitem(celery_app.conf, "task_always_eager", True)
+    conv = _conv()
+    _msg(conv, "P1", from_me=False, minutes=0, text="Qual o endereço?")
+    reply = _msg(conv, "R1", from_me=True, minutes=2, text="Rua das Flores, 123.")
+    mock_embed = MagicMock(side_effect=exc)
+    monkeypatch.setattr(style_corpus, "create_embedding", mock_embed)
+    assert conv_tasks.index_dentist_reply.apply(args=(reply.id,)).get() == expected
+    assert (mock_embed.call_count, StyleExample.objects.count()) == (calls, 0)
