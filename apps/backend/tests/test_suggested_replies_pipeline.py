@@ -56,7 +56,7 @@ def test_live_burst_replaces_pending_and_never_runs_stale_jobs(monkeypatch, queu
     assert (older.status, newer.status, SuggestedReply.objects.count()) == (Status.SUPERSEDED, Status.PENDING, 2)
     assert celery_app.amqp.router.route({}, tasks.generate_suggested_reply.name)["queue"].name == "ai"
     assert queue.call_args.kwargs == {"args": (newer.id, "low"), "countdown": 25, "retry": False}
-    tasks.generate_suggested_reply(older.id)
+    tasks.generate_suggested_reply(older.id, "low")
     mock_draft.assert_not_called()
     tasks.generate_suggested_reply(newer.id, "low")
     newer.refresh_from_db()
@@ -182,7 +182,7 @@ def test_worker_refuses_history_even_if_a_pending_row_is_created(monkeypatch):
     mock_draft = MagicMock()
     monkeypatch.setattr(tasks, "draft_suggestion", mock_draft)
     with pytest.raises(ValueError, match="live"):
-        tasks.generate_suggested_reply(bad_attempt.id)
+        tasks.generate_suggested_reply(bad_attempt.id, "low")
     mock_draft.assert_not_called()
 
 
@@ -191,7 +191,8 @@ def test_ai_errors_leave_suggestion_unavailable(monkeypatch, exc):
     ingest_messages([incoming("M1")])
     suggestion = SuggestedReply.objects.get()
     monkeypatch.setattr(tasks, "draft_suggestion", MagicMock(side_effect=exc("test")))
-    tasks.generate_suggested_reply(suggestion.id)
+    # Dentist requests fail fast; automatic retries are covered in test_suggested_reply_ordering_and_close.
+    tasks.generate_suggested_reply(suggestion.id, "high")
     suggestion.refresh_from_db()
     assert (suggestion.status, suggestion.draft_text) == (Status.UNAVAILABLE, "")
 
