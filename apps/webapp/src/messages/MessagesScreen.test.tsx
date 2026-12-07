@@ -86,6 +86,10 @@ function serveInbox(initial: Conversation[], initialMessages: Record<number, Cha
       received.listQueries.push(query)
       return HttpResponse.json(conversations.filter((c) => matchesConversation(c, query)))
     }),
+    http.get<{ id: string }, never, Conversation>('/api/conversations/:id/', ({ params }) => {
+      const id = Number(params.id)
+      return HttpResponse.json(conversations.find((c) => c.id === id) ?? makeConversation(id))
+    }),
     http.get<{ id: string }, never, ChatMessage[]>('/api/conversations/:id/messages/', ({ params }) =>
       HttpResponse.json(messagesByConv[Number(params.id)] ?? []),
     ),
