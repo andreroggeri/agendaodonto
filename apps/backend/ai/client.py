@@ -218,6 +218,23 @@ def chat_completion(
     return _extract_result(response, slot, model, priority, int((time.monotonic() - started) * 1000))
 
 
+def _is_number(value: object) -> bool:
+    return isinstance(value, int | float) and not isinstance(value, bool)
+
+
+def _reject_embedding(model: str, priority: AIPriority, latency_ms: int, code: str) -> None:
+    _log_call(
+        logging.WARNING,
+        ModelSlot.EMBEDDINGS,
+        model,
+        priority,
+        code,
+        latency_ms,
+        event="ai.embeddings",
+        error_code=code,
+    )
+
+
 def _extract_embedding(
     response: CreateEmbeddingResponse, model: str, priority: AIPriority, latency_ms: int
 ) -> AIEmbeddingResult:
@@ -225,17 +242,12 @@ def _extract_embedding(
     item = response.data[0] if response.data else None
     vector = item.embedding if item is not None else None
     if not vector:
-        _log_call(
-            logging.WARNING,
-            slot,
-            model,
-            priority,
-            "empty_response",
-            latency_ms,
-            event="ai.embeddings",
-            error_code="empty_response",
-        )
+        _reject_embedding(model, priority, latency_ms, "empty_response")
         raise AIError(f"AI returned an empty embedding for slot '{slot.value}'.")
+    # A server that ignores encoding_format="float" sends a base64 string instead of numbers.
+    if not isinstance(vector, list) or not all(_is_number(x) for x in vector):
+        _reject_embedding(model, priority, latency_ms, "malformed_response")
+        raise AIError(f"AI returned a malformed embedding for slot '{slot.value}'.")
     actual_model = response.model or model
     pt = response.usage.prompt_tokens if response.usage is not None else None
     _log_call(

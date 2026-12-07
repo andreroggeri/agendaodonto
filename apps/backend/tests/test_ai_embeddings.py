@@ -162,3 +162,15 @@ def test_empty_embedding_raises_ai_error(embeddings_configured, monkeypatch, cap
     assert "ai.embeddings" in caplog.text
     assert "empty_response" in caplog.text
     assert SECRET_TEXT not in caplog.text
+
+
+@pytest.mark.parametrize("embedding", ["AQIDBA==", [0.1, "0.2"], [True, False]])
+def test_malformed_embedding_raises_ai_error(embeddings_configured, monkeypatch, caplog, embedding):
+    response = SimpleNamespace(data=[SimpleNamespace(embedding=embedding)], model=EMBED_MODEL, usage=None)
+    _patch_openai(monkeypatch, return_value=response)
+    caplog.set_level(logging.WARNING, logger="ai")
+    with pytest.raises(AIError, match="malformed") as excinfo:
+        ai_client.create_embedding(SECRET_TEXT, priority=AIPriority.HIGH)
+    assert not isinstance(excinfo.value, AIUnavailableError)
+    assert "malformed_response" in caplog.text
+    assert SECRET_TEXT not in caplog.text

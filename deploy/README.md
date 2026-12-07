@@ -53,7 +53,7 @@ kubectl create secret generic agendaodonto-secrets \
 
 The chart creates the rest:
 
-- CNPG cluster `app-db`: uses `postgres.app.imageName` (default `ghcr.io/tensorchord/cloudnative-vectorchord:16` for `pgvector` support); the operator writes secret `app-db-app` (`username`, `password`) and Service `app-db-rw`.
+- CNPG cluster `app-db`: uses `postgres.app.imageName` (default `ghcr.io/tensorchord/cloudnative-vectorchord:16` for `pgvector` support; on an existing cluster, use a tag with the same Postgres major or higher, because CNPG rejects a downgrade, e.g. from 17 to 16); the operator writes secret `app-db-app` (`username`, `password`) and Service `app-db-rw`.
 - CNPG cluster `messaging-db`: the operator writes secret `messaging-db-app` (`uri`).
 - Redis Deployment and Service `redis`: Celery broker only, no volume. Queued tasks are lost on restart. A plain Deployment, so no Redis operator is needed.
 

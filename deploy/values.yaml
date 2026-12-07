@@ -36,6 +36,7 @@ postgres:
   app:
     size: 2Gi
     # pgvector-enabled Postgres image for StyleExample embeddings. Override to pin a specific tag.
+    # Its Postgres major must not be lower than an existing app-db's: CNPG rejects downgrades.
     imageName: ghcr.io/tensorchord/cloudnative-vectorchord:16
   messaging:
     size: 1Gi
