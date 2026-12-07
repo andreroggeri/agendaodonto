@@ -174,3 +174,21 @@ def test_malformed_embedding_raises_ai_error(embeddings_configured, monkeypatch,
     assert not isinstance(excinfo.value, AIUnavailableError)
     assert "malformed_response" in caplog.text
     assert SECRET_TEXT not in caplog.text
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        SimpleNamespace(data={"bad": 1}, model=EMBED_MODEL, usage=None),
+        SimpleNamespace(data=[{"embedding": FAKE_VECTOR}], model=EMBED_MODEL, usage=None),
+        SimpleNamespace(data=[SimpleNamespace(embedding=FAKE_VECTOR)], model=EMBED_MODEL, usage={"prompt_tokens": 3}),
+    ],
+)
+def test_malformed_envelope_raises_ai_error(embeddings_configured, monkeypatch, caplog, response):
+    _patch_openai(monkeypatch, return_value=response)
+    caplog.set_level(logging.WARNING, logger="ai")
+    with pytest.raises(AIError, match="malformed") as excinfo:
+        ai_client.create_embedding(SECRET_TEXT, priority=AIPriority.HIGH)
+    assert not isinstance(excinfo.value, AIUnavailableError)
+    assert excinfo.value.__cause__ is None
+    assert "malformed_response" in caplog.text

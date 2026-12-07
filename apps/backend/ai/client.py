@@ -239,8 +239,16 @@ def _extract_embedding(
     response: CreateEmbeddingResponse, model: str, priority: AIPriority, latency_ms: int
 ) -> AIEmbeddingResult:
     slot = ModelSlot.EMBEDDINGS
-    item = response.data[0] if response.data else None
-    vector = item.embedding if item is not None else None
+    # Like _extract_result: the SDK's non-strict parser can keep a wrong-shaped envelope
+    # (e.g. data as a dict), so map any shape mismatch to AIError instead of leaking it.
+    try:
+        item = response.data[0] if response.data else None
+        vector = item.embedding if item is not None else None
+        actual_model = response.model or model
+        pt = response.usage.prompt_tokens if response.usage is not None else None
+    except (AttributeError, IndexError, KeyError, TypeError):
+        _reject_embedding(model, priority, latency_ms, "malformed_response")
+        raise AIError(f"AI returned a malformed response for slot '{slot.value}'.") from None
     if not vector:
         _reject_embedding(model, priority, latency_ms, "empty_response")
         raise AIError(f"AI returned an empty embedding for slot '{slot.value}'.")
@@ -248,8 +256,6 @@ def _extract_embedding(
     if not isinstance(vector, list) or not all(_is_number(x) for x in vector):
         _reject_embedding(model, priority, latency_ms, "malformed_response")
         raise AIError(f"AI returned a malformed embedding for slot '{slot.value}'.")
-    actual_model = response.model or model
-    pt = response.usage.prompt_tokens if response.usage is not None else None
     _log_call(
         logging.INFO,
         slot,
