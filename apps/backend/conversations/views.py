@@ -214,6 +214,7 @@ class ConversationViewSet(viewsets.GenericViewSet):
         body.is_valid(raise_exception=True)
         hint = cast(dict[str, str], body.validated_data)["hint"]
         suggestion = request_suggested_reply(self.get_object(), steering_hint=hint)
+        suggestion.refresh_from_db()
         return Response(s.SuggestedReplySerializer(suggestion).data, status=status.HTTP_201_CREATED)
 
     @extend_schema(

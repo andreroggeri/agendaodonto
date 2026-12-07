@@ -1,8 +1,11 @@
 from unittest.mock import Mock
 
 import pytest
+from celery.exceptions import OperationalError
 
+from conversations.ingest import index_dentist_reply
 from conversations.models import Conversation, SuggestedReply
+from conversations.tasks import generate_suggested_reply
 from core import messaging
 from core.messaging import MessagingUnavailable, SendResult, SendStatus
 
@@ -100,3 +103,32 @@ def test_messaging_failure_preserves_ready_suggestion(api, suggestion, gateway):
     assert response.status_code == 503
     suggestion.refresh_from_db()
     assert (suggestion.status, suggestion.final_text, suggestion.edit_distance) == (Status.READY, "", None)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_send_succeeds_when_style_index_enqueue_fails(api, suggestion, gateway, monkeypatch):
+    enqueue = Mock(side_effect=OperationalError("broker stopped"))
+    monkeypatch.setattr(index_dentist_reply, "delay", enqueue)
+
+    response = api.post(f"{BASE}{suggestion.conversation_id}/suggestions/{suggestion.id}/send/", {})
+
+    assert response.status_code == 201
+    assert response.json()["text"] == "Oi"
+    suggestion.refresh_from_db()
+    assert (suggestion.status, suggestion.final_text, suggestion.edit_distance) == (Status.SENT_AS_IS, "Oi", 0.0)
+    assert suggestion.conversation.messages.get().text == "Oi"
+    gateway.assert_called_once()
+    enqueue.assert_called_once()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_generate_returns_unavailable_when_enqueue_fails(api, suggestion, monkeypatch):
+    enqueue = Mock(side_effect=OperationalError("broker stopped"))
+    monkeypatch.setattr(generate_suggested_reply, "apply_async", enqueue)
+
+    response = api.post(f"{BASE}{suggestion.conversation_id}/suggestions/generate/", {})
+
+    assert response.status_code == 201
+    row = SuggestedReply.objects.get(pk=response.json()["id"])
+    assert response.json()["status"] == row.status == Status.UNAVAILABLE
+    enqueue.assert_called_once()
