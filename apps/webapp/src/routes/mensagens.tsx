@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import classes from '../messages/Messages.module.css'
+import { MessagesScreen } from '../messages/MessagesScreen'
 
 const intParam = (v: unknown) => (Number.isInteger(Number(v)) && Number(v) > 0 ? Number(v) : undefined)
 
@@ -8,9 +8,9 @@ export const Route = createFileRoute('/mensagens')({
     patientId: intParam(s.patientId),
     conversationId: intParam(s.conversationId),
   }),
-  component: () => (
-    <section className={classes.panel} aria-label="Mensagens">
-      <h1>Mensagens</h1>
-    </section>
-  ),
+  component: () => {
+    const { patientId, conversationId } = Route.useSearch()
+    const key = `${patientId ?? ''}-${conversationId ?? ''}`
+    return <MessagesScreen key={key} initialPatientId={patientId} initialConversationId={conversationId} />
+  },
 })
