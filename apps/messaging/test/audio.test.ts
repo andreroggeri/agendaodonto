@@ -29,7 +29,9 @@ describe('rehydrateAudioMessage', () => {
         ephemeralMessage: { message: { audioMessage: { mimetype: 'audio/ogg', mediaKey: Uint8Array.from([9]) } } },
       },
     };
-    const audio = rehydrateAudioMessage(toRow(wrapped, 'live')!.raw).message!.audioMessage!;
+    const row = toRow(wrapped, 'live')!;
+    expect(row.type).toBe('audioMessage');
+    const audio = rehydrateAudioMessage(row.raw).message!.audioMessage!;
     expect(audio.mimetype).toBe('audio/ogg');
     expect(Buffer.from(audio.mediaKey!)).toEqual(Buffer.from([9]));
   });

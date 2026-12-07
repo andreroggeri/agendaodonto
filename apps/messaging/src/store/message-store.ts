@@ -1,5 +1,5 @@
 import { Prisma, PrismaClient } from '@prisma/client';
-import { WAMessage } from '@whiskeysockets/baileys';
+import { WAMessage, normalizeMessageContent } from '@whiskeysockets/baileys';
 import logger from '../logging';
 
 export type MessageSource = 'history' | 'live';
@@ -69,7 +69,8 @@ export interface MessageRow extends ExtractedMessage {
 export function extractMessage(message: WAMessage): ExtractedMessage | null {
   const { remoteJid, id, fromMe, participant } = message.key;
   if (!remoteJid || !id || remoteJid === 'status@broadcast') return null;
-  const content = message.message;
+  // Disappearing-message chats wrap the content (`ephemeralMessage.message`); store the inner type and text.
+  const content = normalizeMessageContent(message.message);
   const type = content ? (Object.keys(content).find((k) => k !== 'messageContextInfo') ?? null) : null;
   const text =
     content?.conversation ??
