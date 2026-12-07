@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse, type PathParams } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { DentalPlan, MessagingError, WhatsAppQr, WhatsAppStatus } from '../api/generated/model'
@@ -30,7 +30,7 @@ describe('SessionBanner', () => {
   it('shows on other screens when the session dropped, linking to the WhatsApp page', async () => {
     serveStatus({ state: 'qr', phone: null })
     renderApp('/convenios')
-    const banner = await screen.findByRole('status')
+    const banner = await within(await screen.findByRole('main')).findByRole('status')
     expect(banner).toHaveTextContent('O WhatsApp está desconectado.')
     expect(screen.getByRole('link', { name: 'Ver WhatsApp' })).toHaveAttribute('href', '/whatsapp')
   })
@@ -43,7 +43,9 @@ describe('SessionBanner', () => {
     )
     renderApp('/convenios')
     // The app retries a 5xx twice (about 3s) before giving up.
-    expect(await screen.findByRole('status', {}, { timeout: 5000 })).toHaveTextContent('O WhatsApp está fora do ar.')
+    expect(await within(await screen.findByRole('main')).findByRole('status', {}, { timeout: 5000 })).toHaveTextContent(
+      'O WhatsApp está fora do ar.',
+    )
   })
 
   it('stays hidden when one request fails and the retry succeeds', async () => {

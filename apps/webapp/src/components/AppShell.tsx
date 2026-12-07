@@ -1,4 +1,4 @@
-import { Badge } from '@mantine/core'
+import { Badge, VisuallyHidden } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
 import { Link, useLocation } from '@tanstack/react-router'
 import { useLayoutEffect, type ReactNode } from 'react'
@@ -92,15 +92,19 @@ function WhatsAppHeaderLink({ phone }: { phone: boolean }) {
   // A failed refresh keeps the last data, so the error wins over a cached "connected".
   const state = isError || data?.state === 'qr' ? 'down' : data?.state === 'connected' ? 'connected' : 'connecting'
   return (
-    <Link
-      to="/whatsapp"
-      className={classes.navItem}
-      data-end
-      aria-label={phone ? WHATSAPP_A11Y_LABEL[state] : undefined}
-    >
-      <span className={classes.whatsappDot} data-state={state} aria-hidden />
-      {phone ? 'WhatsApp' : WHATSAPP_LABEL[state]}
-    </Link>
+    <>
+      <Link
+        to="/whatsapp"
+        className={classes.navItem}
+        data-end
+        aria-label={phone ? WHATSAPP_A11Y_LABEL[state] : undefined}
+      >
+        <span className={classes.whatsappDot} data-state={state} aria-hidden />
+        {phone ? 'WhatsApp' : WHATSAPP_LABEL[state]}
+      </Link>
+      {/* Always present, so screen readers hear state changes (SessionBanner skips "connecting"). */}
+      <VisuallyHidden component="output">{WHATSAPP_A11Y_LABEL[state]}</VisuallyHidden>
+    </>
   )
 }
 

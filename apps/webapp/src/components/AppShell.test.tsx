@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse, type PathParams } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -122,6 +122,19 @@ describe('AppShell', () => {
     mockScreen('phone')
     renderApp()
     expect(await screen.findByRole('link', { name })).toHaveTextContent(/^WhatsApp$/)
+  })
+
+  // A persistent polite region, so a connected -> connecting change is announced too.
+  it.each([
+    ['connected', 'WhatsApp conectado'],
+    ['connecting', 'WhatsApp conectando'],
+    ['qr', 'WhatsApp desconectado'],
+  ] as const)('announces the WhatsApp state in the header status region (%s)', async (state, text) => {
+    server.use(http.get('/api/whatsapp/status/', () => HttpResponse.json({ state })))
+    mockScreen('phone')
+    renderApp()
+    const header = await screen.findByRole('banner')
+    await waitFor(() => expect(within(header).getByRole('status')).toHaveTextContent(text))
   })
 
   it('reaches WhatsApp from the header link', async () => {
