@@ -52,10 +52,11 @@ const makeMessage = (id: number, extra: Partial<ChatMessage> = {}): ChatMessage 
 })
 
 function matchesConversation(c: Conversation, query: URLSearchParams) {
-  const filter = query.get('filter') ?? 'awaiting_reply'
-  if (filter === 'awaiting_reply' && (!c.awaiting_reply || c.muted)) return false
-  if (filter === 'muted' && !c.muted) return false
+  // Mirrors the API: every inbox filter but `muted` hides muted Conversations; a bare Patient lookup keeps them.
+  const filter = query.get('filter')
   const patientId = query.get('patient_id')
+  if (filter === 'muted' ? !c.muted : c.muted && (filter || !patientId)) return false
+  if (filter === 'awaiting_reply' && !c.awaiting_reply) return false
   if (patientId && !c.patients.some((p) => String(p.id) === patientId)) return false
   const search = (query.get('search') ?? '').toLowerCase()
   if (!search) return true
@@ -144,7 +145,7 @@ describe('MessagesScreen', () => {
 
     await userEvent.click(screen.getByRole('radio', { name: 'Todas' }))
     expect(await within(list).findByText('Bruno Exemplo')).toBeInTheDocument()
-    expect(within(list).getByText('Carla Exemplo')).toBeInTheDocument()
+    expect(within(list).queryByText('Carla Exemplo')).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('radio', { name: 'Silenciadas' }))
     await waitFor(() => {
@@ -259,13 +260,13 @@ describe('MessagesScreen', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Enviar' }))
 
     await waitFor(() => expect(received.replies).toEqual([{ id: 1, body: { text: 'Confirmado para amanhã.' } }]))
-    expect(input).toHaveValue('')
+    await waitFor(() => expect(input).toHaveValue(''))
     expect(await screen.findByText('Confirmado para amanhã.')).toBeInTheDocument()
 
     await userEvent.type(input, 'Até lá!{Enter}')
     await waitFor(() => expect(received.replies).toHaveLength(2))
     expect(received.replies[1]).toEqual({ id: 1, body: { text: 'Até lá!' } })
-    expect(input).toHaveValue('')
+    await waitFor(() => expect(input).toHaveValue(''))
 
     const timeout: ReplyError = { code: 'messaging_timeout', detail: 'O WhatsApp demorou para responder.' }
     server.use(http.post('/api/conversations/:id/messages/', () => HttpResponse.json(timeout, { status: 504 })))
@@ -276,15 +277,15 @@ describe('MessagesScreen', () => {
     expect(input).toHaveValue('Tente de novo')
   })
 
-  it('selects the matching conversation when opened with patientId deep-link', async () => {
+  it('selects the matching conversation, even a muted one, when opened with patientId deep-link', async () => {
     const received = serveInbox([
       makeConversation(1, { patients: [makePatient(10, 'Ana Exemplo')], awaiting_reply: false }),
-      makeConversation(2, { patients: [makePatient(42, 'Bruno Exemplo')], awaiting_reply: false }),
+      makeConversation(2, { patients: [makePatient(42, 'Bruno Exemplo')], awaiting_reply: false, muted: true }),
     ])
     renderApp('/mensagens?patientId=42')
 
     expect(await screen.findByRole('heading', { name: 'Bruno Exemplo' })).toBeInTheDocument()
-    expect(received.listQueries[0]?.get('filter')).toBe('all')
+    expect(received.listQueries[0]?.has('filter')).toBe(false)
     expect(received.listQueries[0]?.get('patient_id')).toBe('42')
   })
 })
