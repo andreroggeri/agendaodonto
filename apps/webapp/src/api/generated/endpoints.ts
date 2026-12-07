@@ -30,6 +30,7 @@ import type {
   Appointment,
   AppointmentRequest,
   ChatMessage,
+  ClinicSettings,
   Conversation,
   ConversationSummary,
   DentalPlan,
@@ -38,6 +39,7 @@ import type {
   MessagingError,
   PaginatedPatientList,
   PatchedAppointmentRequest,
+  PatchedClinicSettingsRequest,
   PatchedConversationUpdateRequest,
   PatchedDentalPlanRequest,
   PatchedPatientRequest,
@@ -2870,6 +2872,179 @@ export const useApiReminderRulesPreviewNew = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getApiReminderRulesPreviewNewMutationOptions(options), queryClient);
+    }
+
+export const getApiSettingsClinicRetrieveUrl = () => {
+
+
+
+
+  return `/api/settings/clinic/`
+}
+
+/**
+ * Singleton clinic FAQ and reply style profile for the Dentist.
+ */
+export const apiSettingsClinicRetrieve = async ( options?: Parameters<typeof apiFetch>[1]): Promise<ClinicSettings> => {
+
+  return apiFetch<ClinicSettings>(getApiSettingsClinicRetrieveUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getApiSettingsClinicRetrieveQueryKey = () => {
+    return [
+    `/api/settings/clinic/`
+    ] as const;
+    }
+
+
+export const getApiSettingsClinicRetrieveQueryOptions = <TData = Awaited<ReturnType<typeof apiSettingsClinicRetrieve>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiSettingsClinicRetrieve>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getApiSettingsClinicRetrieveQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof apiSettingsClinicRetrieve>>> = ({ signal }) => apiSettingsClinicRetrieve({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof apiSettingsClinicRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ApiSettingsClinicRetrieveQueryResult = NonNullable<Awaited<ReturnType<typeof apiSettingsClinicRetrieve>>>
+export type ApiSettingsClinicRetrieveQueryError = ErrorType<unknown>
+
+
+/** Singleton clinic FAQ and reply style profile for the Dentist. */
+export function useApiSettingsClinicRetrieve<TData = Awaited<ReturnType<typeof apiSettingsClinicRetrieve>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiSettingsClinicRetrieve>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof apiSettingsClinicRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof apiSettingsClinicRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** Singleton clinic FAQ and reply style profile for the Dentist. */
+export function useApiSettingsClinicRetrieve<TData = Awaited<ReturnType<typeof apiSettingsClinicRetrieve>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiSettingsClinicRetrieve>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof apiSettingsClinicRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof apiSettingsClinicRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** Singleton clinic FAQ and reply style profile for the Dentist. */
+export function useApiSettingsClinicRetrieve<TData = Awaited<ReturnType<typeof apiSettingsClinicRetrieve>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiSettingsClinicRetrieve>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** Singleton clinic FAQ and reply style profile for the Dentist. */
+export function useApiSettingsClinicRetrieve<TData = Awaited<ReturnType<typeof apiSettingsClinicRetrieve>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiSettingsClinicRetrieve>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getApiSettingsClinicRetrieveQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getApiSettingsClinicPartialUpdateUrl = () => {
+
+
+
+
+  return `/api/settings/clinic/`
+}
+
+/**
+ * Singleton clinic FAQ and reply style profile for the Dentist.
+ */
+export const apiSettingsClinicPartialUpdate = async (patchedClinicSettingsRequest?: PatchedClinicSettingsRequest, options?: Parameters<typeof apiFetch>[1]): Promise<ClinicSettings> => {
+
+  return apiFetch<ClinicSettings>(getApiSettingsClinicPartialUpdateUrl(),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(patchedClinicSettingsRequest)
+  }
+);}
+
+
+
+
+
+export const getApiSettingsClinicPartialUpdateMutationKey = () => ['apiSettingsClinicPartialUpdate'] as const;
+
+export const getApiSettingsClinicPartialUpdateMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiSettingsClinicPartialUpdate>>, TError,ApiSettingsClinicPartialUpdateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof apiSettingsClinicPartialUpdate>>, TError,ApiSettingsClinicPartialUpdateMutationVariables, TContext> => {
+
+const mutationKey = getApiSettingsClinicPartialUpdateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof apiSettingsClinicPartialUpdate>>, ApiSettingsClinicPartialUpdateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  apiSettingsClinicPartialUpdate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApiSettingsClinicPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof apiSettingsClinicPartialUpdate>>>
+    export type ApiSettingsClinicPartialUpdateMutationBody = BodyType<PatchedClinicSettingsRequest> | undefined
+    export type ApiSettingsClinicPartialUpdateMutationError = ErrorType<unknown>
+    export type ApiSettingsClinicPartialUpdateMutationVariables = {data?: BodyType<PatchedClinicSettingsRequest>}
+
+    /** Singleton clinic FAQ and reply style profile for the Dentist. */
+export const useApiSettingsClinicPartialUpdate = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiSettingsClinicPartialUpdate>>, TError,ApiSettingsClinicPartialUpdateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof apiSettingsClinicPartialUpdate>>,
+        TError,
+        ApiSettingsClinicPartialUpdateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApiSettingsClinicPartialUpdateMutationOptions(options), queryClient);
     }
 
 export const getApiWhatsappLogoutUrl = () => {

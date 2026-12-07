@@ -10,6 +10,7 @@ from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.request import Request
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from core import messaging, whatsapp
 from core.views import InternalAPIView
@@ -17,7 +18,7 @@ from core.views import InternalAPIView
 from . import serializers as s
 from .filters import ConversationFilter
 from .ingest import MessageData, ingest_messages
-from .models import AUDIO_MESSAGE_TYPE, ChatMessage, Conversation
+from .models import AUDIO_MESSAGE_TYPE, ChatMessage, ClinicSettings, Conversation
 from .queries import enrich_conversations
 from .services import ReplyError, ReplyNoWhatsAppError, send_reply
 from .tasks import enqueue_transcription
@@ -187,3 +188,24 @@ class ConversationViewSet(viewsets.GenericViewSet):
                 transaction.on_commit(partial(enqueue_transcription, message.id))
         message.refresh_from_db(fields=["transcript_status"])
         return Response(s.ChatMessageSerializer(message).data, status=status.HTTP_202_ACCEPTED)
+
+
+class ClinicSettingsView(APIView):
+    """Singleton clinic FAQ and reply style profile for the Dentist."""
+
+    @extend_schema(responses=s.ClinicSettingsSerializer)
+    def get(self, request: Request) -> Response:
+        return Response(s.ClinicSettingsSerializer(ClinicSettings.load()).data)
+
+    @extend_schema(request=s.ClinicSettingsSerializer, responses=s.ClinicSettingsSerializer)
+    def patch(self, request: Request) -> Response:
+        settings_obj = ClinicSettings.load()
+        previous_style = settings_obj.style_profile
+        serializer = s.ClinicSettingsSerializer(settings_obj, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        validated = cast(dict[str, Any], serializer.validated_data)
+        if "style_profile" in validated and validated["style_profile"] != previous_style:
+            serializer.save(style_profile_edited_by_user=True)
+        else:
+            serializer.save()
+        return Response(serializer.data)

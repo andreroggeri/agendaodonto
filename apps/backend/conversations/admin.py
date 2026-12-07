@@ -2,13 +2,15 @@ from typing import TYPE_CHECKING
 
 from django.contrib import admin
 
-from .models import ChatMessage, Conversation
+from .models import ChatMessage, ClinicSettings, Conversation, StyleExample
 
 if TYPE_CHECKING:
     ConversationAdminBase = admin.ModelAdmin[Conversation]
     ChatMessageAdminBase = admin.ModelAdmin[ChatMessage]
+    ClinicSettingsAdminBase = admin.ModelAdmin[ClinicSettings]
+    StyleExampleAdminBase = admin.ModelAdmin[StyleExample]
 else:
-    ConversationAdminBase = ChatMessageAdminBase = admin.ModelAdmin
+    ConversationAdminBase = ChatMessageAdminBase = ClinicSettingsAdminBase = StyleExampleAdminBase = admin.ModelAdmin
 
 
 @admin.register(Conversation)
@@ -22,4 +24,17 @@ class ConversationAdmin(ConversationAdminBase):
 class ChatMessageAdmin(ChatMessageAdminBase):
     list_display = ["timestamp", "conversation", "from_me", "source", "is_reminder", "type"]
     list_filter = ["from_me", "source", "is_reminder"]
+    raw_id_fields = ["conversation"]
+
+
+@admin.register(ClinicSettings)
+class ClinicSettingsAdmin(ClinicSettingsAdminBase):
+    list_display = ["id", "style_profile_edited_by_user", "updated_at"]
+    readonly_fields = ["updated_at"]
+
+
+@admin.register(StyleExample)
+class StyleExampleAdmin(StyleExampleAdminBase):
+    list_display = ["timestamp", "conversation", "active", "source_message_id"]
+    list_filter = ["active"]
     raw_id_fields = ["conversation"]
