@@ -147,14 +147,25 @@ def _classify_sdk_error(exc: openai.OpenAIError, slot: ModelSlot) -> tuple[str, 
 def _extract_result(
     response: ChatCompletion, slot: ModelSlot, model: str, priority: AIPriority, latency_ms: int
 ) -> AICompletionResult:
-    message = response.choices[0].message if response.choices else None
-    content = message.content if message is not None else None
+    # The SDK's non-strict parser can hand back a raw string (e.g. a proxy's HTML page on HTTP 200)
+    # or a partially built model. Map any shape mismatch to AIError instead of leaking it.
+    try:
+        message = response.choices[0].message if response.choices else None
+        content = message.content if message is not None else None
+        actual_model = response.model or model
+        usage = response.usage
+        pt = usage.prompt_tokens if usage is not None else None
+        ct = usage.completion_tokens if usage is not None else None
+        if content is not None and not isinstance(content, str):
+            raise TypeError
+    except (AttributeError, IndexError, KeyError, TypeError):
+        _log_call(
+            logging.WARNING, slot, model, priority, "malformed_response", latency_ms, error_code="malformed_response"
+        )
+        raise AIError(f"AI returned a malformed response for slot '{slot.value}'.") from None
     if content is None:
         _log_call(logging.WARNING, slot, model, priority, "empty_response", latency_ms, error_code="empty_response")
         raise AIError(f"AI returned an empty response for slot '{slot.value}'.")
-    actual_model = response.model or model
-    pt = response.usage.prompt_tokens if response.usage is not None else None
-    ct = response.usage.completion_tokens if response.usage is not None else None
     _log_call(logging.INFO, slot, actual_model, priority, "ok", latency_ms, prompt_tokens=pt, completion_tokens=ct)
     return AICompletionResult(content, actual_model, pt, ct, latency_ms)
 

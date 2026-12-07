@@ -106,3 +106,23 @@ def test_empty_completion_raises_ai_error(ai_configured, monkeypatch):
         with pytest.raises(AIError) as excinfo:
             ai_client.chat_completion(slot=ModelSlot.REPLIES, messages=MSG, priority=AIPriority.HIGH)
         assert not isinstance(excinfo.value, AIUnavailableError)
+
+
+@pytest.mark.parametrize(
+    "resp",
+    [
+        f"<html><body>Proxy error: {SECRET_REPLY}</body></html>",
+        SimpleNamespace(choices="not-a-list", model="m", usage=None),
+        SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=["x"]))], model="m", usage=None),
+    ],
+)
+def test_malformed_response_raises_ai_error(ai_configured, monkeypatch, caplog, resp):
+    _patch_openai(monkeypatch, return_value=resp)
+    caplog.set_level(logging.INFO, logger="ai")
+    with pytest.raises(AIError) as excinfo:
+        ai_client.chat_completion(slot=ModelSlot.REPLIES, messages=MSG, priority=AIPriority.HIGH)
+    assert not isinstance(excinfo.value, AIUnavailableError)
+    assert excinfo.value.__cause__ is None
+    assert "status=malformed_response" in caplog.text
+    assert SECRET_REPLY not in caplog.text
+    assert SECRET_REPLY not in str(excinfo.value)
