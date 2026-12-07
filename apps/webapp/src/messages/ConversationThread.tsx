@@ -50,9 +50,7 @@ export function ConversationThread(p: {
   // Follow new messages only while the reader is at the bottom; reset when another thread opens.
   const follow = useRef({ id: p.conversation.id, atBottom: true })
   const messagesQuery = useConversationMessages(p.conversation.id)
-  const toggleMute = useToggleMute()
   const retry = useRetryTranscription()
-  const { reset: resetMute } = toggleMute
   const { reset: resetRetry } = retry
   // Every in-flight retry, not only the latest, so a pending one cannot be clicked again.
   const [retrying, setRetrying] = useState<ReadonlySet<number>>(new Set())
@@ -73,9 +71,8 @@ export function ConversationThread(p: {
 
   const { isError, isLoading } = messagesQuery
   useEffect(() => {
-    resetMute()
     resetRetry()
-  }, [p.conversation.id, resetMute, resetRetry])
+  }, [p.conversation.id, resetRetry])
   useEffect(() => {
     if (follow.current.id !== p.conversation.id) follow.current = { id: p.conversation.id, atBottom: true }
     if (follow.current.atBottom) endRef.current?.scrollIntoView?.({ block: 'end' })
@@ -88,34 +85,7 @@ export function ConversationThread(p: {
   const { conversation } = p
   return (
     <Paper component="section" className={classes.panel} data-phone={p.phone || undefined} aria-label="Conversa">
-      <header className={classes.bar}>
-        <Group gap="xs" justify="space-between" wrap="wrap">
-          <Group gap="xs" wrap="wrap">
-            {p.phone && p.onBack && (
-              <Button variant="subtle" size="xs" leftSection={<ArrowLeft size={iconSize.sm} />} onClick={p.onBack}>
-                Voltar
-              </Button>
-            )}
-            <Title order={3}>{conversationTitle(conversation)}</Title>
-          </Group>
-          <Button
-            variant="default"
-            size="xs"
-            radius="xl"
-            leftSection={conversation.muted ? <Bell size={iconSize.sm} /> : <BellOff size={iconSize.sm} />}
-            disabled={toggleMute.isPending}
-            onClick={() => toggleMute.mutate({ id: conversation.id, data: { muted: !conversation.muted } })}
-          >
-            {conversation.muted ? 'Reativar' : 'Silenciar'}
-          </Button>
-        </Group>
-        {conversation.patients.length > 0 && <PatientContextStrip patients={conversation.patients} />}
-        {toggleMute.isError && (
-          <p role="alert" className={classes.error}>
-            Não foi possível atualizar a conversa. Tente novamente.
-          </p>
-        )}
-      </header>
+      <ThreadHeader conversation={conversation} phone={p.phone} onBack={p.onBack} />
 
       <div className={classes.messages} onScroll={trackBottom}>
         <StatusNote isError={isError} isLoading={isLoading} empty={messages.length === 0} noun="mensagens" />
@@ -150,6 +120,52 @@ export function ConversationThread(p: {
       {p.composerSlot}
       <ReplyComposer key={conversation.id} conversation={conversation} />
     </Paper>
+  )
+}
+
+function ThreadHeader({
+  conversation,
+  phone,
+  onBack,
+}: {
+  conversation: Conversation
+  phone: boolean
+  onBack?: () => void
+}) {
+  const toggleMute = useToggleMute()
+  const { reset: resetMute } = toggleMute
+  useEffect(() => {
+    resetMute()
+  }, [conversation.id, resetMute])
+  return (
+    <header className={classes.bar}>
+      <Group gap="xs" justify="space-between" wrap="wrap">
+        <Group gap="xs" wrap="wrap">
+          {phone && onBack && (
+            <Button variant="subtle" size="xs" leftSection={<ArrowLeft size={iconSize.sm} />} onClick={onBack}>
+              Voltar
+            </Button>
+          )}
+          <Title order={3}>{conversationTitle(conversation)}</Title>
+        </Group>
+        <Button
+          variant="default"
+          size="xs"
+          radius="xl"
+          leftSection={conversation.muted ? <Bell size={iconSize.sm} /> : <BellOff size={iconSize.sm} />}
+          disabled={toggleMute.isPending}
+          onClick={() => toggleMute.mutate({ id: conversation.id, data: { muted: !conversation.muted } })}
+        >
+          {conversation.muted ? 'Reativar' : 'Silenciar'}
+        </Button>
+      </Group>
+      {conversation.patients.length > 0 && <PatientContextStrip patients={conversation.patients} />}
+      {toggleMute.isError && (
+        <p role="alert" className={classes.error}>
+          Não foi possível atualizar a conversa. Tente novamente.
+        </p>
+      )}
+    </header>
   )
 }
 
