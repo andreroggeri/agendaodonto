@@ -54,6 +54,21 @@ export function ConversationThread(p: {
   const retry = useRetryTranscription()
   const { reset: resetMute } = toggleMute
   const { reset: resetRetry } = retry
+  // Every in-flight retry, not only the latest, so a pending one cannot be clicked again.
+  const [retrying, setRetrying] = useState<ReadonlySet<number>>(new Set())
+  const startRetry = (messageId: number) => {
+    setRetrying((ids) => new Set(ids).add(messageId))
+    void retry
+      .mutateAsync({ id: p.conversation.id, messageId: String(messageId) })
+      .catch(() => {}) // The mutation's own error state shows the alert.
+      .finally(() =>
+        setRetrying((ids) => {
+          const next = new Set(ids)
+          next.delete(messageId)
+          return next
+        }),
+      )
+  }
   const messages = messagesQuery.data ?? []
 
   const { isError, isLoading } = messagesQuery
@@ -109,8 +124,8 @@ export function ConversationThread(p: {
             <MessageBody
               message={m}
               canRetry={!conversation.muted}
-              retrying={retry.isPending && retry.variables?.messageId === String(m.id)}
-              onRetry={() => retry.mutate({ id: conversation.id, messageId: String(m.id) })}
+              retrying={retrying.has(m.id)}
+              onRetry={() => startRetry(m.id)}
             />
             <Group justify="flex-end" gap="xs" mt={4}>
               {m.is_reminder && (
