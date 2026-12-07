@@ -22,6 +22,18 @@ describe('rehydrateAudioMessage', () => {
     expect(typeof raw.message.audioMessage.mediaKey).toBe('string');
   });
 
+  it('unwraps voice notes from disappearing-message chats', () => {
+    const wrapped: WAMessage = {
+      key: { remoteJid: JID, id: 'AUDIO_2', fromMe: false },
+      message: {
+        ephemeralMessage: { message: { audioMessage: { mimetype: 'audio/ogg', mediaKey: Uint8Array.from([9]) } } },
+      },
+    };
+    const audio = rehydrateAudioMessage(toRow(wrapped, 'live')!.raw).message!.audioMessage!;
+    expect(audio.mimetype).toBe('audio/ogg');
+    expect(Buffer.from(audio.mediaKey!)).toEqual(Buffer.from([9]));
+  });
+
   it('throws when raw payload does not contain an audioMessage', () => {
     expect(() => rehydrateAudioMessage(null)).toThrow('not an object');
     expect(() => rehydrateAudioMessage({ key: { id: 'X' } })).toThrow('no message payload');

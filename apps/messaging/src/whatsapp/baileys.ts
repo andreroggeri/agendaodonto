@@ -7,6 +7,7 @@ import makeWASocket, {
   downloadMediaMessage,
   fetchLatestBaileysVersion,
   generateMessageIDV2,
+  normalizeMessageContent,
 } from '@whiskeysockets/baileys';
 import { PrismaClient } from '@prisma/client';
 import pino from 'pino';
@@ -27,7 +28,8 @@ export function rehydrateAudioMessage(raw: unknown): WAMessage {
   const record = raw as Record<string, unknown>;
   const message = record.message;
   if (!message || typeof message !== 'object') throw new Error('Stored message has no message payload');
-  const messageRecord = message as Record<string, unknown>;
+  // Disappearing-message chats wrap the content (`ephemeralMessage.message`); unwrap it first.
+  const messageRecord = (normalizeMessageContent(message) ?? {}) as Record<string, unknown>;
   const audio = messageRecord.audioMessage;
   if (!audio || typeof audio !== 'object') throw new Error('Stored message has no audioMessage payload');
 
