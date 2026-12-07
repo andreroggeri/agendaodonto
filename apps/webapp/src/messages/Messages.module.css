@@ -92,3 +92,48 @@
   font-size: var(--ao-fs-sm);
   color: var(--ao-text-muted);
 }
+.patientStrip {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ao-space-xs);
+  margin-top: var(--ao-space-sm);
+  padding-top: var(--ao-space-sm);
+  border-top: var(--ao-border-hairline) solid var(--ao-border);
+}
+.patientItem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ao-space-xs) var(--ao-space-md);
+}
+.patientName {
+  font-size: var(--ao-fs-sm);
+  font-weight: var(--ao-fw-medium);
+}
+.apptSummary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ao-space-xs);
+}
+.composer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ao-space-xs);
+  padding: var(--ao-space-sm) var(--ao-space-md);
+  border-top: var(--ao-border-hairline) solid var(--ao-border);
+  background: var(--ao-surface);
+}
+.composerRow {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--ao-space-sm);
+}
+.composerInput {
+  flex: 1;
+}
+.error {
+  margin: 0;
+  color: var(--ao-danger);
+  font-size: var(--ao-fs-sm);
+}

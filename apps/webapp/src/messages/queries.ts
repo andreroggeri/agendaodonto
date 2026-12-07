@@ -1,6 +1,14 @@
+import { useQueryClient } from '@tanstack/react-query'
 import {
+  getApiConversationsListQueryKey,
+  getApiConversationsMessagesListQueryKey,
+  getApiConversationsRetrieveQueryKey,
+  getApiConversationsSummaryQueryKey,
   useApiConversationsList,
+  useApiConversationsMessagesCreate,
   useApiConversationsMessagesList,
+  useApiConversationsMessagesTranscribe,
+  useApiConversationsPartialUpdate,
   useApiConversationsRetrieve,
   useApiConversationsSummary,
 } from '../api/generated/endpoints'
@@ -31,3 +39,40 @@ export const useAwaitingReplySummary = (isOnMessages: boolean) =>
   useApiConversationsSummary({
     query: { refetchInterval: isOnMessages ? ACTIVE_MS : IDLE_MS, refetchIntervalInBackground: false },
   })
+
+export function useToggleMute() {
+  const qc = useQueryClient()
+  return useApiConversationsPartialUpdate({
+    mutation: {
+      onSuccess: (_data, vars) => {
+        void qc.invalidateQueries({ queryKey: getApiConversationsListQueryKey() })
+        void qc.invalidateQueries({ queryKey: getApiConversationsRetrieveQueryKey(vars.id) })
+        void qc.invalidateQueries({ queryKey: getApiConversationsSummaryQueryKey() })
+      },
+    },
+  })
+}
+
+export function useSendReply(conversationId: number) {
+  const qc = useQueryClient()
+  return useApiConversationsMessagesCreate({
+    mutation: {
+      onSuccess: () => {
+        void qc.invalidateQueries({ queryKey: getApiConversationsMessagesListQueryKey(conversationId) })
+        void qc.invalidateQueries({ queryKey: getApiConversationsListQueryKey() })
+        void qc.invalidateQueries({ queryKey: getApiConversationsSummaryQueryKey() })
+      },
+    },
+  })
+}
+
+export function useRetryTranscription(conversationId: number) {
+  const qc = useQueryClient()
+  return useApiConversationsMessagesTranscribe({
+    mutation: {
+      onSuccess: () => {
+        void qc.invalidateQueries({ queryKey: getApiConversationsMessagesListQueryKey(conversationId) })
+      },
+    },
+  })
+}
