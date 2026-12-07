@@ -185,7 +185,7 @@ describe('HttpMessageForwarder', () => {
     expect(cancel).toHaveBeenCalledOnce();
   });
 
-  it('chunks reminder lookups and continues remaining chunks if one lookup fails', async () => {
+  it('chunks reminder lookups and forwards only incoming messages from a chunk whose lookup fails', async () => {
     const calls: string[][] = [];
     const { forwarder, requests } = setup({
       batchSize: 2,
@@ -197,10 +197,13 @@ describe('HttpMessageForwarder', () => {
         },
       },
     });
-    const batch = ['OUT_1', 'OUT_2', 'OUT_3'].map((id) => msg({ id, fromMe: true }));
-    expect(await forwarder.forward(batch, 'history')).toBe(1);
-    expect(calls).toEqual([['OUT_1', 'OUT_2'], ['OUT_3']]);
-    expect(requests.map((r) => r.messages.map((m) => [m.externalId, m.isReminder]))).toEqual([[['OUT_3', true]]]);
+    const batch = [msg({ id: 'OUT_1', fromMe: true }), msg({ id: 'IN_1' }), msg({ id: 'OUT_3', fromMe: true })];
+    expect(await forwarder.forward(batch, 'history')).toBe(2);
+    expect(calls).toEqual([['OUT_1'], ['OUT_3']]);
+    expect(requests.map((r) => r.messages.map((m) => [m.externalId, m.isReminder]))).toEqual([
+      [['IN_1', false]],
+      [['OUT_3', true]],
+    ]);
   });
 });
 

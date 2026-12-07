@@ -123,9 +123,14 @@ export class HttpMessageForwarder implements MessageForwarder {
     const batchSize = this.options.batchSize ?? DEFAULT_BATCH_SIZE;
     let forwarded = 0;
     for (let i = 0; i < extracted.length; i += batchSize) {
-      const slice = extracted.slice(i, i + batchSize);
-      const reminderIds = await this.lookupReminders(slice, source);
-      if (!reminderIds) continue;
+      let slice = extracted.slice(i, i + batchSize);
+      let reminderIds = await this.lookupReminders(slice, source);
+      if (!reminderIds) {
+        // Incoming messages need no reminder classification; hold back only the unclassified outgoing ones.
+        slice = slice.filter((m) => !m.fromMe);
+        reminderIds = new Set();
+        if (slice.length === 0) continue;
+      }
       const chunk: IngestMessage[] = slice.map((m) => ({
         remoteJid: m.remoteJid,
         phone: m.remoteJid.endsWith('@s.whatsapp.net') ? phoneFromJid(m.remoteJid) : this.lidMap.resolve(m.remoteJid),
