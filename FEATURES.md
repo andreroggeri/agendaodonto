@@ -57,6 +57,7 @@ One line per item: name, what it does, link. Move items between sections as thei
 - **Clinic inbox (`Mensagens`)**: Dentist-authenticated inbox API and web UI for 1:1 WhatsApp conversations, shared-phone Patient context, mute toggle, manual replies, voice-note transcripts/retry, and deep-links from Agenda and Patients. ([#408](https://github.com/andreroggeri/agendaodonto/issues/408))
 - **Voice-note transcription**: local `whisper.cpp` transcription for live incoming WhatsApp audio messages, with transient audio fetch and manual retry. ([#409](https://github.com/andreroggeri/agendaodonto/issues/409))
 - **Style corpus & Clinic FAQ settings**: pgvector style-example indexing, live Dentist-reply capture, `bootstrap_style_corpus` command, and editable Clinic FAQ / reply style settings. ([#410](https://github.com/andreroggeri/agendaodonto/issues/410))
+- **AI suggested replies**: draft WhatsApp replies in the Dentist's style, with deterministic style checks and outcome tracking. ([#206](https://github.com/andreroggeri/agendaodonto/issues/206), [#411](https://github.com/andreroggeri/agendaodonto/issues/411))
 
 ## Planned
 
@@ -69,7 +70,6 @@ Rest of Phase 1.
 
 Later phases. Each has a decision ticket.
 
-- **AI suggested replies**: draft WhatsApp replies in the Dentist's style. ([#206](https://github.com/andreroggeri/agendaodonto/issues/206))
 - **Scheduling from conversations**: suggest Appointments from WhatsApp messages. ([#207](https://github.com/andreroggeri/agendaodonto/issues/207))
 - **Insurance card capture**: read card data from a photo. ([#208](https://github.com/andreroggeri/agendaodonto/issues/208))
 - **Assistant chatbot**: answers Patients on WhatsApp. ([#210](https://github.com/andreroggeri/agendaodonto/issues/210))
