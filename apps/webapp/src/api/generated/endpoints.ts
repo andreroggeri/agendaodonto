@@ -35,6 +35,7 @@ import type {
   ConversationSummary,
   DentalPlan,
   DentalPlanRequest,
+  GenerateSuggestionRequest,
   Me,
   MessagingError,
   PaginatedPatientList,
@@ -51,6 +52,7 @@ import type {
   ReminderRuleRequest,
   ReplyError,
   SendMessageRequest,
+  SuggestedReply,
   WhatsAppQr,
   WhatsAppStatus
 } from './model';
@@ -1027,6 +1029,227 @@ export const useApiConversationsMessagesTranscribe = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getApiConversationsMessagesTranscribeMutationOptions(options), queryClient);
+    }
+
+export const getApiConversationsSuggestionsDismissUrl = (id: number,
+    suggestionId: number,) => {
+
+
+
+
+  return `/api/conversations/${id}/suggestions/${suggestionId}/dismiss/`
+}
+
+/**
+ * Dentist-authenticated inbox endpoints for 1:1 WhatsApp conversations.
+ */
+export const apiConversationsSuggestionsDismiss = async (id: number,
+    suggestionId: number, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getApiConversationsSuggestionsDismissUrl(id,suggestionId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getApiConversationsSuggestionsDismissMutationKey = () => ['apiConversationsSuggestionsDismiss'] as const;
+
+export const getApiConversationsSuggestionsDismissMutationOptions = <TError = ErrorType<ReplyError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiConversationsSuggestionsDismiss>>, TError,ApiConversationsSuggestionsDismissMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof apiConversationsSuggestionsDismiss>>, TError,ApiConversationsSuggestionsDismissMutationVariables, TContext> => {
+
+const mutationKey = getApiConversationsSuggestionsDismissMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof apiConversationsSuggestionsDismiss>>, ApiConversationsSuggestionsDismissMutationVariables> = (props) => {
+          const {id,suggestionId} = props ?? {};
+
+          return  apiConversationsSuggestionsDismiss(id,suggestionId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApiConversationsSuggestionsDismissMutationResult = NonNullable<Awaited<ReturnType<typeof apiConversationsSuggestionsDismiss>>>
+
+    export type ApiConversationsSuggestionsDismissMutationError = ErrorType<ReplyError>
+    export type ApiConversationsSuggestionsDismissMutationVariables = {id: number;suggestionId: number}
+
+    /** Dentist-authenticated inbox endpoints for 1:1 WhatsApp conversations. */
+export const useApiConversationsSuggestionsDismiss = <TError = ErrorType<ReplyError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiConversationsSuggestionsDismiss>>, TError,ApiConversationsSuggestionsDismissMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof apiConversationsSuggestionsDismiss>>,
+        TError,
+        ApiConversationsSuggestionsDismissMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApiConversationsSuggestionsDismissMutationOptions(options), queryClient);
+    }
+
+export const getApiConversationsSuggestionsSendUrl = (id: number,
+    suggestionId: number,) => {
+
+
+
+
+  return `/api/conversations/${id}/suggestions/${suggestionId}/send/`
+}
+
+/**
+ * Dentist-authenticated inbox endpoints for 1:1 WhatsApp conversations.
+ */
+export const apiConversationsSuggestionsSend = async (id: number,
+    suggestionId: number, options?: Parameters<typeof apiFetch>[1]): Promise<ChatMessage> => {
+
+  return apiFetch<ChatMessage>(getApiConversationsSuggestionsSendUrl(id,suggestionId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getApiConversationsSuggestionsSendMutationKey = () => ['apiConversationsSuggestionsSend'] as const;
+
+export const getApiConversationsSuggestionsSendMutationOptions = <TError = ErrorType<ReplyError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiConversationsSuggestionsSend>>, TError,ApiConversationsSuggestionsSendMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof apiConversationsSuggestionsSend>>, TError,ApiConversationsSuggestionsSendMutationVariables, TContext> => {
+
+const mutationKey = getApiConversationsSuggestionsSendMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof apiConversationsSuggestionsSend>>, ApiConversationsSuggestionsSendMutationVariables> = (props) => {
+          const {id,suggestionId} = props ?? {};
+
+          return  apiConversationsSuggestionsSend(id,suggestionId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApiConversationsSuggestionsSendMutationResult = NonNullable<Awaited<ReturnType<typeof apiConversationsSuggestionsSend>>>
+
+    export type ApiConversationsSuggestionsSendMutationError = ErrorType<ReplyError>
+    export type ApiConversationsSuggestionsSendMutationVariables = {id: number;suggestionId: number}
+
+    /** Dentist-authenticated inbox endpoints for 1:1 WhatsApp conversations. */
+export const useApiConversationsSuggestionsSend = <TError = ErrorType<ReplyError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiConversationsSuggestionsSend>>, TError,ApiConversationsSuggestionsSendMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof apiConversationsSuggestionsSend>>,
+        TError,
+        ApiConversationsSuggestionsSendMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApiConversationsSuggestionsSendMutationOptions(options), queryClient);
+    }
+
+export const getApiConversationsSuggestionsGenerateUrl = (id: number,) => {
+
+
+
+
+  return `/api/conversations/${id}/suggestions/generate/`
+}
+
+/**
+ * Dentist-authenticated inbox endpoints for 1:1 WhatsApp conversations.
+ */
+export const apiConversationsSuggestionsGenerate = async (id: number,
+    generateSuggestionRequest?: GenerateSuggestionRequest, options?: Parameters<typeof apiFetch>[1]): Promise<SuggestedReply> => {
+
+  return apiFetch<SuggestedReply>(getApiConversationsSuggestionsGenerateUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(generateSuggestionRequest)
+  }
+);}
+
+
+
+
+
+export const getApiConversationsSuggestionsGenerateMutationKey = () => ['apiConversationsSuggestionsGenerate'] as const;
+
+export const getApiConversationsSuggestionsGenerateMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiConversationsSuggestionsGenerate>>, TError,ApiConversationsSuggestionsGenerateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof apiConversationsSuggestionsGenerate>>, TError,ApiConversationsSuggestionsGenerateMutationVariables, TContext> => {
+
+const mutationKey = getApiConversationsSuggestionsGenerateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof apiConversationsSuggestionsGenerate>>, ApiConversationsSuggestionsGenerateMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  apiConversationsSuggestionsGenerate(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApiConversationsSuggestionsGenerateMutationResult = NonNullable<Awaited<ReturnType<typeof apiConversationsSuggestionsGenerate>>>
+    export type ApiConversationsSuggestionsGenerateMutationBody = BodyType<GenerateSuggestionRequest> | undefined
+    export type ApiConversationsSuggestionsGenerateMutationError = ErrorType<unknown>
+    export type ApiConversationsSuggestionsGenerateMutationVariables = {id: number;data?: BodyType<GenerateSuggestionRequest>}
+
+    /** Dentist-authenticated inbox endpoints for 1:1 WhatsApp conversations. */
+export const useApiConversationsSuggestionsGenerate = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiConversationsSuggestionsGenerate>>, TError,ApiConversationsSuggestionsGenerateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof apiConversationsSuggestionsGenerate>>,
+        TError,
+        ApiConversationsSuggestionsGenerateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApiConversationsSuggestionsGenerateMutationOptions(options), queryClient);
     }
 
 export const getApiConversationsSummaryUrl = () => {

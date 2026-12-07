@@ -3,10 +3,17 @@ from rest_framework import serializers
 from appointments.models import Appointment
 from patients.models import Patient
 
-from .models import ChatMessage, ClinicSettings
+from .models import ChatMessage, ClinicSettings, SuggestedReply
 
 # Named in settings.ENUM_NAME_OVERRIDES, so the schema gets a clear enum name.
-REPLY_ERROR_CODES = ["invalid_reply", "no_whatsapp", "messaging_unavailable", "messaging_timeout", "messaging_error"]
+REPLY_ERROR_CODES = [
+    "invalid_reply",
+    "no_whatsapp",
+    "messaging_unavailable",
+    "messaging_timeout",
+    "messaging_error",
+    "stale_suggestion",
+]
 
 
 class ConversationAppointmentSerializer(serializers.Serializer):
@@ -33,6 +40,13 @@ class ConversationLastMessageSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class SuggestedReplySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SuggestedReply
+        fields = ["id", "status", "draft_text", "abstention_reason", "category", "confidence"]
+        read_only_fields = fields
+
+
 class ConversationSerializer(serializers.Serializer):
     id = serializers.IntegerField(read_only=True)
     remote_jid = serializers.CharField(read_only=True)
@@ -43,6 +57,7 @@ class ConversationSerializer(serializers.Serializer):
     last_message_at = serializers.DateTimeField(allow_null=True, read_only=True)
     last_message = ConversationLastMessageSerializer(allow_null=True, read_only=True)
     patients = ConversationPatientSerializer(many=True, read_only=True)
+    active_suggestion = SuggestedReplySerializer(allow_null=True, read_only=True)
 
 
 class ConversationUpdateSerializer(serializers.Serializer):
@@ -73,6 +88,16 @@ class ChatMessageSerializer(serializers.ModelSerializer):
 
 class SendMessageSerializer(serializers.Serializer):
     text = serializers.CharField(allow_blank=False, trim_whitespace=True)
+    suggestion_id = serializers.IntegerField(min_value=1, required=False)
+
+
+class GenerateSuggestionSerializer(serializers.Serializer):
+    hint = serializers.CharField(max_length=600, required=False, allow_blank=True, default="")
+
+    def validate_hint(self, value: str) -> str:
+        if len(value.splitlines()) > 1:
+            raise serializers.ValidationError("A orientação deve ter apenas uma linha.")
+        return value
 
 
 class ReplyErrorSerializer(serializers.Serializer):

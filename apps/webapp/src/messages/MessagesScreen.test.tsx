@@ -31,6 +31,7 @@ const makeConversation = (id: number, extra: Partial<Conversation> = {}): Conver
   push_name: `Contato ${id}`,
   muted: false,
   awaiting_reply: true,
+  active_suggestion: null,
   last_message_at: '2026-05-10T10:00:00Z',
   last_message: null,
   patients: [],
