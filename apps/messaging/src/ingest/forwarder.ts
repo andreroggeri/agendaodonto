@@ -98,6 +98,8 @@ export class HttpMessageForwarder implements MessageForwarder {
         body: JSON.stringify({ messages: chunk }),
         signal: AbortSignal.timeout(this.options.timeoutMs ?? DEFAULT_TIMEOUT_MS),
       });
+      // The HTTP status determines delivery even if the response stream was already aborted.
+      await response.body?.cancel().catch(() => undefined);
       if (!response.ok) {
         logger.warn('Failed to forward message chunk', { source, count: chunk.length, status: response.status });
         return false;
