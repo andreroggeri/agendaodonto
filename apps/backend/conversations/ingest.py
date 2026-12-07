@@ -79,14 +79,18 @@ def upsert_chat_message(conversation: Conversation, data: MessageData) -> tuple[
         return _create_chat_message(conversation, data), True
 
     first_live = data.source == ChatMessage.Source.LIVE and existing.source == ChatMessage.Source.HISTORY
-    _update_existing(conversation, existing, data, first_live=first_live)
+    changed = _update_existing(conversation, existing, data, first_live=first_live)
     if first_live and is_latest_live_message(conversation, existing):
         conversation.awaiting_reply = not conversation.muted and not existing.from_me
+        record_live_suggestion_message(conversation, existing)
+    elif "text" in changed and _gained_suggestion_text(conversation, existing):
         record_live_suggestion_message(conversation, existing)
     return existing, False
 
 
-def _update_existing(conversation: Conversation, existing: ChatMessage, data: MessageData, *, first_live: bool) -> None:
+def _update_existing(
+    conversation: Conversation, existing: ChatMessage, data: MessageData, *, first_live: bool
+) -> list[str]:
     changed: list[str] = []
     # Queue once, when this delivery makes the message eligible (first live copy, or its type arrives late).
     was_wanted = _wants_transcript(conversation, existing)
@@ -108,6 +112,16 @@ def _update_existing(conversation: Conversation, existing: ChatMessage, data: Me
         existing.save(update_fields=changed)
     if queue_transcript:
         transaction.on_commit(partial(enqueue_transcription, existing.id))
+    return changed
+
+
+def _gained_suggestion_text(conversation: Conversation, message: ChatMessage) -> bool:
+    """A latest live Patient message that arrived empty and now has text, with no attempt yet."""
+    return (
+        not message.from_me
+        and is_latest_live_message(conversation, message)
+        and not conversation.suggested_replies.filter(trigger_message=message).exists()
+    )
 
 
 def _lock_or_create_conversation(remote_jid: str, phone: str) -> Conversation:

@@ -17,7 +17,7 @@ from core.messaging import MessagingError, MessagingUnavailable, fetch_audio
 
 from .models import ACTIVE_SUGGESTION_STATUSES, AUDIO_MESSAGE_TYPE, ChatMessage, Conversation, SuggestedReply
 from .style_corpus import index_style_pair, is_automated_reminder, latest_exchange_for_reply
-from .suggestions import draft_suggestion
+from .suggestions import ReplyDraft, draft_suggestion
 
 logger = logging.getLogger("conversations")
 
@@ -91,6 +91,7 @@ def generate_suggested_reply(suggestion_id: int, priority: str = AIPriority.LOW)
             pending.update(status=SuggestedReply.Status.SUPERSEDED, updated_at=timezone.now())
             return
         require_live_source(suggestion.trigger_message.source)
+    draft = None
     if not suggestion.conversation.muted:
         try:
             draft = draft_suggestion(
@@ -100,8 +101,19 @@ def generate_suggested_reply(suggestion_id: int, priority: str = AIPriority.LOW)
             logger.info("conversations.suggestion_failed suggestion_id=%d error=%s", suggestion_id, type(exc).__name__)
             pending.update(status=SuggestedReply.Status.UNAVAILABLE, updated_at=timezone.now())
             return
+    _close_attempt(suggestion, draft)
 
-        pending.filter(conversation__muted=False).update(
+
+def _close_attempt(suggestion: SuggestedReply, draft: ReplyDraft | None) -> None:
+    """Publish ``draft`` or supersede the attempt, whichever applies once generation is over."""
+    with transaction.atomic():
+        # Inbound messages, regenerate requests and mute changes all write this row, so they wait for us.
+        conversation = Conversation.objects.select_for_update().get(pk=suggestion.conversation_id)
+        pending = SuggestedReply.objects.filter(pk=suggestion.pk, status=SuggestedReply.Status.PENDING)
+        if draft is None or conversation.muted:
+            pending.update(status=SuggestedReply.Status.SUPERSEDED, updated_at=timezone.now())
+            return
+        pending.update(
             status=SuggestedReply.Status.READY if draft.action == "draft" else SuggestedReply.Status.NEEDS_DENTIST,
             draft_text=draft.reply,
             category=draft.category,
@@ -113,7 +125,6 @@ def generate_suggested_reply(suggestion_id: int, priority: str = AIPriority.LOW)
             completion_tokens=draft.completion_tokens,
             updated_at=timezone.now(),
         )
-    pending.filter(conversation__muted=True).update(status=SuggestedReply.Status.SUPERSEDED, updated_at=timezone.now())
 
 
 def on_voice_note_transcribed(conversation_id: int, message_id: int) -> None:

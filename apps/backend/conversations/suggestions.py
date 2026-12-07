@@ -4,6 +4,7 @@ import json
 from dataclasses import dataclass
 from typing import Literal, TypedDict
 
+from django.db.models.functions import TruncSecond
 from django.utils import timezone
 from openai.types.chat import ChatCompletionMessageParam
 from openai.types.chat.completion_create_params import ResponseFormat
@@ -120,7 +121,9 @@ def _patient_context(phone: str) -> list[dict[str, object]]:
 
 def _thread_and_burst(conversation: Conversation) -> tuple[list[dict[str, str]], list[str]]:
     """Recent messages for the prompt, and the Patient's current turn (texts since the last manual reply)."""
-    recent = list(conversation.messages.order_by("-timestamp", "-id")[:_THREAD_LIMIT])
+    # Same order as is_latest_live_message: receipt order within each second.
+    order = (TruncSecond("timestamp").desc(), "-id")
+    recent = list(conversation.messages.order_by(*order)[:_THREAD_LIMIT])
     thread: list[dict[str, str]] = []
     burst: list[str] = []
     for message in reversed(recent):
