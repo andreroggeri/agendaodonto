@@ -34,6 +34,15 @@ SERVICE_TOKEN = required_env("SERVICE_TOKEN")
 MESSAGING_URL = required_env("MESSAGING_URL").rstrip("/")
 MESSAGING_TOKEN = required_env("MESSAGING_TOKEN")
 
+# Optional internal AI service (OpenAI-compatible). When AI_BASE_URL is blank, AI features stay disabled.
+AI_BASE_URL = os.environ.get("AI_BASE_URL", "").strip().rstrip("/")
+AI_API_KEY = os.environ.get("AI_API_KEY", "").strip()
+AI_MODEL = os.environ.get("AI_MODEL", "").strip()
+AI_MODEL_REPLIES = os.environ.get("AI_MODEL_REPLIES", "").strip()
+AI_MODEL_EXTRACTION = os.environ.get("AI_MODEL_EXTRACTION", "").strip()
+AI_MODEL_VISION = os.environ.get("AI_MODEL_VISION", "").strip()
+AI_MODEL_ASSISTANT = os.environ.get("AI_MODEL_ASSISTANT", "").strip()
+
 WEBAPP_ORIGIN = os.environ.get("WEBAPP_ORIGIN", "")
 CORS_ALLOWED_ORIGINS = [WEBAPP_ORIGIN] if WEBAPP_ORIGIN else []
 CORS_ALLOW_CREDENTIALS = True
@@ -56,6 +65,7 @@ INSTALLED_APPS = [
     "patients",
     "appointments",
     "reminders",
+    "ai",
 ]
 
 MIDDLEWARE = [
