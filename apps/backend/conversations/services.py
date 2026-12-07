@@ -37,10 +37,9 @@ def send_reply(conversation: Conversation, text: str) -> ChatMessage:
     data = MessageData(result.message_id or reference, True, "conversation", body, now, ChatMessage.Source.LIVE, False)
     with transaction.atomic():
         locked = Conversation.objects.select_for_update().get(pk=conversation.pk)
-        message, _, _ = upsert_chat_message(locked, data)
+        message, _ = upsert_chat_message(locked, data)
         if locked.last_message_at is None or now > locked.last_message_at:
             locked.last_message_at = now
-        locked.awaiting_reply = False
         locked.save(update_fields=["last_message_at", "awaiting_reply", "updated_at"])
 
     conversation.last_message_at, conversation.awaiting_reply = locked.last_message_at, locked.awaiting_reply

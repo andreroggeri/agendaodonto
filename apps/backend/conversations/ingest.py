@@ -10,7 +10,7 @@ from django.db import IntegrityError, transaction
 
 from .models import AUDIO_MESSAGE_TYPE, ChatMessage, Conversation, resolve_phone
 from .style_corpus import is_automated_reminder
-from .tasks import enqueue_transcription, index_dentist_reply
+from .tasks import enqueue_transcription, index_dentist_reply, is_latest_live_message, record_live_suggestion_message
 
 
 @dataclass(frozen=True)
@@ -60,28 +60,30 @@ def _create_chat_message(conversation: Conversation, data: MessageData) -> ChatM
         source=data.source,
         is_reminder=data.is_reminder,
     )
+    if is_latest_live_message(conversation, message):
+        conversation.awaiting_reply = not conversation.muted and not message.from_me
+        record_live_suggestion_message(conversation, message)
     if should_transcribe:
         transaction.on_commit(partial(enqueue_transcription, message.id))
     if _should_index_reply(conversation, message):
-        transaction.on_commit(partial(index_dentist_reply.delay, message.id))
+        transaction.on_commit(lambda: index_dentist_reply.delay(message.id), robust=True)
     return message
 
 
-def upsert_chat_message(conversation: Conversation, data: MessageData) -> tuple[ChatMessage, bool, bool]:
-    """Idempotently store a ChatMessage on (conversation, external_id, from_me). Caller locks `conversation`.
-
-    Returns (message, created, first_live). `first_live` is True the first time the message is seen live,
-    including when history stored it first.
-    """
+def upsert_chat_message(conversation: Conversation, data: MessageData) -> tuple[ChatMessage, bool]:
+    """Idempotently store a message and update the locked conversation's inbox state."""
     existing = ChatMessage.objects.filter(
         conversation=conversation, external_id=data.external_id, from_me=data.from_me
     ).first()
     if existing is None:
-        return _create_chat_message(conversation, data), True, data.source == ChatMessage.Source.LIVE
+        return _create_chat_message(conversation, data), True
 
     first_live = data.source == ChatMessage.Source.LIVE and existing.source == ChatMessage.Source.HISTORY
     _update_existing(conversation, existing, data, first_live=first_live)
-    return existing, False, first_live
+    if first_live and is_latest_live_message(conversation, existing):
+        conversation.awaiting_reply = not conversation.muted and not existing.from_me
+        record_live_suggestion_message(conversation, existing)
+    return existing, False
 
 
 def _update_existing(conversation: Conversation, existing: ChatMessage, data: MessageData, *, first_live: bool) -> None:
@@ -118,16 +120,6 @@ def _lock_or_create_conversation(remote_jid: str, phone: str) -> Conversation:
         return Conversation.objects.select_for_update().get(remote_jid=remote_jid)
 
 
-def _apply_live_awaiting_reply(conversation: Conversation, msg: ChatMessage, *, first_live: bool) -> None:
-    if not first_live:
-        return
-    if not msg.from_me:
-        if not conversation.muted:
-            conversation.awaiting_reply = True
-    elif not msg.is_reminder:
-        conversation.awaiting_reply = False
-
-
 def _ingest_conversation_batch(remote_jid: str, items: Sequence[MessageData]) -> int:
     ordered = sorted(items, key=lambda item: item.timestamp)
     initial_phone = next((p for item in ordered if (p := resolve_phone(item.phone, remote_jid))), "")
@@ -143,11 +135,10 @@ def _ingest_conversation_batch(remote_jid: str, items: Sequence[MessageData]) ->
         if not item.from_me and item.push_name and is_latest:
             conversation.push_name = item.push_name
             name_set_in_batch = True
-        msg, created, first_live = upsert_chat_message(conversation, item)
+        _, created = upsert_chat_message(conversation, item)
         created_count += int(created)
         if prev_last is None or item.timestamp > prev_last:
             conversation.last_message_at = item.timestamp
-        _apply_live_awaiting_reply(conversation, msg, first_live=first_live)
 
     conversation.save(update_fields=["phone", "push_name", "awaiting_reply", "last_message_at", "updated_at"])
     return created_count

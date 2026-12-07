@@ -196,3 +196,11 @@ class SuggestedReply(models.Model):
 
     def __str__(self) -> str:
         return f"conv={self.conversation_id} {self.status} ({self.pk})"
+
+
+ACTIVE_SUGGESTION_STATUSES = (
+    SuggestedReply.Status.PENDING,
+    SuggestedReply.Status.READY,
+    SuggestedReply.Status.NEEDS_DENTIST,
+    SuggestedReply.Status.UNAVAILABLE,
+)
