@@ -10,7 +10,8 @@ from conversations.models import ChatMessage, Conversation
 pytestmark = pytest.mark.django_db
 
 
-def test_prompt_gives_each_message_its_local_send_time():
+def test_prompt_gives_each_message_its_local_send_time(settings):
+    settings.AI_BASE_URL = ""  # AI disabled: style retrieval returns no examples and never calls the network.
     conversation = Conversation.objects.create(remote_jid="5511999999999@s.whatsapp.net", phone="+5511999999999")
     for ext_id, ts, text in [
         ("P1", datetime(2026, 12, 6, 23, 30, tzinfo=UTC), "Qual o horário da consulta de amanhã?"),

@@ -118,12 +118,14 @@ def _patient_context(phone: str) -> list[dict[str, object]]:
     ]
 
 
-def _build_prompt(
-    conversation: Conversation, *, priority: AIPriority, steering_hint: str
-) -> tuple[ChatCompletionMessageParam, ...]:
+def _thread_and_burst(conversation: Conversation) -> tuple[list[dict[str, str]], list[str]]:
+    """Recent messages for the prompt, and the Patient's current turn (texts since the last manual reply)."""
     recent = list(conversation.messages.order_by("-timestamp", "-id")[:_THREAD_LIMIT])
-    thread, burst = [], []
+    thread: list[dict[str, str]] = []
+    burst: list[str] = []
     for message in reversed(recent):
+        if message.from_me and not message.is_reminder:
+            burst.clear()  # Any manual reply, even an uncaptioned photo, ends the Patient's turn.
         content = message_content(message)
         if content:
             speaker = "Dentista" if message.from_me else "Paciente"
@@ -133,9 +135,17 @@ def _build_prompt(
             thread.append({"autor": speaker, "enviada_em": sent_at, "texto": content})
             if not message.from_me:
                 burst.append(content)
-            elif not message.is_reminder:
-                burst.clear()
-    examples = retrieve_similar_examples("\n".join(burst), priority=priority)
+    return thread, burst
+
+
+def _build_prompt(
+    conversation: Conversation, *, priority: AIPriority, steering_hint: str
+) -> tuple[ChatCompletionMessageParam, ...]:
+    thread, burst = _thread_and_burst(conversation)
+    try:
+        examples = retrieve_similar_examples("\n".join(burst), priority=priority)
+    except AIError:
+        examples = []  # Style examples are optional: an embeddings failure must not block the draft.
     context = {
         "data_local": timezone.localdate().isoformat(),
         "pacientes": _patient_context(conversation.phone),
@@ -155,7 +165,7 @@ def _parse(content: str) -> _Outcome:
     error = "AI returned an invalid suggested reply."
     try:
         data = json.loads(content)
-    except json.JSONDecodeError:
+    except (ValueError, RecursionError):  # JSONDecodeError, too-long integers, too-deep nesting
         raise AIError(error) from None
     if not isinstance(data, dict):
         raise AIError(error)
