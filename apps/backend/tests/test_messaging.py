@@ -5,7 +5,14 @@ import requests
 import responses
 
 from core import messaging
-from core.messaging import MessagingError, MessagingMaybeSent, MessagingUnavailable, SendResult, SendStatus
+from core.messaging import (
+    MessagingError,
+    MessagingMaybeSent,
+    MessagingSendTimedOut,
+    MessagingUnavailable,
+    SendResult,
+    SendStatus,
+)
 
 URL = "http://messaging.test"
 PHONE = "+5511999999999"
@@ -60,6 +67,13 @@ class TestSendMessage:
 
         with pytest.raises(MessagingUnavailable):
             messaging.send_message(PHONE, "Olá", "reminder-1")
+
+    def test_read_timeout_on_send_may_have_sent_but_stays_retryable(self, mocked):
+        mocked.post(f"{URL}/messages", body=requests.ReadTimeout("read timed out"))
+
+        with pytest.raises(MessagingSendTimedOut) as excinfo:
+            messaging.send_message(PHONE, "Olá", "reminder-1")
+        assert isinstance(excinfo.value, MessagingUnavailable)
 
     @pytest.mark.parametrize(
         ("status", "body"),

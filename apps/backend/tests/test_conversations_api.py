@@ -2,6 +2,8 @@ from datetime import UTC, datetime, timedelta
 from unittest.mock import MagicMock
 
 import pytest
+import requests
+import responses
 from django.utils import timezone
 
 from appointments.models import Appointment
@@ -149,7 +151,9 @@ def test_messages_list_and_send_reply_and_error_mapping(api, monkeypatch):
     mock_send = MagicMock(return_value=SendResult(SendStatus.SENT, message_id="WA_REPLY_1"))
     monkeypatch.setattr(messaging, "send_message", mock_send)
 
-    assert api.post(f"{BASE_URL}{conv.id}/messages/", {"text": "   "}).status_code == 400
+    for bad in ({"text": "   "}, {}):
+        blank = api.post(f"{BASE_URL}{conv.id}/messages/", bad)
+        assert (blank.status_code, blank.json()["code"], bool(blank.json()["detail"])) == (400, "invalid_reply", True)
     created = api.post(f"{BASE_URL}{conv.id}/messages/", {"text": "Confirmado!"})
     assert (created.status_code, created.json()["external_id"], created.json()["from_me"]) == (201, "WA_REPLY_1", True)
     conv.refresh_from_db()
@@ -171,3 +175,12 @@ def test_messages_list_and_send_reply_and_error_mapping(api, monkeypatch):
         mock_send.side_effect = exc
         resp = api.post(f"{BASE_URL}{conv.id}/messages/", {"text": "Oi"})
         assert (resp.status_code, resp.json()["code"], bool(resp.json()["detail"])) == (st, code, True)
+
+
+def test_send_reply_read_timeout_reports_possibly_sent(api):
+    conv = make_conv("6001", awaiting_reply=True)
+    with responses.RequestsMock() as mocked:
+        mocked.post("http://messaging.test/messages", body=requests.ReadTimeout("read timed out"))
+        resp = api.post(f"{BASE_URL}{conv.id}/messages/", {"text": "Oi"})
+    assert (resp.status_code, resp.json()["code"]) == (504, "messaging_timeout")
+    assert not conv.messages.exists()

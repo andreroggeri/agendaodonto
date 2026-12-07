@@ -20,6 +20,7 @@ from .services import ReplyError, ReplyNoWhatsAppError, send_reply
 
 logger = logging.getLogger(__name__)
 
+EMPTY_REPLY_DETAIL = "A mensagem não pode estar vazia."
 TIMEOUT_DETAIL = "O envio demorou demais e pode já ter sido entregue. Verifique antes de tentar novamente."
 REPLY_ERROR_RESPONSES = {
     400: OpenApiResponse(s.ReplyErrorSerializer, description="Invalid reply or conversation without phone."),
@@ -35,12 +36,13 @@ def _reply_error_response(exc: ReplyError | messaging.MessagingError) -> Respons
         return Response({"code": "no_whatsapp", "detail": str(exc)}, status=status.HTTP_422_UNPROCESSABLE_ENTITY)
     if isinstance(exc, ReplyError):
         return Response({"code": "invalid_reply", "detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+    if isinstance(exc, messaging.MessagingMaybeSent | messaging.MessagingSendTimedOut):
+        # Each reply gets a new reference, so a retry after a possible send could deliver it twice.
+        logger.warning("reply messaging timeout: %s", exc)
+        return Response({"code": "messaging_timeout", "detail": TIMEOUT_DETAIL}, status=504)
     if isinstance(exc, messaging.MessagingUnavailable):
         logger.warning("reply messaging unavailable: %s", exc)
         return Response({"code": "messaging_unavailable", "detail": whatsapp.UNAVAILABLE}, status=503)
-    if isinstance(exc, messaging.MessagingMaybeSent):
-        logger.warning("reply messaging timeout: %s", exc)
-        return Response({"code": "messaging_timeout", "detail": TIMEOUT_DETAIL}, status=504)
     logger.error("reply messaging error: %s", exc)
     return Response({"code": "messaging_error", "detail": whatsapp.FAILED}, status=502)
 
@@ -143,7 +145,8 @@ class ConversationViewSet(viewsets.GenericViewSet):
     def send_message(self, request: Request, pk: str | None = None) -> Response:
         conversation = self.get_object()
         body = s.SendMessageSerializer(data=request.data)
-        body.is_valid(raise_exception=True)
+        if not body.is_valid():
+            return _reply_error_response(ReplyError(EMPTY_REPLY_DETAIL))
         text = cast(dict[str, str], body.validated_data)["text"]
         try:
             message = send_reply(conversation, text)
