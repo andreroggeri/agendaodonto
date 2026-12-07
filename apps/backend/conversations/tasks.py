@@ -5,12 +5,13 @@ import logging
 from celery import Task, shared_task
 from celery.exceptions import OperationalError, Reject
 
-from ai.client import AIDisabledError, AIError, AIUnavailableError
+from ai.client import AIDisabledError, AIError, AIPriority, AIUnavailableError
 from ai.tasks import require_live_source, run_ai_task
 from ai.whisper import resolve_whisper_url, transcribe_audio
 from core.messaging import MessagingError, MessagingUnavailable, fetch_audio
 
 from .models import AUDIO_MESSAGE_TYPE, ChatMessage
+from .style_corpus import index_style_pair, is_automated_reminder, latest_exchange_for_reply
 
 logger = logging.getLogger("conversations")
 
@@ -101,3 +102,28 @@ def enqueue_transcription(message_id: int) -> None:
         ChatMessage.objects.filter(pk=message_id, transcript_status=ChatMessage.TranscriptStatus.PENDING).update(
             transcript_status=ChatMessage.TranscriptStatus.FAILED
         )
+
+
+@shared_task(bind=True)
+def index_dentist_reply(self: Task[[int], str | None], message_id: int) -> str | None:
+    """Index a live Dentist reply paired with its preceding Patient burst into StyleExample."""
+    message = ChatMessage.objects.select_related("conversation").filter(pk=message_id).first()
+    if message is None:
+        return "skipped"
+    require_live_source(message.source)
+    if not message.from_me or message.conversation.muted or is_automated_reminder(message):
+        return "skipped"
+    if (pair := latest_exchange_for_reply(message)) is None:
+        return "skipped"
+
+    def work() -> str:
+        try:
+            example = index_style_pair(message.conversation, pair, priority=AIPriority.LOW)
+        except (AIDisabledError, AIUnavailableError):
+            raise
+        except AIError as exc:
+            logger.warning("conversations.style_index_failed message_id=%d error=%s", message.id, type(exc).__name__)
+            return "skipped"
+        return "indexed" if example is not None else "skipped"
+
+    return run_ai_task(self, work)

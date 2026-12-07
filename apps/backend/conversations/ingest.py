@@ -9,7 +9,8 @@ from functools import partial
 from django.db import IntegrityError, transaction
 
 from .models import AUDIO_MESSAGE_TYPE, ChatMessage, Conversation, resolve_phone
-from .tasks import enqueue_transcription
+from .style_corpus import is_automated_reminder
+from .tasks import enqueue_transcription, index_dentist_reply
 
 
 @dataclass(frozen=True)
@@ -33,6 +34,16 @@ def _wants_transcript(conversation: Conversation, msg: ChatMessage | MessageData
         and not msg.from_me
         and msg.type == AUDIO_MESSAGE_TYPE
         and not conversation.muted
+    )
+
+
+def _should_index_reply(conversation: Conversation, msg: ChatMessage) -> bool:
+    return (
+        msg.source == ChatMessage.Source.LIVE
+        and msg.from_me
+        and not conversation.muted
+        and bool(msg.text.strip())
+        and not is_automated_reminder(msg)
     )
 
 
@@ -60,6 +71,8 @@ def upsert_chat_message(conversation: Conversation, data: MessageData) -> tuple[
         )
         if should_transcribe:
             transaction.on_commit(partial(enqueue_transcription, msg.id))
+        if _should_index_reply(conversation, msg):
+            transaction.on_commit(partial(index_dentist_reply.delay, msg.id))
         return msg, True, data.source == ChatMessage.Source.LIVE
 
     first_live = data.source == ChatMessage.Source.LIVE and existing.source == ChatMessage.Source.HISTORY

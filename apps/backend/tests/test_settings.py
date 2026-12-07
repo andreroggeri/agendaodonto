@@ -28,4 +28,5 @@ def test_ai_settings_default_to_disabled(settings):
     assert settings.CELERY_TASK_ROUTES == {
         "ai.*": {"queue": "ai"},
         "conversations.tasks.transcribe_voice_note": {"queue": "ai"},
+        "conversations.tasks.index_dentist_reply": {"queue": "ai"},
     }
