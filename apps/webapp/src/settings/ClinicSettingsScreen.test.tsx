@@ -99,6 +99,44 @@ describe('Configurações', () => {
     expect(patch.mock.calls).toEqual([[{ clinic_faq: '' }], [{ clinic_faq: '' }]])
   })
 
+  it('refreshes cached settings while preserving a dirty field', async () => {
+    const user = userEvent.setup()
+    renderApp('/configuracoes')
+    await screen.findByRole('textbox', { name: 'Informações da clínica' })
+    await user.click(screen.getByRole('link', { name: /WhatsApp/ }))
+    await screen.findByRole('heading', { name: 'WhatsApp' })
+
+    const fresh = { ...SETTINGS, clinic_faq: 'Atendimento também aos sábados.' }
+    let releaseReload!: () => void
+    const reload = new Promise<void>((resolve) => {
+      releaseReload = resolve
+    })
+    const patch = vi.fn()
+    server.use(
+      http.get(SETTINGS_URL, async () => {
+        await reload
+        return HttpResponse.json(fresh)
+      }),
+      http.patch(SETTINGS_URL, async ({ request }) => {
+        patch(await request.json())
+        return HttpResponse.json({ ...fresh, style_profile: '' })
+      }),
+    )
+
+    await user.click(screen.getByRole('link', { name: 'Configurações' }))
+    const faq = await screen.findByRole('textbox', { name: 'Informações da clínica' })
+    const style = screen.getByRole('textbox', { name: 'Estilo de resposta' })
+    expect(faq).toHaveValue(SETTINGS.clinic_faq)
+    await user.clear(style)
+    releaseReload()
+
+    expect(await screen.findByDisplayValue(fresh.clinic_faq)).toBe(faq)
+    expect(style).toHaveValue('')
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+    expect(await screen.findByText('Configurações salvas.')).toBeInTheDocument()
+    expect(patch).toHaveBeenCalledExactlyOnceWith({ style_profile: '' })
+  })
+
   it('lets the dentist retry when the editors cannot load', async () => {
     server.use(http.get(SETTINGS_URL, () => new HttpResponse(null, { status: 403 }), { once: true }))
 

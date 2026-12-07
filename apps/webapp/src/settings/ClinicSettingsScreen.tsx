@@ -1,7 +1,7 @@
 import { Box, Button, Group, Paper, Skeleton, Stack, Text, Textarea, Title } from '@mantine/core'
 import { useForm } from '@mantine/form'
 import { useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import {
   getApiSettingsClinicRetrieveQueryKey,
   useApiSettingsClinicPartialUpdate,
@@ -49,6 +49,21 @@ function ClinicSettingsForm({ settings }: { settings: ClinicSettings }) {
   const update = useApiSettingsClinicPartialUpdate()
   const form = useForm({ initialValues: editableValues(settings) })
   const [saved, setSaved] = useState(false)
+  const lastSettings = useRef(settings)
+
+  useLayoutEffect(() => {
+    if (lastSettings.current === settings) return
+    lastSettings.current = settings
+
+    const current = form.getValues()
+    const next = editableValues(settings)
+    const clinic_faq = form.isDirty('clinic_faq') ? current.clinic_faq : next.clinic_faq
+    const style_profile = form.isDirty('style_profile') ? current.style_profile : next.style_profile
+    // Replace the baseline before applying draft values so only unsaved edits stay dirty.
+    form.resetDirty(next)
+    form.setValues({ clinic_faq, style_profile })
+  }, [form, settings])
+
   const { onSubmit, formError } = useApiSubmit(form, async (values) => {
     if (!form.isDirty()) return
 
@@ -59,7 +74,9 @@ function ClinicSettingsForm({ settings }: { settings: ClinicSettings }) {
 
     const response = await update.mutateAsync({ data })
     const next = editableValues(response)
-    queryClient.setQueryData(getApiSettingsClinicRetrieveQueryKey(), response)
+    const queryKey = getApiSettingsClinicRetrieveQueryKey()
+    await queryClient.cancelQueries({ queryKey })
+    queryClient.setQueryData(queryKey, response)
     form.setValues(next)
     form.resetDirty(next)
     setSaved(true)
