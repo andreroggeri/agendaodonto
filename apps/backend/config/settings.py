@@ -43,6 +43,7 @@ AI_MODEL_REPLIES = os.environ.get("AI_MODEL_REPLIES", "").strip()
 AI_MODEL_EXTRACTION = os.environ.get("AI_MODEL_EXTRACTION", "").strip()
 AI_MODEL_VISION = os.environ.get("AI_MODEL_VISION", "").strip()
 AI_MODEL_ASSISTANT = os.environ.get("AI_MODEL_ASSISTANT", "").strip()
+AI_MODEL_EMBEDDINGS = os.environ.get("AI_MODEL_EMBEDDINGS", "").strip()
 AI_MODEL_WHISPER = os.environ.get("AI_MODEL_WHISPER", "whisper-1").strip() or "whisper-1"
 
 WEBAPP_ORIGIN = os.environ.get("WEBAPP_ORIGIN", "")

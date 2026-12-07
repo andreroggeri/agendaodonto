@@ -35,6 +35,8 @@ postgres:
   inheritedLabels: {}
   app:
     size: 2Gi
+    # pgvector-enabled Postgres image for StyleExample embeddings. Override to pin a specific tag.
+    imageName: ghcr.io/tensorchord/cloudnative-pgvector:16
   messaging:
     size: 1Gi
   resources:
@@ -125,6 +127,7 @@ ai:
     extraction: ""
     vision: ""
     assistant: ""
+    embeddings: ""
   # Namespace hosting the internal AI service (allowed by NetworkPolicy only for backend pods).
   namespace: ai
   networkPolicy:

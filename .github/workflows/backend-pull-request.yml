@@ -43,7 +43,7 @@ jobs:
         working-directory: apps/backend
     services:
       postgres:
-        image: postgres:16
+        image: pgvector/pgvector:pg16
         env:
           POSTGRES_DB: agendaodonto
           POSTGRES_USER: agendaodonto

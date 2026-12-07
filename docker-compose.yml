@@ -24,6 +24,7 @@ x-backend: &backend
     AI_MODEL_EXTRACTION: ${AI_MODEL_EXTRACTION:-}
     AI_MODEL_VISION: ${AI_MODEL_VISION:-}
     AI_MODEL_ASSISTANT: ${AI_MODEL_ASSISTANT:-}
+    AI_MODEL_EMBEDDINGS: ${AI_MODEL_EMBEDDINGS:-}
   volumes:
     - ./apps/backend:/app
   depends_on:
@@ -34,7 +35,7 @@ x-backend: &backend
 
 services:
   postgres:
-    image: postgres:16
+    image: pgvector/pgvector:pg16
     environment:
       POSTGRES_DB: agendaodonto
       POSTGRES_USER: agendaodonto
