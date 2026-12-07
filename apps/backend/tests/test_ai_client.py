@@ -1,4 +1,6 @@
 import logging
+from json import JSONDecodeError
+from traceback import format_exception
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -106,3 +108,32 @@ def test_empty_completion_raises_ai_error(ai_configured, monkeypatch):
         with pytest.raises(AIError) as excinfo:
             ai_client.chat_completion(slot=ModelSlot.REPLIES, messages=MSG, priority=AIPriority.HIGH)
         assert not isinstance(excinfo.value, AIUnavailableError)
+
+
+@pytest.mark.parametrize(
+    ("response", "error"),
+    [
+        pytest.param(f"<html>{SECRET_REPLY}</html>", None, id="proxy-html"),
+        pytest.param(SimpleNamespace(choices={"error": SECRET_REPLY}), None, id="invalid-choices"),
+        pytest.param(
+            SimpleNamespace(
+                choices=[SimpleNamespace(message=SimpleNamespace(content={"error": SECRET_REPLY}))],
+                model="qwen-test",
+                usage=None,
+            ),
+            None,
+            id="invalid-content",
+        ),
+        pytest.param(None, JSONDecodeError(SECRET_REPLY, SECRET_REPLY, 0), id="invalid-json"),
+    ],
+)
+def test_malformed_completion_raises_metadata_only_ai_error(ai_configured, monkeypatch, caplog, response, error):
+    _patch_openai(monkeypatch, return_value=response, side_effect=error)
+
+    with pytest.raises(AIError, match="AI returned a malformed response") as excinfo:
+        ai_client.chat_completion(slot=ModelSlot.REPLIES, messages=MSG, priority=AIPriority.HIGH)
+
+    assert type(excinfo.value) is AIError
+    assert "error_code=malformed_response" in caplog.text
+    assert SECRET_REPLY not in caplog.text
+    assert SECRET_REPLY not in "".join(format_exception(excinfo.value))
