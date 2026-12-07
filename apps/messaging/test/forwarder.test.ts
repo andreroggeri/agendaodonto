@@ -115,4 +115,16 @@ describe('HttpMessageForwarder', () => {
     expect(logs).not.toContain('João Paciente');
     spies.forEach((s) => s.mockRestore());
   });
+
+  it.each([
+    [200, 1],
+    [500, 0],
+  ])('cancels an unused HTTP %s response body', async (status, forwarded) => {
+    const cancel = vi.fn<() => Promise<void>>().mockRejectedValue(new Error('response stream aborted'));
+    const response = new Response(new ReadableStream({ cancel }), { status });
+    const { forwarder } = setup({ respond: () => response });
+
+    expect(await forwarder.forward([msg()], 'live')).toBe(forwarded);
+    expect(cancel).toHaveBeenCalledOnce();
+  });
 });
