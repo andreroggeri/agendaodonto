@@ -148,10 +148,13 @@ def index_style_pair(
     vec = create_embedding(p_burst, priority=priority).embedding
     defaults = {"patient_burst": p_burst, "dentist_reply": d_reply, "timestamp": pair.timestamp, "embedding": vec}
     if pair.source_message_id:
-        example, _ = StyleExample.objects.update_or_create(
-            conversation=conversation, source_message_id=pair.source_message_id, defaults=defaults
-        )
-        return example
+        key = {"conversation": conversation, "source_message_id": pair.source_message_id}
+        # Conditional write: an older snapshot (e.g. a bootstrap that read the chat before a later
+        # Dentist reply arrived) must never replace a newer exchange stored by live indexing.
+        if StyleExample.objects.filter(**key, timestamp__lte=pair.timestamp).update(**defaults):
+            return StyleExample.objects.get(**key)
+        example, created = StyleExample.objects.get_or_create(**key, defaults=defaults)
+        return example if created else None
     return StyleExample.objects.create(conversation=conversation, source_message_id="", **defaults)
 
 

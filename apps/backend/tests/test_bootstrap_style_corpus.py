@@ -1,7 +1,9 @@
 from datetime import UTC, datetime, timedelta
 from io import StringIO
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
+import openai
 import pytest
 from django.core.management import call_command
 from django.core.management.base import CommandError
@@ -148,3 +150,26 @@ def test_bootstrap_handles_ai_disabled_and_partial_errors(monkeypatch):
     with pytest.raises(CommandError, match="No replies model"):
         call_command("bootstrap_style_corpus")
     assert StyleExample.objects.count() == 1
+
+
+def test_bootstrap_never_overwrites_newer_live_exchange(settings, monkeypatch):
+    settings.AI_BASE_URL, settings.AI_API_KEY, settings.AI_MODEL_EMBEDDINGS = "http://ai.internal/v1", "k", "embed"
+    active, _ = _seed_sample_chats()
+    newer = "Bom dia! A limpeza fica R$ 250 e aceitamos Pix.\nTambém parcelamos."
+
+    def live_indexing_wins_race(**_: object) -> SimpleNamespace:
+        # A later Dentist reply is indexed live while the bootstrap's (older) snapshot is embedding.
+        StyleExample.objects.update_or_create(
+            conversation=active,
+            source_message_id="D1",
+            defaults={"patient_burst": "x", "dentist_reply": newer, "timestamp": T0 + timedelta(minutes=5)},
+        )
+        return SimpleNamespace(data=[SimpleNamespace(embedding=VEC.embedding)], model="embed", usage=None)
+
+    sdk_client = MagicMock(embeddings=SimpleNamespace(create=live_indexing_wins_race))
+    sdk_client.__enter__.return_value = sdk_client
+    monkeypatch.setattr(openai, "OpenAI", MagicMock(return_value=sdk_client))
+    out = StringIO()
+    call_command("bootstrap_style_corpus", "--skip-profile", stdout=out)
+    assert "indexed=1 skipped=1" in out.getvalue()
+    assert StyleExample.objects.get(source_message_id="D1").dentist_reply == newer
