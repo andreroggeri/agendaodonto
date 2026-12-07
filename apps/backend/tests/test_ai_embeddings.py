@@ -87,6 +87,7 @@ def test_create_embedding_happy_path_and_metadata_only_log(
     kw = create.call_args.kwargs
     assert kw["model"] == EMBED_MODEL
     assert kw["input"] == SECRET_TEXT
+    assert kw["encoding_format"] == "float"
     assert kw["extra_headers"] == {"X-Priority": priority.value}
     assert (kw["timeout"].connect, kw["timeout"].read) == (4.0, expected_read)
     assert isinstance(result, AIEmbeddingResult)

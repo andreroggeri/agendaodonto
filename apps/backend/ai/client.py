@@ -267,6 +267,7 @@ def create_embedding(
             response = client.embeddings.create(
                 model=model,
                 input=text,
+                encoding_format="float",
                 extra_headers={"X-Priority": priority.value},
                 timeout=effective_timeout,
             )
