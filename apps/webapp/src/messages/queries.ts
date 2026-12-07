@@ -1,6 +1,7 @@
 import {
   useApiConversationsList,
   useApiConversationsMessagesList,
+  useApiConversationsRetrieve,
   useApiConversationsSummary,
 } from '../api/generated/endpoints'
 import type { ApiConversationsListFilter } from '../api/generated/model'
@@ -18,6 +19,10 @@ export const useConversations = (args: { filter?: ApiConversationsListFilter; se
     },
     { query: POLL },
   )
+
+// One conversation by id, whatever the list filter. Muted ones too, for deep links.
+export const useConversation = (id: number | null, enabled: boolean) =>
+  useApiConversationsRetrieve(id ?? 0, { query: { enabled: enabled && id !== null, ...POLL } })
 
 export const useConversationMessages = (id: number | null) =>
   useApiConversationsMessagesList(id ?? 0, { query: { enabled: id !== null, ...POLL } })

@@ -6,7 +6,7 @@ import { formatTime, sameDay } from '../agenda/appointments'
 import type { ApiConversationsListFilter, Conversation, ConversationLastMessage } from '../api/generated/model'
 import { iconSize, media } from '../tokens'
 import { ConversationThread, conversationTitle, mediaPlaceholder, StatusNote } from './ConversationThread'
-import { useConversations } from './queries'
+import { useConversation, useConversations } from './queries'
 import classes from './Messages.module.css'
 
 const FILTERS = [
@@ -21,10 +21,6 @@ function listTime(iso: string | null) {
   if (!iso) return ''
   const d = new Date(iso)
   return sameDay(d, new Date()) ? formatTime(d) : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
-}
-
-function resolveActive(list: readonly Conversation[], id: number | null, autoOpen: boolean, phone: boolean) {
-  return (id !== null ? list.find((c) => c.id === id) : undefined) ?? (phone && !autoOpen ? null : (list[0] ?? null))
 }
 
 export function MessagesScreen(p: { initialPatientId?: number; initialConversationId?: number }) {
@@ -42,7 +38,16 @@ export function MessagesScreen(p: { initialPatientId?: number; initialConversati
 
   const listQuery = useConversations({ filter: query.filter, search: debouncedSearch, patientId: query.patientId })
   const conversations = listQuery.data ?? []
-  const active = resolveActive(conversations, selection.id, selection.autoOpen, phone)
+  // Save the automatic pick, so a poll that reorders the list does not switch threads.
+  const autoPick = selection.id === null && (!phone || selection.autoOpen) ? conversations[0] : undefined
+  if (autoPick) setSelection({ id: autoPick.id, autoOpen: false })
+
+  // The open thread does not depend on the list filter: fetch it when the list does not have it.
+  const listed = selection.id !== null ? conversations.find((c) => c.id === selection.id) : undefined
+  const [lastListed, setLastListed] = useState<Conversation | null>(null)
+  if (listed && listed !== lastListed) setLastListed(listed)
+  const fetched = useConversation(selection.id, listQuery.isSuccess && !listed)
+  const active = listed ?? fetched.data ?? (lastListed?.id === selection.id ? lastListed : null)
 
   if (phone && active) {
     return <ConversationThread conversation={active} onBack={() => setSelection({ id: null, autoOpen: false })} phone />

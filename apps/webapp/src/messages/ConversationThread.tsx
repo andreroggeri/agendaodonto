@@ -1,6 +1,6 @@
 import { Badge, Button, Group, Paper, Stack, Title } from '@mantine/core'
 import { ArrowLeft, Mic } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { type UIEvent, useEffect, useRef } from 'react'
 import { formatTime } from '../agenda/appointments'
 import type { ChatMessage, Conversation } from '../api/generated/model'
 import { formatPhone } from '../patients/phone'
@@ -15,6 +15,8 @@ const MEDIA: Record<string, string> = {
   videoMessage: '🎬 Vídeo — ver no WhatsApp',
 }
 
+const NEAR_BOTTOM_PX = 80
+
 export const mediaPlaceholder = (type: string) => MEDIA[type] ?? '📎 Mídia — ver no WhatsApp'
 
 export const conversationTitle = (c: Conversation) =>
@@ -22,13 +24,20 @@ export const conversationTitle = (c: Conversation) =>
 
 export function ConversationThread(p: { conversation: Conversation; onBack?: () => void; phone: boolean }) {
   const endRef = useRef<HTMLDivElement>(null)
+  // Follow new messages only while the reader is at the bottom; reset when another thread opens.
+  const follow = useRef({ id: p.conversation.id, atBottom: true })
   const messagesQuery = useConversationMessages(p.conversation.id)
   const messages = messagesQuery.data ?? []
 
   const { isError, isLoading } = messagesQuery
   useEffect(() => {
-    endRef.current?.scrollIntoView?.({ block: 'end' })
+    if (follow.current.id !== p.conversation.id) follow.current = { id: p.conversation.id, atBottom: true }
+    if (follow.current.atBottom) endRef.current?.scrollIntoView?.({ block: 'end' })
   }, [p.conversation.id, messages.length])
+  const trackBottom = (e: UIEvent<HTMLDivElement>) => {
+    const el = e.currentTarget
+    follow.current.atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_BOTTOM_PX
+  }
 
   return (
     <Paper component="section" className={classes.panel} aria-label="Conversa">
@@ -40,7 +49,7 @@ export function ConversationThread(p: { conversation: Conversation; onBack?: () 
         )}
         <Title order={3}>{conversationTitle(p.conversation)}</Title>
       </Group>
-      <div className={classes.messages}>
+      <div className={classes.messages} onScroll={trackBottom}>
         <StatusNote isError={isError} isLoading={isLoading} empty={messages.length === 0} noun="mensagens" />
         {messages.map((m) => (
           <article key={m.id} className={classes.bubble} data-from-me={m.from_me || undefined}>
