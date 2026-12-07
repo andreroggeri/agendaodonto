@@ -126,7 +126,7 @@ function PatientRow({ patient, onEdit }: { patient: Patient; onEdit: () => void 
           search={{ patientId: patient.id }}
           className={classes.messageLink}
           aria-label={`Abrir conversa de ${patient.name}`}
-          title="Mensagens"
+          title="Abrir conversa"
         >
           <MessageCircle size={iconSize.md} aria-hidden />
         </Link>

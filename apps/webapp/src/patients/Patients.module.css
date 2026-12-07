@@ -69,7 +69,7 @@
   min-width: var(--ao-touch-target);
   min-height: var(--ao-touch-target);
   margin-right: var(--ao-space-sm);
-  border-radius: var(--ao-radius-sm);
+  border-radius: var(--ao-radius-pill);
   color: var(--ao-text-muted);
   text-decoration: none;
 }

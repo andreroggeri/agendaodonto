@@ -110,7 +110,7 @@
   align-items: center;
   justify-content: center;
   padding: var(--ao-space-xs);
-  border-radius: var(--ao-radius-sm);
+  border-radius: var(--ao-radius-pill);
   color: var(--ao-text-muted);
   text-decoration: none;
 }
