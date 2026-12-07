@@ -102,6 +102,41 @@ def test_bootstrap_preserves_human_edited_profile_unless_forced(monkeypatch):
     assert (cfg.style_profile, cfg.style_profile_edited_by_user) == (DRAFT.content, False)
 
 
+def test_bootstrap_keeps_profile_edited_while_drafting(monkeypatch):
+    _seed_sample_chats()
+    monkeypatch.setattr(style_corpus, "create_embedding", MagicMock(return_value=VEC))
+
+    def dentist_edits_during_draft(**_: object) -> AICompletionResult:
+        ClinicSettings.objects.filter(pk=1).update(style_profile="Editado agora.", style_profile_edited_by_user=True)
+        return DRAFT
+
+    monkeypatch.setattr(ai_client, "chat_completion", dentist_edits_during_draft)
+    ClinicSettings.load()
+    out = StringIO()
+    call_command("bootstrap_style_corpus", stdout=out)
+    assert "profile_status=preserved" in out.getvalue()
+    cfg = ClinicSettings.load()
+    assert (cfg.style_profile, cfg.style_profile_edited_by_user) == ("Editado agora.", True)
+
+
+def test_bootstrap_replaces_superseded_partial_example(monkeypatch):
+    active, _ = _seed_sample_chats()
+    StyleExample.objects.create(
+        conversation=active,
+        source_message_id="D1",
+        patient_burst="Oi doutora, qual o valor da limpeza?",
+        dentist_reply="Bom dia!",
+        timestamp=T0,
+    )
+    monkeypatch.setattr(style_corpus, "create_embedding", MagicMock(return_value=VEC))
+    out = StringIO()
+    call_command("bootstrap_style_corpus", "--skip-profile", stdout=out)
+    assert "pairs_found=2 indexed=2 skipped=0" in out.getvalue()
+    assert StyleExample.objects.count() == 2
+    ex = StyleExample.objects.get(source_message_id="D1")
+    assert ex.dentist_reply == "Bom dia! A limpeza fica R$ 250 e aceitamos Pix."
+
+
 def test_bootstrap_handles_ai_disabled_and_partial_errors(monkeypatch):
     _seed_sample_chats()
     monkeypatch.setattr(style_corpus, "create_embedding", MagicMock(side_effect=AIDisabledError("AI is disabled.")))

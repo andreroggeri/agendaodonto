@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import TypedDict, Unpack
 
 from django.core.management.base import BaseCommand, CommandError, CommandParser
+from django.utils import timezone
 from openai.types.chat import ChatCompletionMessageParam
 
 from ai import client as ai_client
@@ -38,16 +39,20 @@ class BootstrapStats:
     failed: int = 0
 
 
-def _existing_source_ids(conv: Conversation, *, reindex: bool) -> set[str]:
+def _existing_exchanges(conv: Conversation, *, reindex: bool) -> dict[str, tuple[str, str]]:
+    """Map each indexed exchange's source id to its stored (patient_burst, dentist_reply)."""
     if reindex:
-        return set()
+        return {}
     qs = StyleExample.objects.filter(conversation=conv).exclude(source_message_id="")
-    return set(qs.values_list("source_message_id", flat=True))
+    return {sid: (p, d) for sid, p, d in qs.values_list("source_message_id", "patient_burst", "dentist_reply")}
 
 
-def _index_pair(
-    conv: Conversation, pair: style_corpus.StylePair, stats: BootstrapStats, existing_ids: set[str]
-) -> None:
+def _is_unchanged(pair: style_corpus.StylePair, existing: dict[str, tuple[str, str]]) -> bool:
+    stored = existing.get(pair.source_message_id) if pair.source_message_id else None
+    return stored == (pair.patient_burst.strip(), pair.dentist_reply.strip())
+
+
+def _index_pair(conv: Conversation, pair: style_corpus.StylePair, stats: BootstrapStats) -> None:
     try:
         example = style_corpus.index_style_pair(conv, pair, priority=AIPriority.LOW)
     except AIDisabledError:
@@ -59,21 +64,19 @@ def _index_pair(
         stats.skipped += 1
         return
     stats.indexed += 1
-    if pair.source_message_id:
-        existing_ids.add(pair.source_message_id)
 
 
 def _index_conversation(conv: Conversation, stats: BootstrapStats, *, reindex: bool, limit: int | None) -> bool:
     pairs = style_corpus.extract_exchanges(list(conv.messages.order_by("timestamp", "id")))
     stats.pairs_found += len(pairs)
-    existing_ids = _existing_source_ids(conv, reindex=reindex)
+    existing = _existing_exchanges(conv, reindex=reindex)
     for pair in pairs:
-        if pair.source_message_id and pair.source_message_id in existing_ids:
+        if _is_unchanged(pair, existing):
             stats.skipped += 1
             continue
         if limit is not None and stats.indexed >= limit:
             return True
-        _index_pair(conv, pair, stats, existing_ids)
+        _index_pair(conv, pair, stats)
     return False
 
 
@@ -119,9 +122,12 @@ def _generate_style_profile(*, force_profile: bool) -> str:
         return "failed"
     if not (draft := result.content.strip()):
         return "failed"
-    settings_obj.style_profile, settings_obj.style_profile_edited_by_user = draft, False
-    settings_obj.save(update_fields=["style_profile", "style_profile_edited_by_user", "updated_at"])
-    return "generated"
+    target = ClinicSettings.objects.filter(pk=settings_obj.pk)
+    if not force_profile:
+        # The Dentist may have saved a profile while the draft was generating: never overwrite it.
+        target = target.filter(style_profile_edited_by_user=False)
+    updated = target.update(style_profile=draft, style_profile_edited_by_user=False, updated_at=timezone.now())
+    return "generated" if updated else "preserved"
 
 
 class Command(BaseCommand):
