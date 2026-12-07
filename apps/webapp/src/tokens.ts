@@ -109,7 +109,7 @@ export const layout = {
   touchTarget: 44,
   avatar: 44, // Patient initials in the Patient list
   // Reading width of narrow screens (see DESIGN.md, Layout).
-  pageWidth: { dentalPlans: 560, patients: 760, reminders: 860, whatsapp: 460 },
+  pageWidth: { dentalPlans: 560, patients: 760, reminders: 860, whatsapp: 460, settings: 760 },
   agendaList: 420, // today's Appointments beside the week calendar
   messagesList: 340, // conversation list beside the active thread
   agendaTime: 56, // time column of an Appointment card

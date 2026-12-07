@@ -23,12 +23,14 @@
 }
 
 .shell[data-phone] .headerInner {
+  gap: var(--ao-space-md);
   height: var(--ao-header-height-phone);
   padding: 0 var(--ao-space-md);
 }
 
 .wordmark {
-  flex-shrink: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-family: var(--ao-font-heading);
   font-size: var(--ao-fs-title-sm);
   font-weight: var(--ao-fw-medium);
@@ -42,7 +44,7 @@
 
 .topNav {
   display: flex;
-  flex: 1;
+  flex: 1 0 auto;
   align-items: center;
   gap: var(--ao-space-xs);
 }
@@ -74,15 +76,32 @@
   color: var(--ao-primary-text);
 }
 
-/* WhatsApp sits at the right of the header and is selected with a wash, not a filled pill. */
-.navItem[data-end] {
+.headerActions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--ao-space-xs);
   margin-left: auto;
+}
+
+.headerActions .navItem {
   color: var(--ao-text-muted);
 }
 
-.navItem[data-end][aria-current='page'] {
+.headerActions .navItem[aria-current='page'] {
   background: var(--ao-primary-soft);
   color: var(--ao-primary-text);
+}
+
+.settingsLink {
+  justify-content: center;
+  width: var(--ao-touch-target);
+  height: var(--ao-touch-target);
+  padding: 0;
+}
+
+.shell[data-phone] .headerActions .navItem {
+  min-height: var(--ao-touch-target);
 }
 
 .whatsappDot {
@@ -101,7 +120,8 @@
 }
 
 .user {
-  flex-shrink: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: var(--ao-fs-sm);
   color: var(--ao-text-muted);
   white-space: nowrap;
