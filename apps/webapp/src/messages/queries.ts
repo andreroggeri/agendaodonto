@@ -53,12 +53,13 @@ export function useToggleMute() {
   })
 }
 
-export function useSendReply(conversationId: number) {
+export function useSendReply() {
   const qc = useQueryClient()
   return useApiConversationsMessagesCreate({
     mutation: {
-      onSuccess: () => {
-        void qc.invalidateQueries({ queryKey: getApiConversationsMessagesListQueryKey(conversationId) })
+      onSuccess: (_data, vars) => {
+        void qc.invalidateQueries({ queryKey: getApiConversationsMessagesListQueryKey(vars.id) })
+        void qc.invalidateQueries({ queryKey: getApiConversationsRetrieveQueryKey(vars.id) })
         void qc.invalidateQueries({ queryKey: getApiConversationsListQueryKey() })
         void qc.invalidateQueries({ queryKey: getApiConversationsSummaryQueryKey() })
       },
@@ -66,12 +67,12 @@ export function useSendReply(conversationId: number) {
   })
 }
 
-export function useRetryTranscription(conversationId: number) {
+export function useRetryTranscription() {
   const qc = useQueryClient()
   return useApiConversationsMessagesTranscribe({
     mutation: {
-      onSuccess: () => {
-        void qc.invalidateQueries({ queryKey: getApiConversationsMessagesListQueryKey(conversationId) })
+      onSuccess: (_data, vars) => {
+        void qc.invalidateQueries({ queryKey: getApiConversationsMessagesListQueryKey(vars.id) })
       },
     },
   })

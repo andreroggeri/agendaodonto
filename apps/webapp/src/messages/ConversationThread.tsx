@@ -10,7 +10,6 @@ import type {
   ConversationAppointment,
   ConversationPatient,
   ReplyError,
-  ReplyErrorCodeEnum,
 } from '../api/generated/model'
 import { formatPhone } from '../patients/phone'
 import { iconSize } from '../tokens'
@@ -26,14 +25,6 @@ const MEDIA: Record<string, string> = {
 
 const NEAR_BOTTOM_PX = 80
 
-const REPLY_ERRORS: Record<ReplyErrorCodeEnum, string> = {
-  no_whatsapp: 'Este número não tem WhatsApp.',
-  messaging_unavailable: 'WhatsApp desconectado. Reconecte na aba WhatsApp para enviar.',
-  messaging_timeout: 'O envio demorou demais. Tente novamente.',
-  invalid_reply: 'Digite uma mensagem válida para enviar.',
-  messaging_error: 'Não foi possível enviar pelo WhatsApp. Tente novamente.',
-}
-
 export const mediaPlaceholder = (type: string) => MEDIA[type] ?? '📎 Mídia — ver no WhatsApp'
 
 export const conversationTitle = (c: Conversation) =>
@@ -45,12 +36,8 @@ function formatShortDateTime(iso: string) {
 }
 
 function replyErrorMessage(error: unknown) {
-  if (error instanceof ApiError && error.data && typeof error.data === 'object') {
-    const data = error.data as Partial<ReplyError>
-    if (data.code && data.code in REPLY_ERRORS) return REPLY_ERRORS[data.code]
-    if (typeof data.detail === 'string' && data.detail) return data.detail
-  }
-  return 'Não foi possível enviar a mensagem. Tente novamente.'
+  const detail = error instanceof ApiError ? (error.data as Partial<ReplyError> | undefined)?.detail : undefined
+  return typeof detail === 'string' && detail ? detail : 'Não foi possível enviar a mensagem. Tente novamente.'
 }
 
 export function ConversationThread(p: {
@@ -64,10 +51,16 @@ export function ConversationThread(p: {
   const follow = useRef({ id: p.conversation.id, atBottom: true })
   const messagesQuery = useConversationMessages(p.conversation.id)
   const toggleMute = useToggleMute()
-  const retry = useRetryTranscription(p.conversation.id)
+  const retry = useRetryTranscription()
+  const { reset: resetMute } = toggleMute
+  const { reset: resetRetry } = retry
   const messages = messagesQuery.data ?? []
 
   const { isError, isLoading } = messagesQuery
+  useEffect(() => {
+    resetMute()
+    resetRetry()
+  }, [p.conversation.id, resetMute, resetRetry])
   useEffect(() => {
     if (follow.current.id !== p.conversation.id) follow.current = { id: p.conversation.id, atBottom: true }
     if (follow.current.atBottom) endRef.current?.scrollIntoView?.({ block: 'end' })
@@ -102,6 +95,11 @@ export function ConversationThread(p: {
           </Button>
         </Group>
         {conversation.patients.length > 0 && <PatientContextStrip patients={conversation.patients} />}
+        {toggleMute.isError && (
+          <p role="alert" className={classes.error}>
+            Não foi possível atualizar a conversa. Tente novamente.
+          </p>
+        )}
       </header>
 
       <div className={classes.messages} onScroll={trackBottom}>
@@ -126,6 +124,11 @@ export function ConversationThread(p: {
             </Group>
           </article>
         ))}
+        {retry.isError && (
+          <p role="alert" className={classes.error}>
+            Não foi possível transcrever o áudio. Tente novamente.
+          </p>
+        )}
         <div ref={endRef} />
       </div>
 
@@ -167,7 +170,7 @@ function AppointmentSummary({ label, appointment }: { label: string; appointment
 
 function ReplyComposer({ conversation }: { conversation: Conversation }) {
   const [draft, setDraft] = useState('')
-  const sendReply = useSendReply(conversation.id)
+  const sendReply = useSendReply()
   const canSend = Boolean(conversation.phone && draft.trim() && !sendReply.isPending)
 
   function submit() {
