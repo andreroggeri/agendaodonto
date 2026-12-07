@@ -25,8 +25,8 @@ export interface WhatsApp {
   lookup: (phone: string) => Promise<string | null>;
   /** Sends a text message and returns the WhatsApp message id. */
   sendText: (jid: string, text: string, options?: SendTextOptions) => Promise<string>;
-  /** Downloads a stored live voice-note audio message into memory. */
-  downloadAudio: (rawMessage: unknown) => Promise<AudioDownload>;
+  /** Downloads a stored live voice-note audio message into memory. Aborting `signal` stops the transfer. */
+  downloadAudio: (rawMessage: unknown, signal?: AbortSignal) => Promise<AudioDownload>;
   /** Unpairs the device, clears the session and starts a new pairing. */
   logout: () => Promise<void>;
 }

@@ -34,6 +34,13 @@ describe('rehydrateAudioMessage', () => {
     expect(Buffer.from(audio.mediaKey!)).toEqual(Buffer.from([9]));
   });
 
+  it('rejects a stored directPath that could change the download host', () => {
+    const raw = (directPath: unknown) => ({ message: { audioMessage: { directPath } } });
+    expect(rehydrateAudioMessage(raw('/v/t62/audio.enc')).message!.audioMessage!.directPath).toBe('/v/t62/audio.enc');
+    expect(() => rehydrateAudioMessage(raw('@attacker.example/x'))).toThrow('directPath');
+    expect(() => rehydrateAudioMessage(raw(42))).toThrow('directPath');
+  });
+
   it('throws when raw payload does not contain an audioMessage', () => {
     expect(() => rehydrateAudioMessage(null)).toThrow('not an object');
     expect(() => rehydrateAudioMessage({ key: { id: 'X' } })).toThrow('no message payload');

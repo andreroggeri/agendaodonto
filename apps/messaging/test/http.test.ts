@@ -429,8 +429,13 @@ describe('POST /messages/audio', () => {
     whatsapp.audioError = null;
 
     const pending = deferred<{ buffer: Buffer; mimetype: string }>();
-    whatsapp.downloadAudio = async () => await pending.promise;
+    let signal: AbortSignal | undefined;
+    whatsapp.downloadAudio = async (_raw, s) => {
+      signal = s;
+      return await pending.promise;
+    };
     expect(await callAudio({ remoteJid: JID, id: 'AUDIO_1' })).toEqual({ status: 504, body: { error: 'timeout' } });
+    expect(signal?.aborted).toBe(true);
     pending.reject(new Error('late rejection after timeout'));
   });
 });

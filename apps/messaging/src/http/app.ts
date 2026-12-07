@@ -178,9 +178,10 @@ async function fetchLiveAudio(
   }
   if (whatsapp.status().state !== 'connected') return { ok: false, status: 503, error: 'not_connected' };
   try {
-    const download = whatsapp.downloadAudio(stored.raw);
+    const abort = new AbortController();
+    const download = whatsapp.downloadAudio(stored.raw, abort.signal);
     void download.catch(() => undefined);
-    return { ok: true, ...(await withTimeout(download, timeoutMs)) };
+    return { ok: true, ...(await withTimeout(download, timeoutMs, () => abort.abort())) };
   } catch (err) {
     if (err instanceof TimeoutError) {
       logger.error('Audio download timed out', { ...key, timeoutMs });
