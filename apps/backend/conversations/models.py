@@ -75,6 +75,7 @@ class ChatMessage(models.Model):
         HISTORY = "history", "Histórico"
 
     class TranscriptStatus(models.TextChoices):
+        NONE = "", "Sem transcrição"
         PENDING = "pending", "Transcrevendo"
         DONE = "done", "Transcrito"
         FAILED = "failed", "Falhou"

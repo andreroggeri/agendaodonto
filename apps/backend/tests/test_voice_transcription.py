@@ -6,6 +6,7 @@ from unittest.mock import MagicMock
 import pytest
 import requests
 import responses
+from celery.exceptions import OperationalError
 
 from ai import whisper
 from ai.client import AIDisabledError, AIError, AIUnavailableError
@@ -216,6 +217,11 @@ def test_retry_endpoint_and_skip_reconciliation(
     with django_capture_on_commit_callbacks(execute=True):
         ok = api.post(url, {})
     assert (ok.status_code, ok.json()["transcript_status"], queued) == (202, "pending", [live_audio.id])
+    with django_capture_on_commit_callbacks(execute=True):
+        again = api.post(url, {})
+    assert (again.status_code, again.json()["transcript_status"], queued) == (202, "pending", [live_audio.id])
+    outgoing = _make_audio(conv, "AUD_OUT", from_me=True, transcript_status=ChatMessage.TranscriptStatus.FAILED)
+    assert api.post(f"{CONV_URL}{conv.id}/messages/{outgoing.id}/transcribe/", {}).status_code == 400
     for c_id, m in ((conv.id, hist_audio), (conv.id, text_msg), (conv.id, done_audio), (muted.id, muted_audio)):
         assert api.post(f"{CONV_URL}{c_id}/messages/{m.id}/transcribe/", {}).status_code == 400
     assert api.post(f"{CONV_URL}{conv.id}/messages/{muted_audio.id}/transcribe/", {}).status_code == 404
@@ -225,3 +231,37 @@ def test_retry_endpoint_and_skip_reconciliation(
     done_audio.refresh_from_db()
     muted_audio.refresh_from_db()
     assert (done_audio.transcript_status, muted_audio.transcript_status) == (ChatMessage.TranscriptStatus.DONE, "")
+
+
+def test_broker_failure_marks_failed_instead_of_pending(
+    client, api, with_service_token, monkeypatch, django_capture_on_commit_callbacks
+):
+    def broker_down(_message_id: int) -> None:
+        raise OperationalError("broker unreachable")
+
+    monkeypatch.setattr(conv_tasks.transcribe_voice_note, "delay", broker_down)
+    with django_capture_on_commit_callbacks(execute=True):
+        resp = client.post(
+            INGEST_URL, {"messages": [_audio_payload()]}, content_type="application/json", headers=with_service_token
+        )
+    assert resp.status_code == 200
+    msg = ChatMessage.objects.get(external_id="AUD_1")
+    assert msg.transcript_status == ChatMessage.TranscriptStatus.FAILED
+
+    with django_capture_on_commit_callbacks(execute=True):
+        retry = api.post(f"{CONV_URL}{msg.conversation_id}/messages/{msg.id}/transcribe/", {})
+    msg.refresh_from_db()
+    assert (retry.status_code, msg.transcript_status) == (202, ChatMessage.TranscriptStatus.FAILED)
+
+
+def test_late_failure_does_not_overwrite_done():
+    conv = Conversation.objects.create(remote_jid=JID_MARIA, phone="+5511999999999")
+    msg = _make_audio(conv, "AUD_RACE")
+    stale = ChatMessage.objects.get(pk=msg.pk)
+    ChatMessage.objects.filter(pk=msg.pk).update(
+        transcript="feito", transcript_status=ChatMessage.TranscriptStatus.DONE
+    )
+
+    conv_tasks._set_status(stale, ChatMessage.TranscriptStatus.FAILED)
+    msg.refresh_from_db()
+    assert msg.transcript_status == ChatMessage.TranscriptStatus.DONE

@@ -5,7 +5,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { ChatMessageSourceEnum } from './chatMessageSourceEnum';
-import type { TranscriptStatusEnum } from './transcriptStatusEnum';
+import type { ChatMessageTranscriptStatus } from './chatMessageTranscriptStatus';
 
 export interface ChatMessage {
   readonly id: number;
@@ -14,7 +14,7 @@ export interface ChatMessage {
   readonly type: string;
   readonly text: string;
   readonly transcript: string;
-  readonly transcript_status: TranscriptStatusEnum;
+  readonly transcript_status: typeof ChatMessageTranscriptStatus[keyof typeof ChatMessageTranscriptStatus];
   readonly source: ChatMessageSourceEnum;
   readonly is_reminder: boolean;
   readonly timestamp: string;

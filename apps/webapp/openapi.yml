@@ -971,6 +971,9 @@ components:
         * `confirmed` - Confirmada
         * `no_show` - Faltou
         * `cancelled` - Cancelada
+    BlankEnum:
+      enum:
+      - ''
     ChatMessage:
       type: object
       properties:
@@ -993,9 +996,10 @@ components:
           type: string
           readOnly: true
         transcript_status:
-          allOf:
-          - $ref: '#/components/schemas/TranscriptStatusEnum'
           readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/TranscriptStatusEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         source:
           allOf:
           - $ref: '#/components/schemas/ChatMessageSourceEnum'
@@ -1493,6 +1497,7 @@ components:
       - failed
       type: string
       description: |-
+        * `` - Sem transcrição
         * `pending` - Transcrevendo
         * `done` - Transcrito
         * `failed` - Falhou

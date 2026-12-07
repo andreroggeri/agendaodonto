@@ -6,6 +6,7 @@
  */
 
 /**
+ * * `` - Sem transcrição
  * * `pending` - Transcrevendo
  * * `done` - Transcrito
  * * `failed` - Falhou

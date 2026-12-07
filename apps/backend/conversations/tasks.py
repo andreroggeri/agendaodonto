@@ -3,6 +3,7 @@
 import logging
 
 from celery import Task, shared_task
+from celery.exceptions import OperationalError
 
 from ai.client import AIDisabledError, AIError, AIUnavailableError
 from ai.tasks import require_live_source, run_ai_task
@@ -20,9 +21,14 @@ def on_voice_note_transcribed(conversation_id: int, message_id: int) -> None:
 
 
 def _set_status(message: ChatMessage, status: str) -> None:
-    if message.transcript_status != status:
+    if message.transcript_status == status:
+        return
+    rows = ChatMessage.objects.filter(pk=message.pk)
+    if status != ChatMessage.TranscriptStatus.DONE:
+        # An overlapping task may already have saved the transcript; never downgrade "done".
+        rows = rows.exclude(transcript_status=ChatMessage.TranscriptStatus.DONE)
+    if rows.update(transcript_status=status):
         message.transcript_status = status
-        message.save(update_fields=["transcript_status"])
 
 
 def _fetch_and_transcribe(message: ChatMessage) -> str:
@@ -79,3 +85,14 @@ def transcribe_voice_note(self: Task[[int], str | None], message_id: int) -> str
         _set_status(message, ChatMessage.TranscriptStatus.FAILED)
 
     return run_ai_task(self, work, on_exhausted=on_exhausted)
+
+
+def enqueue_transcription(message_id: int) -> None:
+    """Publish the task; if the broker is down, mark the message failed so it never sits in "pending"."""
+    try:
+        transcribe_voice_note.delay(message_id)
+    except OperationalError:
+        logger.warning("conversations.transcribe_enqueue_failed message_id=%d", message_id)
+        ChatMessage.objects.filter(pk=message_id, transcript_status=ChatMessage.TranscriptStatus.PENDING).update(
+            transcript_status=ChatMessage.TranscriptStatus.FAILED
+        )

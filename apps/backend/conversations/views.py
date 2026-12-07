@@ -20,7 +20,7 @@ from .ingest import MessageData, ingest_messages
 from .models import AUDIO_MESSAGE_TYPE, ChatMessage, Conversation
 from .queries import enrich_conversations
 from .services import ReplyError, ReplyNoWhatsAppError, send_reply
-from .tasks import transcribe_voice_note
+from .tasks import enqueue_transcription
 
 logger = logging.getLogger(__name__)
 
@@ -173,13 +173,17 @@ class ConversationViewSet(viewsets.GenericViewSet):
         message = get_object_or_404(ChatMessage, pk=message_id, conversation=conversation)
         if (
             message.source != ChatMessage.Source.LIVE
+            or message.from_me
             or message.type != AUDIO_MESSAGE_TYPE
             or conversation.muted
             or message.transcript
         ):
             return Response({"detail": "Esta mensagem não pode ser transcrita."}, status=status.HTTP_400_BAD_REQUEST)
+        pending = ChatMessage.TranscriptStatus.PENDING
         with transaction.atomic():
-            message.transcript_status = ChatMessage.TranscriptStatus.PENDING
-            message.save(update_fields=["transcript_status"])
-            transaction.on_commit(partial(transcribe_voice_note.delay, message.id))
+            # Claim atomically: a message already pending keeps its single queued task.
+            claimed = ChatMessage.objects.filter(pk=message.pk).exclude(transcript_status=pending)
+            if claimed.update(transcript_status=pending):
+                transaction.on_commit(partial(enqueue_transcription, message.id))
+        message.refresh_from_db(fields=["transcript_status"])
         return Response(s.ChatMessageSerializer(message).data, status=status.HTTP_202_ACCEPTED)

@@ -9,7 +9,7 @@ from functools import partial
 from django.db import IntegrityError, transaction
 
 from .models import AUDIO_MESSAGE_TYPE, ChatMessage, Conversation, resolve_phone
-from .tasks import transcribe_voice_note
+from .tasks import enqueue_transcription
 
 
 @dataclass(frozen=True)
@@ -54,7 +54,7 @@ def upsert_chat_message(conversation: Conversation, data: MessageData) -> tuple[
             is_reminder=data.is_reminder,
         )
         if should_transcribe:
-            transaction.on_commit(partial(transcribe_voice_note.delay, msg.id))
+            transaction.on_commit(partial(enqueue_transcription, msg.id))
         return msg, True, data.source == ChatMessage.Source.LIVE
 
     changed: list[str] = []

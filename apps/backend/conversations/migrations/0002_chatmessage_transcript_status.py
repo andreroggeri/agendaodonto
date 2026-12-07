@@ -13,6 +13,6 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='chatmessage',
             name='transcript_status',
-            field=models.CharField(blank=True, choices=[('pending', 'Transcrevendo'), ('done', 'Transcrito'), ('failed', 'Falhou')], default='', max_length=16),
+            field=models.CharField(blank=True, choices=[('', 'Sem transcrição'), ('pending', 'Transcrevendo'), ('done', 'Transcrito'), ('failed', 'Falhou')], default='', max_length=16),
         ),
     ]
