@@ -6,6 +6,7 @@ import makeWASocket, {
 } from '@whiskeysockets/baileys';
 import { PrismaClient } from '@prisma/client';
 import pino from 'pino';
+import { MessageForwarder } from '../ingest/forwarder';
 import logger from '../logging';
 import { MessageSource, MessageStore } from '../store/message-store';
 import { clearPostgresAuthState, usePostgresAuthState } from './pg-auth-state';
@@ -18,6 +19,7 @@ interface Options {
   db: PrismaClient;
   store: MessageStore;
   baileysLogLevel: string;
+  forwarder?: MessageForwarder;
 }
 
 export class BaileysWhatsApp implements WhatsApp {
@@ -50,8 +52,9 @@ export class BaileysWhatsApp implements WhatsApp {
     socket.ev.process(async (events) => {
       if (events['creds.update']) await saveCreds();
       if (events['connection.update']) this.onConnectionUpdate(socket, events['connection.update']);
-      if (events['messaging-history.set']) await this.store(events['messaging-history.set'].messages, 'history');
-      if (events['messages.upsert']) await this.store(events['messages.upsert'].messages, 'live');
+      if (events['messaging-history.set'])
+        await this.handleMessages(events['messaging-history.set'].messages, 'history');
+      if (events['messages.upsert']) await this.handleMessages(events['messages.upsert'].messages, 'live');
     });
   }
 
@@ -127,12 +130,18 @@ export class BaileysWhatsApp implements WhatsApp {
     }
   }
 
-  private async store(messages: Parameters<MessageStore['save']>[0], source: MessageSource): Promise<void> {
+  private async handleMessages(messages: Parameters<MessageStore['save']>[0], source: MessageSource): Promise<void> {
     try {
       const saved = await this.options.store.save(messages, source);
       logger.info('Stored messages', { source, received: messages.length, saved });
     } catch (err) {
       logger.error('Failed to store messages', { source, count: messages.length, error: String(err) });
+    }
+    if (!this.options.forwarder) return;
+    try {
+      await this.options.forwarder.forward(messages, source);
+    } catch (err) {
+      logger.error('Failed to forward messages', { source, count: messages.length, error: String(err) });
     }
   }
 
