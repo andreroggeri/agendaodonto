@@ -47,6 +47,26 @@ def _should_index_reply(conversation: Conversation, msg: ChatMessage) -> bool:
     )
 
 
+def _create_chat_message(conversation: Conversation, data: MessageData) -> ChatMessage:
+    should_transcribe = _wants_transcript(conversation, data)
+    message = ChatMessage.objects.create(
+        conversation=conversation,
+        external_id=data.external_id,
+        from_me=data.from_me,
+        type=data.type,
+        text=data.text,
+        transcript_status=ChatMessage.TranscriptStatus.PENDING if should_transcribe else "",
+        timestamp=data.timestamp,
+        source=data.source,
+        is_reminder=data.is_reminder,
+    )
+    if should_transcribe:
+        transaction.on_commit(partial(enqueue_transcription, message.id))
+    if _should_index_reply(conversation, message):
+        transaction.on_commit(partial(index_dentist_reply.delay, message.id))
+    return message
+
+
 def upsert_chat_message(conversation: Conversation, data: MessageData) -> tuple[ChatMessage, bool, bool]:
     """Idempotently store a ChatMessage on (conversation, external_id, from_me). Caller locks `conversation`.
 
@@ -57,23 +77,7 @@ def upsert_chat_message(conversation: Conversation, data: MessageData) -> tuple[
         conversation=conversation, external_id=data.external_id, from_me=data.from_me
     ).first()
     if existing is None:
-        should_transcribe = _wants_transcript(conversation, data)
-        msg = ChatMessage.objects.create(
-            conversation=conversation,
-            external_id=data.external_id,
-            from_me=data.from_me,
-            type=data.type,
-            text=data.text,
-            transcript_status=ChatMessage.TranscriptStatus.PENDING if should_transcribe else "",
-            timestamp=data.timestamp,
-            source=data.source,
-            is_reminder=data.is_reminder,
-        )
-        if should_transcribe:
-            transaction.on_commit(partial(enqueue_transcription, msg.id))
-        if _should_index_reply(conversation, msg):
-            transaction.on_commit(partial(index_dentist_reply.delay, msg.id))
-        return msg, True, data.source == ChatMessage.Source.LIVE
+        return _create_chat_message(conversation, data), True, data.source == ChatMessage.Source.LIVE
 
     first_live = data.source == ChatMessage.Source.LIVE and existing.source == ChatMessage.Source.HISTORY
     _update_existing(conversation, existing, data, first_live=first_live)
