@@ -16,6 +16,7 @@ const CONVERSATION: Conversation = {
   last_message_at: '2026-05-10T10:00:00Z',
   last_message: null,
   patients: [],
+  active_suggestion: null,
 }
 
 const failedAudio = (id: number): ChatMessage => ({
