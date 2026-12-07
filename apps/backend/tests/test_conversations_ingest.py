@@ -101,6 +101,35 @@ def test_awaiting_reply_transitions(client, with_service_token):
     assert muted.awaiting_reply is False
 
 
+def test_live_delivery_of_message_stored_from_history_sets_awaiting_reply_once(client, with_service_token):
+    ingest(client, with_service_token, [msg(externalId="X", source="history")])
+    conv = Conversation.objects.get(remote_jid=JID_MARIA)
+    assert conv.awaiting_reply is False
+
+    assert ingest(client, with_service_token, [msg(externalId="X")]).json() == {"received": 1, "created": 0}
+    conv.refresh_from_db()
+    assert conv.awaiting_reply is True
+    assert ChatMessage.objects.get(conversation=conv).source == ChatMessage.Source.LIVE
+
+    # A repeated live delivery after the reply does not re-open the conversation
+    ingest(client, with_service_token, [msg(externalId="R", fromMe=True, timestamp="2026-12-06T12:10:00Z")])
+    ingest(client, with_service_token, [msg(externalId="X")])
+    conv.refresh_from_db()
+    assert conv.awaiting_reply is False
+
+
+def test_empty_push_name_takes_newest_name_from_older_history_batch(client, with_service_token):
+    ingest(
+        client, with_service_token, [msg(externalId="OUT", fromMe=True, pushName="", timestamp="2026-12-06T12:00:00Z")]
+    )
+    batch = [
+        msg(externalId="H1", pushName="Nome Antigo", source="history", timestamp="2026-12-01T10:00:00Z"),
+        msg(externalId="H5", pushName="Nome Novo", source="history", timestamp="2026-12-05T10:00:00Z"),
+    ]
+    ingest(client, with_service_token, batch)
+    assert Conversation.objects.get(remote_jid=JID_MARIA).push_name == "Nome Novo"
+
+
 def test_patient_matching_shared_family_unknown_and_lid(client, with_service_token):
     p1 = Patient.objects.create(name="Ana Família", phone="+5511987654321", sex="F")
     p2 = Patient.objects.create(name="Bruno Família", phone="+5511987654321", sex="M")
