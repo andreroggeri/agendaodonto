@@ -41,6 +41,7 @@ export * from './replyError';
 export * from './replyErrorCodeEnum';
 export * from './sendMessageRequest';
 export * from './sexEnum';
+export * from './transcriptStatusEnum';
 export * from './whatsAppQr';
 export * from './whatsAppSessionStateEnum';
 export * from './whatsAppStatus';

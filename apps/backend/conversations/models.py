@@ -10,6 +10,7 @@ if TYPE_CHECKING:
     from django.db.models.manager import RelatedManager
 
 WHATSAPP_USER_JID_SUFFIX = "@s.whatsapp.net"
+AUDIO_MESSAGE_TYPE = "audioMessage"
 
 
 def _try_e164(raw: str) -> str | None:
@@ -73,12 +74,18 @@ class ChatMessage(models.Model):
         LIVE = "live", "Ao vivo"
         HISTORY = "history", "Histórico"
 
+    class TranscriptStatus(models.TextChoices):
+        PENDING = "pending", "Transcrevendo"
+        DONE = "done", "Transcrito"
+        FAILED = "failed", "Falhou"
+
     conversation = models.ForeignKey(Conversation, on_delete=models.CASCADE, related_name="messages")
     external_id = models.CharField(max_length=128)
     from_me = models.BooleanField()
     type = models.CharField(max_length=64, blank=True, default="")
     text = models.TextField(blank=True, default="")
     transcript = models.TextField(blank=True, default="")
+    transcript_status = models.CharField(max_length=16, choices=TranscriptStatus.choices, blank=True, default="")
     source = models.CharField(max_length=16, choices=Source.choices)
     is_reminder = models.BooleanField(default=False)
     timestamp = models.DateTimeField(db_index=True)

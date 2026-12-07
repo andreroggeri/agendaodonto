@@ -56,7 +56,18 @@ class ConversationSummarySerializer(serializers.Serializer):
 class ChatMessageSerializer(serializers.ModelSerializer):
     class Meta:
         model = ChatMessage
-        fields = ["id", "external_id", "from_me", "type", "text", "transcript", "source", "is_reminder", "timestamp"]
+        fields = [
+            "id",
+            "external_id",
+            "from_me",
+            "type",
+            "text",
+            "transcript",
+            "transcript_status",
+            "source",
+            "is_reminder",
+            "timestamp",
+        ]
         read_only_fields = fields
 
 

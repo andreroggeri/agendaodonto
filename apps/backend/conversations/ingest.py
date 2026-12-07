@@ -4,10 +4,12 @@ from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from functools import partial
 
 from django.db import IntegrityError, transaction
 
-from .models import ChatMessage, Conversation, resolve_phone
+from .models import AUDIO_MESSAGE_TYPE, ChatMessage, Conversation, resolve_phone
+from .tasks import transcribe_voice_note
 
 
 @dataclass(frozen=True)
@@ -34,16 +36,25 @@ def upsert_chat_message(conversation: Conversation, data: MessageData) -> tuple[
         conversation=conversation, external_id=data.external_id, from_me=data.from_me
     ).first()
     if existing is None:
+        should_transcribe = (
+            data.source == ChatMessage.Source.LIVE
+            and not data.from_me
+            and data.type == AUDIO_MESSAGE_TYPE
+            and not conversation.muted
+        )
         msg = ChatMessage.objects.create(
             conversation=conversation,
             external_id=data.external_id,
             from_me=data.from_me,
             type=data.type,
             text=data.text,
+            transcript_status=ChatMessage.TranscriptStatus.PENDING if should_transcribe else "",
             timestamp=data.timestamp,
             source=data.source,
             is_reminder=data.is_reminder,
         )
+        if should_transcribe:
+            transaction.on_commit(partial(transcribe_voice_note.delay, msg.id))
         return msg, True, data.source == ChatMessage.Source.LIVE
 
     changed: list[str] = []
