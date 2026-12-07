@@ -151,6 +151,26 @@ describe('HttpMessageForwarder', () => {
     ]);
   });
 
+  it('flags pre-registered Reminder messageIds even before ledger.finish commits', async () => {
+    const findReminderMessageIds = vi.fn<(ids: string[]) => Promise<Set<string>>>(async () => new Set<string>());
+    const { forwarder, requests } = setup({ reminderLookup: { findReminderMessageIds } });
+    forwarder.registerReminderMessageId('PRE_REM_1');
+    await forwarder.forward(
+      [
+        msg({ id: 'PRE_REM_1', fromMe: true, text: 'Lembrete automático' }),
+        msg({ id: 'MANUAL_1', fromMe: true, text: 'Resposta manual' }),
+        msg({ id: 'PRE_REM_1', fromMe: false, text: 'Recebida' }),
+      ],
+      'live',
+    );
+    expect(findReminderMessageIds).toHaveBeenCalledWith(['MANUAL_1']);
+    expect(requests[0].messages.map((m) => [m.externalId, m.fromMe, m.isReminder])).toEqual([
+      ['PRE_REM_1', true, true],
+      ['MANUAL_1', true, false],
+      ['PRE_REM_1', false, false],
+    ]);
+  });
+
   it('chunks history batches, preserves source=history, survives errors, and never logs message text', async () => {
     const { forwarder, requests } = setup({
       batchSize: 2,

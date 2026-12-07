@@ -17,6 +17,8 @@ const RETRYABLE: FailReason[] = ['not_connected', 'send_error'];
 /** Prefix Django uses for automated Reminder references (`reminder-<id>`). */
 const REMINDER_REFERENCE_PREFIX = 'reminder-';
 
+export const isReminderReference = (reference: string): boolean => reference.startsWith(REMINDER_REFERENCE_PREFIX);
+
 /**
  * An in_progress row older than this is given up on (restart mid-send, or the result could not be stored).
  * Well above the 20s send timeout. It becomes failed/timeout: final, maybe sent.

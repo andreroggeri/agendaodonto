@@ -4,6 +4,18 @@ import logger from '../logging';
 
 export type MessageSource = 'history' | 'live';
 
+export interface MessageKey {
+  remoteJid: string;
+  id: string;
+  fromMe: boolean;
+}
+
+export interface StoredMessageRecord {
+  source: MessageSource;
+  type: string | null;
+  raw: unknown;
+}
+
 export interface MessageStore {
   /**
    * Stores messages. A message already stored is skipped, unless the stored copy has no content
@@ -11,6 +23,8 @@ export interface MessageStore {
    * Returns how many rows were inserted or filled in.
    */
   save: (messages: WAMessage[], source: MessageSource) => Promise<number>;
+  /** Looks up a stored message by its WhatsApp composite key. */
+  findByKey: (key: MessageKey) => Promise<StoredMessageRecord | null>;
 }
 
 const BATCH_SIZE = 500;
@@ -97,6 +111,14 @@ export class PrismaMessageStore implements MessageStore {
       saved += await this.saveChunk(rows.slice(i, i + BATCH_SIZE));
     }
     return saved;
+  };
+
+  findByKey = async (key: MessageKey): Promise<StoredMessageRecord | null> => {
+    const row = await this.db.message.findUnique({
+      where: { remoteJid_id_fromMe: key },
+      select: { source: true, type: true, raw: true },
+    });
+    return row ? { source: row.source, type: row.type, raw: row.raw } : null;
   };
 
   /** Inserts a chunk; if that fails, inserts its rows one by one so one bad row does not lose the rest. */

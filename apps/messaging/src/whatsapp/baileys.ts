@@ -2,8 +2,11 @@ import makeWASocket, {
   Browsers,
   ConnectionState,
   DisconnectReason,
+  WAMessage,
   WASocket,
+  downloadMediaMessage,
   fetchLatestBaileysVersion,
+  generateMessageIDV2,
 } from '@whiskeysockets/baileys';
 import { PrismaClient } from '@prisma/client';
 import pino from 'pino';
@@ -12,9 +15,29 @@ import logger from '../logging';
 import { MessageSource, MessageStore } from '../store/message-store';
 import { clearPostgresAuthState, usePostgresAuthState } from './pg-auth-state';
 import { RetryCounterCache } from './retry-counter-cache';
-import { SessionState, SessionStatus, WhatsApp } from './types';
+import { AudioDownload, SendTextOptions, SessionState, SessionStatus, WhatsApp } from './types';
 
 const RECONNECT_DELAY_MS = 3_000;
+const DEFAULT_AUDIO_MIMETYPE = 'audio/ogg; codecs=opus';
+const AUDIO_BINARY_FIELDS = ['mediaKey', 'fileSha256', 'fileEncSha256', 'waveform', 'streamingSidecar'] as const;
+
+/** Rehydrates base64-encoded binary fields on a stored `audioMessage` back into `Buffer`s for Baileys. */
+export function rehydrateAudioMessage(raw: unknown): WAMessage {
+  if (!raw || typeof raw !== 'object') throw new Error('Stored message is not an object');
+  const record = raw as Record<string, unknown>;
+  const message = record.message;
+  if (!message || typeof message !== 'object') throw new Error('Stored message has no message payload');
+  const messageRecord = message as Record<string, unknown>;
+  const audio = messageRecord.audioMessage;
+  if (!audio || typeof audio !== 'object') throw new Error('Stored message has no audioMessage payload');
+
+  const hydratedAudio: Record<string, unknown> = { ...(audio as Record<string, unknown>) };
+  for (const field of AUDIO_BINARY_FIELDS) {
+    const value = hydratedAudio[field];
+    if (typeof value === 'string') hydratedAudio[field] = Buffer.from(value, 'base64');
+  }
+  return { ...record, message: { ...messageRecord, audioMessage: hydratedAudio } } as unknown as WAMessage;
+}
 
 interface Options {
   db: PrismaClient;
@@ -29,8 +52,11 @@ export class BaileysWhatsApp implements WhatsApp {
   private state: SessionState = 'connecting';
   private currentQr: string | null = null;
   private reconnectTimer?: NodeJS.Timeout;
+  private readonly baileysLogger: pino.Logger;
 
-  constructor(private readonly options: Options) {}
+  constructor(private readonly options: Options) {
+    this.baileysLogger = pino({ level: this.options.baileysLogLevel });
+  }
 
   async start(): Promise<void> {
     const { state, saveCreds } = await usePostgresAuthState(this.options.db);
@@ -47,7 +73,7 @@ export class BaileysWhatsApp implements WhatsApp {
       syncFullHistory,
       ...(syncFullHistory ? { browser: Browsers.macOS('Desktop') } : {}),
       markOnlineOnConnect: false,
-      logger: pino({ level: this.options.baileysLogLevel }),
+      logger: this.baileysLogger,
       msgRetryCounterCache: new RetryCounterCache(),
     });
     this.socket = socket;
@@ -86,10 +112,26 @@ export class BaileysWhatsApp implements WhatsApp {
     return result?.exists ? result.jid : null;
   };
 
-  sendText = async (jid: string, text: string): Promise<string> => {
-    const sent = await this.connectedSocket().sendMessage(jid, { text });
+  sendText = async (jid: string, text: string, options?: SendTextOptions): Promise<string> => {
+    const socket = this.connectedSocket();
+    const messageId = options?.isReminder ? generateMessageIDV2(socket.user?.id) : undefined;
+    if (messageId) this.options.forwarder?.registerReminderMessageId(messageId);
+    const sent = await socket.sendMessage(jid, { text }, messageId ? { messageId } : undefined);
     if (!sent?.key.id) throw new Error('WhatsApp returned no message id');
     return sent.key.id;
+  };
+
+  downloadAudio = async (rawMessage: unknown): Promise<AudioDownload> => {
+    const socket = this.connectedSocket();
+    const message = rehydrateAudioMessage(rawMessage);
+    const buffer = await downloadMediaMessage(
+      message,
+      'buffer',
+      {},
+      { logger: this.baileysLogger, reuploadRequest: socket.updateMediaMessage },
+    );
+    const mimetype = message.message?.audioMessage?.mimetype || DEFAULT_AUDIO_MIMETYPE;
+    return { buffer, mimetype };
   };
 
   logout = async (): Promise<void> => {
