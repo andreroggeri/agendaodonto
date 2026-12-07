@@ -6,7 +6,8 @@ from unittest.mock import MagicMock
 import pytest
 import requests
 import responses
-from celery.exceptions import OperationalError
+from celery.app.task import Context
+from celery.exceptions import OperationalError, Reject
 
 from ai import whisper
 from ai.client import AIDisabledError, AIError, AIUnavailableError
@@ -92,6 +93,18 @@ def test_ingest_live_audio_queues_and_guards_history_muted_outbound(
     assert (queued, live_msg.transcript_status) == ([live_msg.id], ChatMessage.TranscriptStatus.PENDING)
     for ext_id in ("LIVE_OUT", "HIST_IN", "TEXT_IN", "MUTED_IN"):
         assert ChatMessage.objects.get(external_id=ext_id).transcript_status == ""
+
+    # First live delivery of audio stored from history queues it once; a repeated live delivery does not
+    for _ in range(2):
+        with django_capture_on_commit_callbacks(execute=True):
+            client.post(
+                INGEST_URL,
+                {"messages": [_audio_payload(externalId="HIST_IN")]},
+                content_type="application/json",
+                headers=with_service_token,
+            )
+    hist_msg = ChatMessage.objects.get(external_id="HIST_IN")
+    assert (queued, hist_msg.transcript_status) == ([live_msg.id, hist_msg.id], ChatMessage.TranscriptStatus.PENDING)
 
 
 def test_fetch_audio_and_errors(mocked_http):
@@ -252,6 +265,25 @@ def test_broker_failure_marks_failed_instead_of_pending(
         retry = api.post(f"{CONV_URL}{msg.conversation_id}/messages/{msg.id}/transcribe/", {})
     msg.refresh_from_db()
     assert (retry.status_code, msg.transcript_status) == (202, ChatMessage.TranscriptStatus.FAILED)
+
+
+def test_retry_publish_failure_marks_failed(settings, monkeypatch):
+    settings.AI_WHISPER_URL = WHISPER_BASE
+    conv = Conversation.objects.create(remote_jid=JID_MARIA, phone="+5511999999999")
+    msg = _make_audio(conv, "AUD_RETRY_DOWN")
+    monkeypatch.setattr(conv_tasks, "fetch_audio", MagicMock(side_effect=MessagingUnavailable("down")))
+    task = conv_tasks.transcribe_voice_note
+    broker_down = MagicMock(apply_async=MagicMock(side_effect=OperationalError("broker unreachable")))
+    monkeypatch.setattr(task, "signature_from_request", MagicMock(return_value=broker_down))
+
+    task.request_stack.push(Context(id="t-1", retries=0, called_directly=False, is_eager=False))
+    try:
+        with pytest.raises(Reject):
+            task.run(msg.id)
+    finally:
+        task.request_stack.pop()
+    msg.refresh_from_db()
+    assert msg.transcript_status == ChatMessage.TranscriptStatus.FAILED
 
 
 def test_late_failure_does_not_overwrite_done():

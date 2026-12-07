@@ -3,7 +3,7 @@
 import logging
 
 from celery import Task, shared_task
-from celery.exceptions import OperationalError
+from celery.exceptions import OperationalError, Reject
 
 from ai.client import AIDisabledError, AIError, AIUnavailableError
 from ai.tasks import require_live_source, run_ai_task
@@ -84,7 +84,12 @@ def transcribe_voice_note(self: Task[[int], str | None], message_id: int) -> str
     def on_exhausted(_exc: AIUnavailableError) -> None:
         _set_status(message, ChatMessage.TranscriptStatus.FAILED)
 
-    return run_ai_task(self, work, on_exhausted=on_exhausted)
+    try:
+        return run_ai_task(self, work, on_exhausted=on_exhausted)
+    except Reject:
+        # Celery raises Reject when it cannot publish the retry; nothing will run again, so do not stay "pending".
+        _set_status(message, ChatMessage.TranscriptStatus.FAILED)
+        raise
 
 
 def enqueue_transcription(message_id: int) -> None:
