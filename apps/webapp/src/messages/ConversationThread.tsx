@@ -213,6 +213,10 @@ function ReplyComposer({ conversation, composerSlot }: { conversation: Conversat
   const sendSuggestion = useSendSuggestion()
   const sending = sendReply.isPending || sendSuggestion.isPending
   const canSend = Boolean(conversation.phone && draft.trim() && !sending)
+  const suggestionSendError =
+    sendSuggestion.isError && sendSuggestion.variables?.suggestionId === conversation.active_suggestion?.id
+      ? replyErrorMessage(sendSuggestion.error)
+      : null
 
   function submit() {
     if (!canSend) return
@@ -291,7 +295,7 @@ function ReplyComposer({ conversation, composerSlot }: { conversation: Conversat
         <SuggestionCard
           conversation={conversation}
           sending={sending}
-          sendError={sendSuggestion.isError ? replyErrorMessage(sendSuggestion.error) : null}
+          sendError={suggestionSendError}
           onSend={(id) => sendSuggestion.mutate({ id: conversation.id, suggestionId: id })}
           onEdit={editSuggestion}
         />

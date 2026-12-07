@@ -115,7 +115,7 @@ export function SuggestionCard(p: {
             </Button>
           </Group>
         )}
-        {showHint && !generating && (
+        {showHint && (
           <form onSubmit={submitHint}>
             <Group gap="xs" align="flex-end">
               <TextInput
