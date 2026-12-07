@@ -32,16 +32,17 @@ void (async () => {
     forwardingEnabled: Boolean(forwarder),
   });
 
+  const store = new PrismaMessageStore(db);
   const whatsapp = new BaileysWhatsApp({
     db,
-    store: new PrismaMessageStore(db),
+    store,
     baileysLogLevel: settings.baileysLogLevel,
     syncFullHistory: settings.syncFullHistory,
     forwarder,
   });
   await whatsapp.start();
 
-  const app = buildApp({ whatsapp, ledger, token: settings.token });
+  const app = buildApp({ whatsapp, ledger, store, token: settings.token });
   serve({ fetch: app.fetch, port: settings.port }, () => {
     logger.info(`Messaging is listening on :${settings.port}`);
   });

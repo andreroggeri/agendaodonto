@@ -2,21 +2,22 @@ import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
 import logger from '../logging';
+import { MessageKey, MessageStore, StoredMessageRecord } from '../store/message-store';
 import { Claim, LedgerEntry, SendLedger, SendResult, isReminderReference } from '../store/send-ledger';
 import { WhatsApp } from '../whatsapp/types';
 import { requireToken } from './auth';
 import { normalizePhone } from './phone';
 
-/** Upper bound for lookup + send, so callers know the worst case. */
-const DEFAULT_SEND_TIMEOUT_MS = 20_000;
+/** Upper bound for lookup + send and audio downloads, so callers know the worst case. */
+const DEFAULT_TIMEOUT_MS = 20_000;
 
 class TimeoutError extends Error {}
 
-async function withTimeout<T>(promise: Promise<T>, ms: number, onTimeout: () => void): Promise<T> {
+async function withTimeout<T>(promise: Promise<T>, ms: number, onTimeout?: () => void): Promise<T> {
   let timer: NodeJS.Timeout | undefined;
   const timeout = new Promise<never>((_resolve, reject) => {
     timer = setTimeout(() => {
-      onTimeout();
+      onTimeout?.();
       reject(new TimeoutError(`timed out after ${ms}ms`));
     }, ms);
   });
@@ -36,6 +37,11 @@ const INVALID_REQUEST = {
   detail: `phone (E.164, starting with +), message (non-empty string) and reference (non-empty string, at most ${MAX_REFERENCE_LENGTH} characters) are required`,
 };
 
+const INVALID_AUDIO_REQUEST = {
+  error: 'invalid_request',
+  detail: 'remoteJid (non-empty string), id (non-empty string) and optional fromMe (boolean) are required',
+};
+
 const nonBlank = (s: string) => s.trim().length > 0;
 
 const SendRequest = z
@@ -46,6 +52,16 @@ const SendRequest = z
   })
   .openapi('SendRequest', {
     example: { phone: '+55 11 90000-0000', message: 'Olá', reference: 'appointment-1-reminder' },
+  });
+
+const AudioRequest = z
+  .object({
+    remoteJid: z.string().refine(nonBlank, 'must not be blank'),
+    id: z.string().refine(nonBlank, 'must not be blank'),
+    fromMe: z.boolean().default(false),
+  })
+  .openapi('AudioRequest', {
+    example: { remoteJid: '5511900000000@s.whatsapp.net', id: 'MSG123', fromMe: false },
   });
 
 const ErrorBody = z.object({ error: z.string(), detail: z.string().optional() }).openapi('Error');
@@ -75,6 +91,27 @@ const sendRoute = createRoute({
     502: json(FailedBody, 'WhatsApp failed to send (reason send_error)'),
     503: json(FailedBody, 'The WhatsApp session is not connected (reason not_connected)'),
     504: json(FailedBody, 'WhatsApp did not answer in time (reason timeout)'),
+  },
+});
+
+const audioRoute = createRoute({
+  method: 'post',
+  path: '/messages/audio',
+  security,
+  request: { body: { required: true, content: { 'application/json': { schema: AudioRequest } } } },
+  responses: {
+    200: {
+      description: 'Raw voice-note audio bytes',
+      content: { 'application/octet-stream': { schema: z.string().openapi({ format: 'binary' }) } },
+    },
+    400: json(ErrorBody, 'Invalid request'),
+    401: unauthorized,
+    404: json(ErrorBody, 'Message not found'),
+    422: json(ErrorBody, 'Message is not a live audioMessage'),
+    500: json(ErrorBody, 'The message store is unavailable'),
+    502: json(ErrorBody, 'WhatsApp failed to download the audio'),
+    503: json(ErrorBody, 'The WhatsApp session is not connected'),
+    504: json(ErrorBody, 'Audio download timed out'),
   },
 });
 
@@ -115,14 +152,62 @@ const healthRoute = createRoute({
   responses: { 200: json(z.object({ ok: z.literal(true) }), 'Alive') },
 });
 
+type AudioResult =
+  | { ok: true; buffer: Buffer; mimetype: string }
+  | { ok: false; status: 404 | 422 | 500 | 502 | 503 | 504; error: string; detail?: string };
+
+async function fetchLiveAudio(
+  store: MessageStore,
+  whatsapp: WhatsApp,
+  key: MessageKey,
+  timeoutMs: number,
+): Promise<AudioResult> {
+  let stored: StoredMessageRecord | null;
+  try {
+    stored = await store.findByKey(key);
+  } catch (err) {
+    logger.error('Failed to look up message for audio download', { ...key, error: String(err) });
+    return { ok: false, status: 500, error: 'store_unavailable' };
+  }
+  if (!stored) return { ok: false, status: 404, error: 'not_found' };
+  if (stored.source !== 'live') {
+    return { ok: false, status: 422, error: 'not_live_audio', detail: 'Only live audio messages can be downloaded' };
+  }
+  if (stored.type !== 'audioMessage') {
+    return { ok: false, status: 422, error: 'not_audio', detail: 'Message is not an audioMessage' };
+  }
+  if (whatsapp.status().state !== 'connected') return { ok: false, status: 503, error: 'not_connected' };
+  try {
+    const download = whatsapp.downloadAudio(stored.raw);
+    void download.catch(() => undefined);
+    return { ok: true, ...(await withTimeout(download, timeoutMs)) };
+  } catch (err) {
+    if (err instanceof TimeoutError) {
+      logger.error('Audio download timed out', { ...key, timeoutMs });
+      return { ok: false, status: 504, error: 'timeout' };
+    }
+    logger.error('Failed to download audio', { ...key, error: String(err) });
+    return { ok: false, status: 502, error: 'download_failed' };
+  }
+}
+
 interface Options {
   whatsapp: WhatsApp;
   ledger: SendLedger;
+  store: MessageStore;
   token: string;
   sendTimeoutMs?: number;
+  audioTimeoutMs?: number;
 }
 
-export function buildApp({ whatsapp, ledger, token, sendTimeoutMs = DEFAULT_SEND_TIMEOUT_MS }: Options) {
+export function buildApp({
+  whatsapp,
+  ledger,
+  store,
+  token,
+  sendTimeoutMs = DEFAULT_TIMEOUT_MS,
+  audioTimeoutMs = DEFAULT_TIMEOUT_MS,
+}: Options) {
   const app = new OpenAPIHono({
     defaultHook: (result, c) => {
       if (!result.success) {
@@ -139,13 +224,12 @@ export function buildApp({ whatsapp, ledger, token, sendTimeoutMs = DEFAULT_SEND
 
   // Token first, so unauthenticated callers never get their body parsed.
   app.use('*', requireToken(token));
-  app.use(
-    '/messages',
-    bodyLimit({
-      maxSize: MAX_BODY_BYTES,
-      onError: (c) => c.json({ error: 'invalid_request', detail: 'body is too large' }, 413),
-    }),
-  );
+  const limitBody = bodyLimit({
+    maxSize: MAX_BODY_BYTES,
+    onError: (c) => c.json({ error: 'invalid_request', detail: 'body is too large' }, 413),
+  });
+  app.use('/messages', limitBody);
+  app.use('/messages/audio', limitBody);
 
   /** Looks up and sends; never throws. */
   async function attempt(phone: string, message: string, reference: string): Promise<SendResult> {
@@ -226,6 +310,19 @@ export function buildApp({ whatsapp, ledger, token, sendTimeoutMs = DEFAULT_SEND
         return c.json(failed, 504);
     }
   });
+
+  app.openapi(
+    audioRoute,
+    async (c) => {
+      const result = await fetchLiveAudio(store, whatsapp, c.req.valid('json'), audioTimeoutMs);
+      if (result.ok) return c.body(new Uint8Array(result.buffer), 200, { 'content-type': result.mimetype });
+      const body = result.detail ? { error: result.error, detail: result.detail } : { error: result.error };
+      return c.json(body, result.status);
+    },
+    (result, c) => {
+      if (!result.success) return c.json(INVALID_AUDIO_REQUEST, 400);
+    },
+  );
 
   app.openapi(statusRoute, (c) => c.json(whatsapp.status(), 200));
 
