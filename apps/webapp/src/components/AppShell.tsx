@@ -83,13 +83,21 @@ export function AppShell({ children }: { children: ReactNode }) {
 }
 
 const WHATSAPP_LABEL = { connected: 'WhatsApp conectado', down: 'WhatsApp desconectado', connecting: 'WhatsApp' }
+// Screen readers on a phone hear the state the dot shows.
+const WHATSAPP_A11Y_LABEL = { ...WHATSAPP_LABEL, connecting: 'WhatsApp conectando' }
 
 function WhatsAppHeaderLink({ phone }: { phone: boolean }) {
   const onWhatsAppPage = useLocation({ select: (location) => location.pathname === '/whatsapp' })
   const { data, isError } = useWhatsAppStatus(BANNER_POLL_MS, { enabled: !onWhatsAppPage })
-  const state = data?.state === 'connected' ? 'connected' : isError || data?.state === 'qr' ? 'down' : 'connecting'
+  // A failed refresh keeps the last data, so the error wins over a cached "connected".
+  const state = isError || data?.state === 'qr' ? 'down' : data?.state === 'connected' ? 'connected' : 'connecting'
   return (
-    <Link to="/whatsapp" className={classes.navItem} data-end>
+    <Link
+      to="/whatsapp"
+      className={classes.navItem}
+      data-end
+      aria-label={phone ? WHATSAPP_A11Y_LABEL[state] : undefined}
+    >
       <span className={classes.whatsappDot} data-state={state} aria-hidden />
       {phone ? 'WhatsApp' : WHATSAPP_LABEL[state]}
     </Link>

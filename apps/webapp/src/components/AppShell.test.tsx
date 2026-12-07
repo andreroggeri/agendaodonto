@@ -114,6 +114,16 @@ describe('AppShell', () => {
     expect(await screen.findByLabelText('3 aguardando resposta')).toHaveTextContent('3')
   })
 
+  it.each([
+    ['connected', 'WhatsApp conectado'],
+    ['connecting', 'WhatsApp conectando'],
+  ] as const)('names the phone WhatsApp link by its state (%s)', async (state, name) => {
+    server.use(http.get('/api/whatsapp/status/', () => HttpResponse.json({ state })))
+    mockScreen('phone')
+    renderApp()
+    expect(await screen.findByRole('link', { name })).toHaveTextContent(/^WhatsApp$/)
+  })
+
   it('reaches WhatsApp from the header link', async () => {
     mockScreen('laptop')
     renderApp()
