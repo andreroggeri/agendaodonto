@@ -29,6 +29,7 @@ _INSTRUCTIONS = (
     "informados explicitamente pela dentista na orientação. Para um orçamento personalizado ou oferecer "
     "horário livre, abstenha-se se a dentista não forneceu essa informação na orientação. Horários de "
     "consultas já marcadas são locais (São Paulo) e não são vagas. "
+    "Datas relativas numa mensagem, como hoje ou amanhã, contam a partir do enviada_em dela. "
     "Em questões clínicas, dor, urgência ou medicamentos, responda needs_dentist, a menos que uma "
     "orientação explícita da dentista peça somente uma resposta administrativa, como oferecer uma consulta. "
     "Nesse caso, rascunhe apenas a parte administrativa. Nunca dê orientações clínicas, diagnósticos "
@@ -128,7 +129,8 @@ def _build_prompt(
             speaker = "Dentista" if message.from_me else "Paciente"
             if message.is_reminder:
                 speaker = "Lembrete automático"
-            thread.append({"autor": speaker, "texto": content})
+            sent_at = timezone.localtime(message.timestamp).isoformat(timespec="minutes")
+            thread.append({"autor": speaker, "enviada_em": sent_at, "texto": content})
             if not message.from_me:
                 burst.append(content)
             elif not message.is_reminder:
