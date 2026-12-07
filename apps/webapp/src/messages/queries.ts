@@ -73,29 +73,21 @@ function useRefreshInbox() {
     ])
 }
 
-export function useSendReply() {
+function useSendMutationOptions() {
   const refresh = useRefreshInbox()
-  return useApiConversationsMessagesCreate({
+  return {
     mutation: {
-      onSuccess: (_data, { id }) => refresh(id, true),
-      onError: (error, { id }) => {
+      onSuccess: (_data: unknown, { id }: { id: number }) => refresh(id, true),
+      onError: (error: unknown, { id }: { id: number }) => {
         if (error instanceof ApiError && error.status === 409) return refresh(id)
       },
     },
-  })
+  }
 }
 
-export function useSendSuggestion() {
-  const refresh = useRefreshInbox()
-  return useApiConversationsSuggestionsSend({
-    mutation: {
-      onSuccess: (_data, { id }) => refresh(id, true),
-      onError: (error, { id }) => {
-        if (error instanceof ApiError && error.status === 409) return refresh(id)
-      },
-    },
-  })
-}
+export const useSendReply = () => useApiConversationsMessagesCreate(useSendMutationOptions())
+
+export const useSendSuggestion = () => useApiConversationsSuggestionsSend(useSendMutationOptions())
 
 export function useSuggestionActions() {
   const refresh = useRefreshInbox()

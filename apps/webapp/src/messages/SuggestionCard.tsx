@@ -4,13 +4,15 @@ import type { Conversation } from '../api/generated/model'
 import { useSuggestionActions } from './queries'
 import classes from './Messages.module.css'
 
-export function SuggestionCard(p: {
+type SuggestionCardProps = {
   conversation: Conversation
   sending: boolean
   sendError: string | null
   onSend: (id: number) => void
   onEdit: (id: number, text: string) => void
-}) {
+}
+
+export function SuggestionCard(p: SuggestionCardProps) {
   const { conversation, sending } = p
   const suggestion = conversation.active_suggestion
   const { generate, dismiss } = useSuggestionActions()
@@ -26,6 +28,11 @@ export function SuggestionCard(p: {
     generate.mutate({ id: conversation.id, data: { hint } }, { onSuccess: () => setHintFor(undefined) })
   }
 
+  function dismissSuggestion(id: number) {
+    generate.reset()
+    dismiss.mutate({ id: conversation.id, suggestionId: id })
+  }
+
   function submitHint(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
@@ -36,85 +43,17 @@ export function SuggestionCard(p: {
   return (
     <Paper component="section" aria-label="Sugestão de resposta" withBorder radius="lg" className={classes.suggestion}>
       <Stack gap="xs">
-        {generating ? (
-          <Text component="output" size="sm" className={classes.muted}>
-            Gerando sugestão…
-          </Text>
-        ) : suggestion?.status === 'ready' ? (
-          <>
-            <Text size="sm" fw={500}>
-              Sugestão de resposta
-            </Text>
-            <Text size="sm" className={classes.suggestionText}>
-              {suggestion.draft_text}
-            </Text>
-            <Group gap="xs">
-              <Button
-                size="xs"
-                variant="light"
-                aria-label="Enviar sugestão"
-                disabled={busy || !conversation.phone}
-                onClick={() => p.onSend(suggestion.id)}
-              >
-                Enviar
-              </Button>
-              <Button
-                size="xs"
-                variant="default"
-                disabled={busy || !conversation.phone}
-                onClick={() => p.onEdit(suggestion.id, suggestion.draft_text)}
-              >
-                Editar
-              </Button>
-              <Button
-                size="xs"
-                variant="default"
-                aria-expanded={showHint}
-                disabled={busy}
-                onClick={() => setHintFor(showHint ? undefined : suggestion.id)}
-              >
-                Regerar
-              </Button>
-              <Button
-                size="xs"
-                variant="subtle"
-                disabled={busy}
-                onClick={() => {
-                  generate.reset()
-                  dismiss.mutate({ id: conversation.id, suggestionId: suggestion.id })
-                }}
-              >
-                Descartar
-              </Button>
-            </Group>
-          </>
-        ) : suggestion?.status === 'needs_dentist' ? (
-          <Group gap="xs">
-            <Text size="sm" className={classes.muted}>
-              {suggestion.abstention_reason || 'Este caso precisa da sua avaliação.'}
-            </Text>
-            <Button
-              size="xs"
-              variant="subtle"
-              aria-expanded={showHint}
-              disabled={busy}
-              onClick={() => setHintFor(showHint ? undefined : suggestion.id)}
-            >
-              Gerar com orientação
-            </Button>
-          </Group>
-        ) : (
-          <Group gap="xs">
-            {suggestion && (
-              <Text component="output" size="sm" className={classes.muted}>
-                {suggestion.status === 'unavailable' ? 'Sugestão indisponível no momento' : 'Preparando sugestão…'}
-              </Text>
-            )}
-            <Button size="xs" variant="subtle" disabled={busy} onClick={() => requestSuggestion()}>
-              {suggestion?.status === 'unavailable' ? 'Tentar novamente' : 'Gerar agora'}
-            </Button>
-          </Group>
-        )}
+        <SuggestionStatus
+          conversation={conversation}
+          generating={generating}
+          busy={busy}
+          showHint={showHint}
+          onSend={p.onSend}
+          onEdit={p.onEdit}
+          onToggleHint={() => setHintFor(showHint ? undefined : suggestion?.id)}
+          onGenerate={() => requestSuggestion()}
+          onDismiss={dismissSuggestion}
+        />
         {showHint && (
           <form onSubmit={submitHint}>
             <Group gap="xs" align="flex-end">
@@ -141,5 +80,86 @@ export function SuggestionCard(p: {
         )}
       </Stack>
     </Paper>
+  )
+}
+
+function SuggestionStatus(
+  p: Pick<SuggestionCardProps, 'conversation' | 'onSend' | 'onEdit'> & {
+    generating: boolean
+    busy: boolean
+    showHint: boolean
+    onToggleHint: () => void
+    onGenerate: () => void
+    onDismiss: (id: number) => void
+  },
+) {
+  const { conversation, busy, showHint } = p
+  const suggestion = conversation.active_suggestion
+  if (p.generating) {
+    return (
+      <Text component="output" size="sm" className={classes.muted}>
+        Gerando sugestão…
+      </Text>
+    )
+  }
+  if (suggestion?.status === 'ready') {
+    const { id, draft_text: draft } = suggestion
+    const canSend = !busy && Boolean(conversation.phone)
+    return (
+      <>
+        <Text size="sm" fw={500}>
+          Sugestão de resposta
+        </Text>
+        <Text size="sm" className={classes.suggestionText}>
+          {draft}
+        </Text>
+        <Group gap="xs">
+          <Button
+            size="xs"
+            variant="light"
+            aria-label="Enviar sugestão"
+            disabled={!canSend}
+            onClick={() => p.onSend(id)}
+          >
+            Enviar
+          </Button>
+          <Button size="xs" variant="default" disabled={!canSend} onClick={() => p.onEdit(id, draft)}>
+            Editar
+          </Button>
+          <Button size="xs" variant="default" aria-expanded={showHint} disabled={busy} onClick={p.onToggleHint}>
+            Regerar
+          </Button>
+          <Button size="xs" variant="subtle" disabled={busy} onClick={() => p.onDismiss(id)}>
+            Descartar
+          </Button>
+        </Group>
+      </>
+    )
+  }
+  if (suggestion?.status === 'needs_dentist') {
+    return (
+      <Group gap="xs">
+        <Text size="sm" className={classes.muted}>
+          {suggestion.abstention_reason || 'Este caso precisa da sua avaliação.'}
+        </Text>
+        <Button size="xs" variant="subtle" aria-expanded={showHint} disabled={busy} onClick={p.onToggleHint}>
+          Gerar com orientação
+        </Button>
+      </Group>
+    )
+  }
+
+  const unavailable = suggestion?.status === 'unavailable'
+  return (
+    <Group gap="xs">
+      {suggestion && (
+        <Text component="output" size="sm" className={classes.muted}>
+          {unavailable ? 'Sugestão indisponível no momento' : 'Preparando sugestão…'}
+        </Text>
+      )}
+      <Button size="xs" variant="subtle" disabled={busy} onClick={p.onGenerate}>
+        {unavailable ? 'Tentar novamente' : 'Gerar agora'}
+      </Button>
+    </Group>
   )
 }
