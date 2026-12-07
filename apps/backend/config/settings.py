@@ -66,6 +66,7 @@ INSTALLED_APPS = [
     "appointments",
     "reminders",
     "ai",
+    "conversations",
 ]
 
 MIDDLEWARE = [
