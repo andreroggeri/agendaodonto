@@ -1,4 +1,5 @@
 import makeWASocket, {
+  Browsers,
   ConnectionState,
   DisconnectReason,
   WASocket,
@@ -19,6 +20,7 @@ interface Options {
   db: PrismaClient;
   store: MessageStore;
   baileysLogLevel: string;
+  syncFullHistory?: boolean;
   forwarder?: MessageForwarder;
 }
 
@@ -36,13 +38,14 @@ export class BaileysWhatsApp implements WhatsApp {
     this.state = 'connecting';
     this.currentQr = null;
 
+    const syncFullHistory = this.options.syncFullHistory ?? false;
     const socket = makeWASocket({
       version,
       auth: state,
-      // Full history is off in Phase 1. WhatsApp still sends a small recent batch on pairing,
-      // stored through messaging-history.set below. A later one-time full pull will reuse that path
-      // (it needs syncFullHistory: true and browser: Browsers.macOS('Desktop')).
-      syncFullHistory: false,
+      // Full history is off by default; when enabled (SYNC_FULL_HISTORY=true), pairing as Desktop
+      // requests the full history backfill through messaging-history.set below.
+      syncFullHistory,
+      ...(syncFullHistory ? { browser: Browsers.macOS('Desktop') } : {}),
       markOnlineOnConnect: false,
       logger: pino({ level: this.options.baileysLogLevel }),
       msgRetryCounterCache: new RetryCounterCache(),
@@ -52,8 +55,18 @@ export class BaileysWhatsApp implements WhatsApp {
     socket.ev.process(async (events) => {
       if (events['creds.update']) await saveCreds();
       if (events['connection.update']) this.onConnectionUpdate(socket, events['connection.update']);
-      if (events['messaging-history.set'])
-        await this.handleMessages(events['messaging-history.set'].messages, 'history');
+      if (events['contacts.upsert']) this.options.forwarder?.recordContacts(events['contacts.upsert']);
+      if (events['contacts.update']) this.options.forwarder?.recordContacts(events['contacts.update']);
+      if (events['chats.phoneNumberShare']) {
+        const { lid, jid } = events['chats.phoneNumberShare'];
+        this.options.forwarder?.recordLidMapping(lid, jid);
+      }
+      if (events['messaging-history.set']) {
+        const { chats, contacts, messages } = events['messaging-history.set'];
+        this.options.forwarder?.recordContacts(contacts);
+        this.options.forwarder?.recordChats(chats);
+        await this.handleMessages(messages, 'history');
+      }
       if (events['messages.upsert']) await this.handleMessages(events['messages.upsert'].messages, 'live');
     });
   }

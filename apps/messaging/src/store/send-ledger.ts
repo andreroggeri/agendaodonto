@@ -14,6 +14,9 @@ export type Claim = { claimed: true } | { claimed: false; existing: LedgerEntry 
 /** Failures that happened before anything reached WhatsApp: the same reference may try again. */
 const RETRYABLE: FailReason[] = ['not_connected', 'send_error'];
 
+/** Prefix Django uses for automated Reminder references (`reminder-<id>`). */
+const REMINDER_REFERENCE_PREFIX = 'reminder-';
+
 /**
  * An in_progress row older than this is given up on (restart mid-send, or the result could not be stored).
  * Well above the 20s send timeout. It becomes failed/timeout: final, maybe sent.
@@ -74,5 +77,18 @@ export class SendLedger {
         messageId: result.status === 'sent' ? result.messageId : null,
       },
     });
+  }
+
+  /** Returns the subset of WhatsApp message ids sent as automated Reminders. */
+  async findReminderMessageIds(messageIds: string[]): Promise<Set<string>> {
+    if (messageIds.length === 0) return new Set();
+    const rows = await this.db.outgoingMessage.findMany({
+      where: {
+        messageId: { in: messageIds },
+        reference: { startsWith: REMINDER_REFERENCE_PREFIX },
+      },
+      select: { messageId: true },
+    });
+    return new Set(rows.map((r) => r.messageId).filter((id): id is string => id !== null));
   }
 }

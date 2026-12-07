@@ -11,11 +11,13 @@ import { BaileysWhatsApp } from './whatsapp/baileys';
 
 void (async () => {
   const settings = loadSettings();
+  const ledger = new SendLedger(db);
   let forwarder: HttpMessageForwarder | undefined;
   if (settings.backendUrl && settings.serviceToken) {
     forwarder = new HttpMessageForwarder({
       backendUrl: settings.backendUrl,
       serviceToken: settings.serviceToken,
+      reminderLookup: ledger,
     });
   } else if (settings.backendUrl || settings.serviceToken) {
     logger.warn('Message forwarding disabled: both BACKEND_URL and SERVICE_TOKEN must be set', {
@@ -26,6 +28,7 @@ void (async () => {
 
   logger.info('Starting messaging', {
     port: settings.port,
+    syncFullHistory: settings.syncFullHistory,
     forwardingEnabled: Boolean(forwarder),
   });
 
@@ -33,11 +36,12 @@ void (async () => {
     db,
     store: new PrismaMessageStore(db),
     baileysLogLevel: settings.baileysLogLevel,
+    syncFullHistory: settings.syncFullHistory,
     forwarder,
   });
   await whatsapp.start();
 
-  const app = buildApp({ whatsapp, ledger: new SendLedger(db), token: settings.token });
+  const app = buildApp({ whatsapp, ledger, token: settings.token });
   serve({ fetch: app.fetch, port: settings.port }, () => {
     logger.info(`Messaging is listening on :${settings.port}`);
   });
