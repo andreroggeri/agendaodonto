@@ -11,7 +11,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from ai.client import AIDisabledError, AIError, AIPriority, AIUnavailableError
-from ai.tasks import require_live_source, run_ai_task
+from ai.tasks import AI_TASK_MAX_RETRIES, require_live_source, run_ai_task
 from ai.whisper import resolve_whisper_url, transcribe_audio
 from core.messaging import MessagingError, MessagingUnavailable, fetch_audio
 
@@ -78,9 +78,13 @@ def request_suggested_reply(conversation: Conversation, *, steering_hint: str = 
     return suggestion
 
 
-@shared_task
-def generate_suggested_reply(suggestion_id: int, priority: str = AIPriority.LOW) -> None:
-    """Skip closed attempts and publish only if the attempt is still pending when generation finishes."""
+@shared_task(bind=True)
+def generate_suggested_reply(self: Task[[int, str], None], suggestion_id: int, priority: str = AIPriority.LOW) -> None:
+    """Skip closed attempts and publish only if the attempt is still pending when generation finishes.
+
+    Automatic attempts retry transient AI failures under the ``ai.tasks`` policy. Dentist requests
+    fail fast instead, so the Dentist sees "unavailable" and can ask again.
+    """
     pending = SuggestedReply.objects.filter(pk=suggestion_id, status=SuggestedReply.Status.PENDING)
     suggestion = pending.select_related("conversation", "trigger_message").first()
     if suggestion is None:
@@ -91,17 +95,29 @@ def generate_suggested_reply(suggestion_id: int, priority: str = AIPriority.LOW)
             pending.update(status=SuggestedReply.Status.SUPERSEDED, updated_at=timezone.now())
             return
         require_live_source(suggestion.trigger_message.source)
-    draft = None
-    if not suggestion.conversation.muted:
+    if suggestion.conversation.muted:
+        _close_attempt(suggestion, None)
+        return
+
+    def mark_unavailable(exc: AIError) -> None:
+        logger.info("conversations.suggestion_failed suggestion_id=%d error=%s", suggestion_id, type(exc).__name__)
+        pending.update(status=SuggestedReply.Status.UNAVAILABLE, updated_at=timezone.now())
+
+    def work() -> None:
         try:
             draft = draft_suggestion(
                 suggestion.conversation, priority=AIPriority(priority), steering_hint=suggestion.steering_hint
             )
+        except AIUnavailableError:
+            raise
         except AIError as exc:
-            logger.info("conversations.suggestion_failed suggestion_id=%d error=%s", suggestion_id, type(exc).__name__)
-            pending.update(status=SuggestedReply.Status.UNAVAILABLE, updated_at=timezone.now())
+            mark_unavailable(exc)
             return
-    _close_attempt(suggestion, draft)
+        _close_attempt(suggestion, draft)
+
+    run_ai_task(
+        self, work, max_retries=0 if priority == AIPriority.HIGH else AI_TASK_MAX_RETRIES, on_exhausted=mark_unavailable
+    )
 
 
 def _close_attempt(suggestion: SuggestedReply, draft: ReplyDraft | None) -> None:

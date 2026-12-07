@@ -1,9 +1,14 @@
 import json
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
+from unittest.mock import MagicMock
 
+import openai
 import pytest
 
 from ai.client import AIPriority
+from ai.tasks import AI_TASK_MAX_RETRIES
+from config.celery import app as celery_app
 from conversations import suggestions, tasks
 from conversations.ingest import MessageData, ingest_messages
 from conversations.models import ChatMessage, Conversation, SuggestedReply
@@ -57,3 +62,24 @@ def test_close_attempt_publishes_only_a_pending_attempt_on_an_unmuted_conversati
     tasks._close_attempt(suggestion, draft)
     suggestion.refresh_from_db()
     assert suggestion.status == expected
+
+
+@pytest.mark.parametrize(("priority", "calls"), [(AIPriority.LOW, AI_TASK_MAX_RETRIES + 1), (AIPriority.HIGH, 1)])
+def test_transient_ai_failure_retries_automatic_attempts_then_marks_unavailable(settings, monkeypatch, priority, calls):
+    settings.AI_BASE_URL, settings.AI_API_KEY, settings.AI_MODEL = "http://ai.internal/v1", "k", "test-model"
+    settings.AI_MODEL_REPLIES = settings.AI_MODEL_EMBEDDINGS = ""
+    create = MagicMock(side_effect=openai.APIConnectionError(request=MagicMock()))
+    sdk_client = MagicMock(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+    sdk_client.__enter__.return_value = sdk_client
+    monkeypatch.setattr(openai, "OpenAI", MagicMock(return_value=sdk_client))
+    ingest_messages([_incoming("Tem horário amanhã?")])
+    suggestion = SuggestedReply.objects.get()
+
+    celery_app.conf.task_always_eager = True
+    try:
+        tasks.generate_suggested_reply.apply(args=(suggestion.id, priority.value))
+    finally:
+        celery_app.conf.task_always_eager = False
+    suggestion.refresh_from_db()
+    assert suggestion.status == Status.UNAVAILABLE
+    assert create.call_count == calls
