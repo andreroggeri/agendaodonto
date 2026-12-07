@@ -1,5 +1,6 @@
 import { Button } from '@mantine/core'
-import { Check, Phone, UserX, X } from 'lucide-react'
+import { Link } from '@tanstack/react-router'
+import { Check, MessageCircle, Phone, UserX, X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { Appointment } from '../api/generated/model'
 import { formatPhone } from '../patients/phone'
@@ -52,7 +53,20 @@ export function AppointmentCard({ appointment, next = false, saving, onStatus, o
             <button type="button" className={classes.name} onClick={onEdit} aria-label={`Editar consulta de ${name}`}>
               {name}
             </button>
-            <StatusBadge status={status} />
+            <div className={classes.nameTrailing}>
+              {appointment.patient_phone.trim() && (
+                <Link
+                  to="/mensagens"
+                  search={{ patientId: appointment.patient }}
+                  className={classes.messageLink}
+                  aria-label={`Abrir conversa de ${name}`}
+                  title="Abrir conversa"
+                >
+                  <MessageCircle size={iconSize.md} aria-hidden />
+                </Link>
+              )}
+              <StatusBadge status={status} />
+            </div>
           </div>
           {next ? (
             <p className={`${classes.details} ao-num`}>

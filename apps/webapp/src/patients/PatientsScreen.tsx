@@ -1,7 +1,8 @@
 import { Button, Pagination, Paper, Skeleton, Text, TextInput, Title } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { keepPreviousData } from '@tanstack/react-query'
-import { Plus, Search } from 'lucide-react'
+import { Link } from '@tanstack/react-router'
+import { MessageCircle, Plus, Search } from 'lucide-react'
 import { useState } from 'react'
 import { useApiPatientsList } from '../api/generated/endpoints'
 import type { Patient } from '../api/generated/model'
@@ -109,7 +110,7 @@ function pageLabel(control: 'first' | 'previous' | 'last' | 'next') {
 function PatientRow({ patient, onEdit }: { patient: Patient; onEdit: () => void }) {
   const details = [formatPhone(patient.phone), patient.dental_plan_name].filter(Boolean).join(' · ')
   return (
-    <li>
+    <li className={classes.rowItem}>
       <button type="button" className={classes.row} onClick={onEdit} aria-label={`Editar ${patient.name}`}>
         <span className={classes.avatar} aria-hidden>
           {initials(patient.name)}
@@ -119,6 +120,17 @@ function PatientRow({ patient, onEdit }: { patient: Patient; onEdit: () => void 
           <span className={`${classes.details} ao-num`}>{details}</span>
         </span>
       </button>
+      {patient.phone.trim() && (
+        <Link
+          to="/mensagens"
+          search={{ patientId: patient.id }}
+          className={classes.messageLink}
+          aria-label={`Abrir conversa de ${patient.name}`}
+          title="Mensagens"
+        >
+          <MessageCircle size={iconSize.md} aria-hidden />
+        </Link>
+      )}
     </li>
   )
 }

@@ -181,6 +181,10 @@ describe('Agenda, today cards', () => {
       'Próximo, às 11:00 · 30 min · Plano Teste',
     )
     expect(within(cards[0]).getByText('Confirmada')).toBeInTheDocument()
+    expect(within(cards[0]).getByRole('link', { name: 'Abrir conversa de Paciente Gama' })).toHaveAttribute(
+      'href',
+      '/mensagens?patientId=3',
+    )
     expect(within(cards[2]).getByText('Cancelada')).toBeInTheDocument()
   })
 
@@ -557,7 +561,7 @@ describe('Agenda, phone', () => {
       'href',
       'https://wa.me/5511911110001',
     )
-    expect(within(delta).queryByRole('link')).not.toBeInTheDocument()
+    expect(within(delta).queryByRole('link', { name: /^(Ligar|WhatsApp)/ })).not.toBeInTheDocument()
     expect(within(delta).getByText('1234-5678')).toBeInTheDocument()
     expect(within(delta).getByText(/Telefone fora do padrão/)).toBeInTheDocument()
   })

@@ -118,12 +118,19 @@ describe.each(['laptop', 'phone'] as const)('Pacientes screen (%s)', (kind) => {
     servePatients([
       patient(1, 'Paciente Teste', { phone: '+5511912345678', dental_plan: 1, dental_plan_name: 'Plano Alfa' }),
       patient(2, 'Ana Exemplo'),
+      patient(3, 'Sem Telefone', { phone: '' }),
     ])
     open()
     expect(await shownPatients()).toEqual([
       'AEAna Exemplo(11) 90000-0000',
       'PTPaciente Teste(11) 91234-5678 · Plano Alfa',
+      'STSem Telefone',
     ])
+    expect(screen.getByRole('link', { name: 'Abrir conversa de Paciente Teste' })).toHaveAttribute(
+      'href',
+      '/mensagens?patientId=1',
+    )
+    expect(screen.queryByRole('link', { name: 'Abrir conversa de Sem Telefone' })).not.toBeInTheDocument()
   })
 
   it('searches as the Dentist types', async () => {
