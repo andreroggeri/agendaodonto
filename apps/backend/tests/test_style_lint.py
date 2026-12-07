@@ -13,6 +13,7 @@ from conversations.style_lint import lint_draft, normalized_edit_distance
         ("`Oi!`", "Markdown"),
         ("# Boa tarde", "Markdown"),
         ("Veja [o mapa](https://example.com).", "Markdown"),
+        ("**Oi!** https://example.com/como__chegar", "Markdown"),
         ("Oi!\n  - De manhã", "sem listas"),
         ("Oi!\n1. De manhã", "sem listas"),
         ("Oi!\n2) À tarde", "sem listas"),
@@ -38,6 +39,8 @@ def test_lint_reports_disallowed_style(draft: str, violation: str) -> None:
     [
         "Oi, Bia! Pode ser às 14h30 no dia 23/12? 😊",
         "O endereço é https://example.com/como_chegar_agora. <3",
+        "O endereço é https://example.com/como__chegar_agora.",
+        "Mapa: www.example.com/_rota_ ok",
         "Oi! " + ("a" * 596),
         "Oi!\n\nTudo bem?\nPosso sexta.\n\nÀs 14h.\nCombinado?",
     ],

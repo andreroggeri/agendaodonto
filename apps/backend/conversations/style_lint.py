@@ -2,6 +2,7 @@ import re
 
 _MAX_CHARS = 600
 _MAX_LINES = 5
+_URL = re.compile(r"(?:https?://|www\.)[^\s<>()\[\]{}*`]+", re.IGNORECASE)
 
 _RULES = (
     (
@@ -30,7 +31,8 @@ _RULES = (
 
 def lint_draft(text: str) -> list[str]:
     """Return the style violations to report on a draft's retry."""
-    violations = [message for pattern, message in _RULES if pattern.search(text)]
+    without_urls = _URL.sub(" ", text)  # underscores in a plain link are not formatting
+    violations = [message for pattern, message in _RULES if pattern.search(without_urls)]
     if len(text) > _MAX_CHARS or sum(bool(line.strip()) for line in text.splitlines()) > _MAX_LINES:
         violations.append(f"Use até {_MAX_CHARS} caracteres e {_MAX_LINES} linhas de texto.")
     return violations
