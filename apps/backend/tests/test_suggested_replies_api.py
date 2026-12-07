@@ -2,12 +2,13 @@ from unittest.mock import Mock
 
 import pytest
 from celery.exceptions import OperationalError
+from django.db import DataError
 
 from conversations.ingest import index_dentist_reply
 from conversations.models import Conversation, SuggestedReply
 from conversations.tasks import generate_suggested_reply
 from core import messaging
-from core.messaging import MessagingUnavailable, SendResult, SendStatus
+from core.messaging import MessagingMaybeSent, MessagingUnavailable, SendResult, SendStatus
 
 pytestmark = pytest.mark.django_db
 BASE = "/api/conversations/"
@@ -103,6 +104,35 @@ def test_messaging_failure_preserves_ready_suggestion(api, suggestion, gateway):
     assert response.status_code == 503
     suggestion.refresh_from_db()
     assert (suggestion.status, suggestion.final_text, suggestion.edit_distance) == (Status.READY, "", None)
+
+
+def test_suggestion_stays_closed_when_delivery_may_have_happened(api, suggestion, gateway):
+    url = f"{BASE}{suggestion.conversation_id}/suggestions/{suggestion.id}/send/"
+    gateway.side_effect = MessagingMaybeSent("timeout")
+    assert api.post(url, {}).status_code == 504
+    suggestion.refresh_from_db()
+    assert suggestion.status == Status.SENT_AS_IS
+    gateway.side_effect = None
+    gateway.return_value = SendResult(SendStatus.SENT, message_id="x" * 200)  # too long to store locally
+    suggestion.status = Status.READY
+    suggestion.save()
+    with pytest.raises(DataError):
+        api.post(url, {})
+    suggestion.refresh_from_db()
+    assert (suggestion.status, suggestion.final_text) == (Status.SENT_AS_IS, "Oi")
+    assert api.post(url, {}).status_code == 409
+    assert gateway.call_count == 2
+
+
+def test_failed_send_does_not_revive_a_suggestion_the_conversation_moved_past(api, suggestion, gateway):
+    def mute_then_fail(**_: object) -> SendResult:
+        Conversation.objects.filter(pk=suggestion.conversation_id).update(muted=True)
+        raise MessagingUnavailable("offline")
+
+    gateway.side_effect = mute_then_fail
+    assert api.post(f"{BASE}{suggestion.conversation_id}/suggestions/{suggestion.id}/send/", {}).status_code == 503
+    suggestion.refresh_from_db()
+    assert (suggestion.status, suggestion.final_text) == (Status.SUPERSEDED, "")
 
 
 @pytest.mark.django_db(transaction=True)

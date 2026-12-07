@@ -1,4 +1,5 @@
 import logging
+from datetime import datetime
 from functools import partial
 from typing import Any, cast
 
@@ -58,19 +59,52 @@ def _lock_conversation(conversation: Conversation) -> Conversation:
     return get_object_or_404(Conversation.objects.select_for_update(), pk=conversation.pk)
 
 
-@transaction.atomic
+def _claim_suggestion(conversation: Conversation, suggestion_id: int, text: str | None) -> SuggestedReply | None:
+    """Record the outcome and commit it before sending, so no rollback can make the suggestion READY again."""
+    with transaction.atomic():
+        conversation = _lock_conversation(conversation)
+        suggestion = get_object_or_404(SuggestedReply, pk=suggestion_id, conversation=conversation)
+        if conversation.muted or suggestion.status != SuggestedReply.Status.READY:
+            return None
+        draft = suggestion.draft_text.strip()
+        body = draft if text is None else text.strip()
+        unchanged = body == draft
+        suggestion.status = SuggestedReply.Status.SENT_AS_IS if unchanged else SuggestedReply.Status.EDITED
+        suggestion.final_text = body
+        suggestion.edit_distance = 0.0 if unchanged else normalized_edit_distance(draft, body)
+        suggestion.save(update_fields=["status", "final_text", "edit_distance", "updated_at"])
+        suggestion.conversation = conversation
+    return suggestion
+
+
+def _release_suggestion(suggestion: SuggestedReply, last_message_at: datetime | None) -> None:
+    """Nothing was sent: make the suggestion READY again unless the conversation moved on meanwhile."""
+    with transaction.atomic():
+        conversation = _lock_conversation(suggestion.conversation)
+        moved_on = (
+            conversation.muted
+            or conversation.last_message_at != last_message_at
+            or conversation.suggested_replies.filter(pk__gt=suggestion.pk).exists()
+        )
+        SuggestedReply.objects.filter(pk=suggestion.pk, status=suggestion.status).update(
+            status=SuggestedReply.Status.SUPERSEDED if moved_on else SuggestedReply.Status.READY,
+            final_text="",
+            edit_distance=None,
+            updated_at=timezone.now(),
+        )
+
+
 def _send_suggestion(conversation: Conversation, suggestion_id: int, text: str | None = None) -> Response:
-    conversation = _lock_conversation(conversation)
-    suggestion = get_object_or_404(SuggestedReply, pk=suggestion_id, conversation=conversation)
-    if conversation.muted or suggestion.status != SuggestedReply.Status.READY:
+    if (suggestion := _claim_suggestion(conversation, suggestion_id, text)) is None:
         return _stale_suggestion_response()
-    message = send_reply(conversation, suggestion.draft_text if text is None else text)
-    draft = suggestion.draft_text.strip()
-    unchanged = message.text == draft
-    suggestion.status = SuggestedReply.Status.SENT_AS_IS if unchanged else SuggestedReply.Status.EDITED
-    suggestion.final_text = message.text
-    suggestion.edit_distance = 0.0 if unchanged else normalized_edit_distance(draft, message.text)
-    suggestion.save(update_fields=["status", "final_text", "edit_distance", "updated_at"])
+    last_message_at = suggestion.conversation.last_message_at
+    try:
+        message = send_reply(suggestion.conversation, suggestion.final_text)
+    except messaging.MessagingMaybeSent:
+        raise  # may have been delivered: keep the suggestion closed so a retry cannot send it twice
+    except (ReplyError, messaging.MessagingError):
+        _release_suggestion(suggestion, last_message_at)
+        raise
     return Response(s.ChatMessageSerializer(message).data, status=status.HTTP_201_CREATED)
 
 
