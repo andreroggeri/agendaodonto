@@ -107,6 +107,25 @@ def test_ingest_live_audio_queues_and_guards_history_muted_outbound(
     assert (queued, hist_msg.transcript_status) == ([live_msg.id, hist_msg.id], ChatMessage.TranscriptStatus.PENDING)
 
 
+def test_live_audio_whose_type_arrives_later_is_queued_once(
+    client, with_service_token, monkeypatch, django_capture_on_commit_callbacks
+):
+    queued: list[int] = []
+    monkeypatch.setattr(conv_tasks.transcribe_voice_note, "delay", queued.append)
+    deliveries = [_audio_payload(externalId="LATE_TYPE", type=""), _audio_payload(externalId="LATE_TYPE")]
+    for payload in [*deliveries, deliveries[1]]:
+        with django_capture_on_commit_callbacks(execute=True):
+            client.post(
+                INGEST_URL, {"messages": [payload]}, content_type="application/json", headers=with_service_token
+            )
+    msg = ChatMessage.objects.get(external_id="LATE_TYPE")
+    assert (msg.type, msg.transcript_status, queued) == (
+        AUDIO_MESSAGE_TYPE,
+        ChatMessage.TranscriptStatus.PENDING,
+        [msg.id],
+    )
+
+
 def test_fetch_audio_and_errors(mocked_http):
     mocked_http.post(
         f"{MESSAGING_URL}/messages/audio", body=FAKE_AUDIO, headers={"Content-Type": "audio/ogg; codecs=opus"}

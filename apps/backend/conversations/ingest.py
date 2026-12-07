@@ -69,6 +69,8 @@ def upsert_chat_message(conversation: Conversation, data: MessageData) -> tuple[
 
 def _update_existing(conversation: Conversation, existing: ChatMessage, data: MessageData, *, first_live: bool) -> None:
     changed: list[str] = []
+    # Queue once, when this delivery makes the message eligible (first live copy, or its type arrives late).
+    was_wanted = _wants_transcript(conversation, existing)
     if first_live:
         existing.source = ChatMessage.Source.LIVE
         changed.append("source")
@@ -79,7 +81,7 @@ def _update_existing(conversation: Conversation, existing: ChatMessage, data: Me
         if not getattr(existing, field) and getattr(data, field):
             setattr(existing, field, getattr(data, field))
             changed.append(field)
-    queue_transcript = first_live and not existing.transcript_status and _wants_transcript(conversation, existing)
+    queue_transcript = not was_wanted and not existing.transcript_status and _wants_transcript(conversation, existing)
     if queue_transcript:
         existing.transcript_status = ChatMessage.TranscriptStatus.PENDING
         changed.append("transcript_status")
