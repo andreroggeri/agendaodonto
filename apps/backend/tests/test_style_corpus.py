@@ -49,7 +49,24 @@ def test_extract_exchanges_groups_bursts_and_filters_reminders_and_media():
     assert len(pairs) == 1
     assert pairs[0].patient_burst == "Oi doutora, bom dia!\nTem horário amanhã?"
     assert pairs[0].dentist_reply == "Bom dia, Maria!\nTenho às 9h30, pode ser?"
-    assert (pairs[0].source_message_id, pairs[0].timestamp) == ("D2", T0 + timedelta(minutes=6))
+    assert (pairs[0].source_message_id, pairs[0].timestamp) == ("D1", T0 + timedelta(minutes=6))
+
+
+def test_live_exchange_groups_consecutive_replies_under_first_reply_and_matches_extraction():
+    conv = _conv()
+    _msg(conv, "D0", from_me=True, minutes=0, text="Oi! Qualquer coisa estou aqui.")
+    _msg(conv, "P1", from_me=False, minutes=1, text="Tem horário amanhã?")
+    d1 = _msg(conv, "D1", from_me=True, minutes=2, text="Bom dia!")
+    _msg(conv, "REM", from_me=True, minutes=3, is_reminder=True, text="Lembrete: consulta dia 08/12.")
+    d2 = _msg(conv, "D2", from_me=True, minutes=4, text="Tenho às 9h30")
+    _msg(conv, "P2", from_me=False, minutes=5, text="Pode ser!")
+    late = _msg(conv, "D_LATE", from_me=True, minutes=5 + 25 * 60, text="Confirmado.")
+
+    expected = style_corpus.StylePair("Tem horário amanhã?", "Bom dia!\nTenho às 9h30", "D1", d2.timestamp)
+    assert style_corpus.latest_exchange_for_reply(d1) == expected
+    assert style_corpus.latest_exchange_for_reply(d2) == expected
+    assert style_corpus.latest_exchange_for_reply(late) is None
+    assert style_corpus.extract_exchanges(list(conv.messages.all()))[0] == expected
 
 
 def test_live_auto_index_enqueues_on_send_reply_and_phone_ingest_with_guards(
@@ -80,17 +97,18 @@ def test_index_dentist_reply_task_indexes_idempotently_and_guards_history_and_mu
     _msg(conv, "P1", from_me=False, minutes=0, text="Qual o valor da limpeza?")
     _msg(conv, "P2", from_me=False, minutes=1, type="audioMessage", transcript="E aceitam Pix?")
     reply = _msg(conv, "R1", from_me=True, minutes=5, text="A limpeza fica R$ 250 e aceitamos Pix sim!")
-    hist = _msg(conv, "H1", from_me=True, minutes=6, text="Histórico", source=ChatMessage.Source.HISTORY)
+    follow_up = _msg(conv, "R2", from_me=True, minutes=5, text="Quer agendar?")
+    hist = _msg(conv, "H1", from_me=True, minutes=-10, text="Histórico", source=ChatMessage.Source.HISTORY)
     muted_reply = _msg(muted, "M1", from_me=True, minutes=5, text="Oi")
 
     with pytest.raises(ValueError, match="live"):
         conv_tasks.index_dentist_reply.apply(args=(hist.id,)).get()
     assert conv_tasks.index_dentist_reply.apply(args=(muted_reply.id,)).get() == "skipped"
     assert conv_tasks.index_dentist_reply.apply(args=(reply.id,)).get() == "indexed"
-    assert conv_tasks.index_dentist_reply.apply(args=(reply.id,)).get() == "indexed"
+    assert conv_tasks.index_dentist_reply.apply(args=(follow_up.id,)).get() == "indexed"
     ex = StyleExample.objects.get(conversation=conv, source_message_id="R1")
     assert (StyleExample.objects.count(), ex.patient_burst) == (1, "Qual o valor da limpeza?\nE aceitam Pix?")
-    assert ex.dentist_reply == "A limpeza fica R$ 250 e aceitamos Pix sim!"
+    assert ex.dentist_reply == "A limpeza fica R$ 250 e aceitamos Pix sim!\nQuer agendar?"
 
 
 def test_retrieve_similar_examples_orders_by_cosine_and_filters_inactive_muted_and_disabled(monkeypatch):

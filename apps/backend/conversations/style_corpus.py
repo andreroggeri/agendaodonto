@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
-from django.db.models import Q
+from django.db.models import Q, QuerySet
 from pgvector.django import CosineDistance
 
 from ai.client import AIDisabledError, AIPriority, create_embedding
@@ -13,6 +13,7 @@ from .models import ChatMessage, Conversation, StyleExample
 
 MAX_EXCHANGE_GAP = timedelta(hours=24)
 DEFAULT_RETRIEVAL_LIMIT = 6
+_SCAN_LIMIT = 200
 REMINDER_MARKERS = ("lembrete", "passando para lembrar", "confirmação de consulta", "confirmacao de consulta")
 
 
@@ -43,15 +44,16 @@ class _ExchangeBuilder:
     p_lines: list[str] = field(default_factory=list)
     d_lines: list[str] = field(default_factory=list)
     p_ts: datetime | None = None
+    d_first: ChatMessage | None = None
     d_msg: ChatMessage | None = None
 
     def flush(self) -> None:
-        if self.p_lines and self.d_lines and self.d_msg is not None:
+        if self.p_lines and self.d_lines and self.d_first is not None and self.d_msg is not None:
             p_text, d_text = "\n".join(self.p_lines), "\n".join(self.d_lines)
-            self.pairs.append(StylePair(p_text, d_text, self.d_msg.external_id, self.d_msg.timestamp))
+            self.pairs.append(StylePair(p_text, d_text, self.d_first.external_id, self.d_msg.timestamp))
         self.p_lines.clear()
         self.d_lines.clear()
-        self.p_ts, self.d_msg = None, None
+        self.p_ts, self.d_first, self.d_msg = None, None, None
 
     def add_patient(self, text: str, ts: datetime) -> None:
         if self.d_lines or (self.p_ts and ts - self.p_ts > MAX_EXCHANGE_GAP):
@@ -67,11 +69,15 @@ class _ExchangeBuilder:
             self.flush()
             return
         self.d_lines.append(text)
+        self.d_first = self.d_first or msg
         self.d_msg = msg
 
 
 def extract_exchanges(messages: Sequence[ChatMessage]) -> list[StylePair]:
-    """Group chronological messages from one conversation into (patient_burst, dentist_reply) pairs."""
+    """Group chronological messages from one conversation into (patient_burst, dentist_reply) pairs.
+
+    An exchange is identified by its first Dentist reply, so live indexing and this extraction agree.
+    """
     builder = _ExchangeBuilder()
     for msg in sorted(messages, key=lambda m: (m.timestamp, m.id or 0)):
         content = message_content(msg)
@@ -82,25 +88,54 @@ def extract_exchanges(messages: Sequence[ChatMessage]) -> list[StylePair]:
     return builder.pairs
 
 
-def latest_exchange_for_reply(reply_msg: ChatMessage) -> StylePair | None:
-    """Find the contiguous preceding Patient burst (within 24h) paired with ``reply_msg``."""
-    reply_text = message_content(reply_msg)
-    if not reply_msg.from_me or not reply_text or is_automated_reminder(reply_msg):
-        return None
-    before = Q(timestamp__lt=reply_msg.timestamp) | Q(timestamp=reply_msg.timestamp, id__lt=reply_msg.id)
-    cutoff = reply_msg.timestamp - MAX_EXCHANGE_GAP
-    qs = ChatMessage.objects.filter(conversation_id=reply_msg.conversation_id, timestamp__gte=cutoff).filter(before)
+def _usable(msg: ChatMessage) -> bool:
+    return bool(message_content(msg)) and not is_automated_reminder(msg)
+
+
+def _earlier_part(reply_msg: ChatMessage, before: QuerySet[ChatMessage]) -> tuple[list[str], list[ChatMessage]]:
+    """Walk back from ``reply_msg``: earlier consecutive Dentist replies, then the Patient burst."""
     p_lines: list[str] = []
-    for msg in qs.order_by("-timestamp", "-id"):
-        content = message_content(msg)
-        if not content or is_automated_reminder(msg):
-            continue
-        if msg.from_me:
+    replies: list[ChatMessage] = []
+    prev_ts = reply_msg.timestamp
+    for msg in filter(_usable, before[:_SCAN_LIMIT]):
+        if prev_ts - msg.timestamp > MAX_EXCHANGE_GAP or (msg.from_me and p_lines):
             break
-        p_lines.append(content)
+        if msg.from_me:
+            replies.append(msg)
+        else:
+            p_lines.append(message_content(msg))
+        prev_ts = msg.timestamp
+    return p_lines[::-1], replies[::-1]
+
+
+def _later_replies(reply_msg: ChatMessage, after: QuerySet[ChatMessage]) -> list[ChatMessage]:
+    """Walk forward from ``reply_msg``: Dentist replies sent before the Patient writes again."""
+    replies: list[ChatMessage] = []
+    prev_ts = reply_msg.timestamp
+    for msg in filter(_usable, after[:_SCAN_LIMIT]):
+        if not msg.from_me or msg.timestamp - prev_ts > MAX_EXCHANGE_GAP:
+            break
+        replies.append(msg)
+        prev_ts = msg.timestamp
+    return replies
+
+
+def latest_exchange_for_reply(reply_msg: ChatMessage) -> StylePair | None:
+    """Build the exchange ``reply_msg`` belongs to: the preceding Patient burst and every consecutive
+    Dentist reply around it. Keyed by the first Dentist reply, so each new reply updates one record.
+    """
+    if not reply_msg.from_me or not _usable(reply_msg):
+        return None
+    same_conv = ChatMessage.objects.filter(conversation_id=reply_msg.conversation_id).exclude(pk=reply_msg.pk)
+    ts, pk = reply_msg.timestamp, reply_msg.id
+    before = same_conv.filter(Q(timestamp__lt=ts) | Q(timestamp=ts, id__lt=pk)).order_by("-timestamp", "-id")
+    after = same_conv.filter(Q(timestamp__gt=ts) | Q(timestamp=ts, id__gt=pk)).order_by("timestamp", "id")
+    p_lines, earlier = _earlier_part(reply_msg, before)
     if not p_lines:
         return None
-    return StylePair("\n".join(reversed(p_lines)), reply_text, reply_msg.external_id, reply_msg.timestamp)
+    replies = [*earlier, reply_msg, *_later_replies(reply_msg, after)]
+    d_text = "\n".join(message_content(m) for m in replies)
+    return StylePair("\n".join(p_lines), d_text, replies[0].external_id, replies[-1].timestamp)
 
 
 def index_style_pair(
