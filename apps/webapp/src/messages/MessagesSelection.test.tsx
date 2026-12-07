@@ -58,4 +58,20 @@ describe('Mensagens thread selection', () => {
     expect(screen.getByRole('heading', { name: 'Ana Exemplo' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Bruno Exemplo' })).not.toBeInTheDocument()
   })
+
+  it('opens a deep-linked conversation even when the list fails', async () => {
+    serve(() => [], { 42: conversation(42, 'Carla Exemplo') })
+    server.use(http.get('/api/conversations/', () => new HttpResponse(null, { status: 400 })))
+    renderApp('/mensagens?conversationId=42')
+
+    expect(await screen.findByRole('heading', { name: 'Carla Exemplo' })).toBeInTheDocument()
+  })
+
+  it.each(['laptop', 'phone'] as const)('shows when a deep-linked conversation fails to load (%s)', async (size) => {
+    mockScreen(size)
+    serve(() => [ANA])
+    renderApp('/mensagens?conversationId=42')
+
+    expect(await screen.findByText('Não foi possível carregar a conversa.')).toHaveAttribute('role', 'alert')
+  })
 })

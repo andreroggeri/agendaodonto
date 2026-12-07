@@ -40,7 +40,7 @@ export function ConversationThread(p: { conversation: Conversation; onBack?: () 
   }
 
   return (
-    <Paper component="section" className={classes.panel} aria-label="Conversa">
+    <Paper component="section" className={classes.panel} data-phone={p.phone || undefined} aria-label="Conversa">
       <Group gap="xs" wrap="wrap" component="header" className={classes.bar}>
         {p.phone && p.onBack && (
           <Button variant="subtle" size="xs" leftSection={<ArrowLeft size={iconSize.sm} />} onClick={p.onBack}>

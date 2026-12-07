@@ -33,7 +33,7 @@ export function MessagesScreen(p: { initialPatientId?: number; initialConversati
   const [debouncedSearch] = useDebouncedValue(query.search, 250)
   const listQuery = useConversations({ filter: query.filter, search: debouncedSearch, patientId: query.patientId })
   const conversations = listQuery.data ?? []
-  const { active, select } = useActiveConversation(conversations, listQuery.isSuccess, {
+  const { active, select, lookup } = useActiveConversation(conversations, !listQuery.isPending, {
     initialId: p.initialConversationId ?? null,
     autoOpen: !phone || Boolean(p.initialPatientId),
   })
@@ -58,11 +58,14 @@ export function MessagesScreen(p: { initialPatientId?: number; initialConversati
     <Stack gap="md">
       <Title order={1}>Mensagens</Title>
       {phone ? (
-        list
+        <>
+          <StatusNote {...lookup} empty={false} noun="a conversa" />
+          {list}
+        </>
       ) : (
         <div className={classes.split}>
           {list}
-          <DesktopThread active={active} />
+          <DesktopThread active={active} lookup={lookup} />
         </div>
       )}
     </Stack>
@@ -72,7 +75,7 @@ export function MessagesScreen(p: { initialPatientId?: number; initialConversati
 /** The open thread. It does not depend on the list filter: it is fetched by id when the list does not have it. */
 function useActiveConversation(
   conversations: Conversation[],
-  listLoaded: boolean,
+  listSettled: boolean,
   initial: { initialId: number | null; autoOpen: boolean },
 ) {
   const [selection, setSelection] = useState({ id: initial.initialId, autoOpen: initial.autoOpen })
@@ -83,17 +86,24 @@ function useActiveConversation(
   const listed = selection.id !== null ? conversations.find((c) => c.id === selection.id) : undefined
   const [lastListed, setLastListed] = useState<Conversation | null>(null)
   if (listed && listed !== lastListed) setLastListed(listed)
-  const fetched = useConversation(selection.id, listLoaded && !listed)
+  // Wait for the list (it may have the thread), but a failed list must not block the lookup.
+  const fetched = useConversation(selection.id, listSettled && !listed)
   const active = listed ?? fetched.data ?? (lastListed?.id === selection.id ? lastListed : null)
+  const lookup = { isError: !active && fetched.isError, isLoading: !active && fetched.isLoading }
   const select = (id: number | null) => setSelection({ id, autoOpen: false })
-  return { active, select }
+  return { active, select, lookup }
 }
 
-function DesktopThread({ active }: { active: Conversation | null }) {
-  if (active) return <ConversationThread conversation={active} phone={false} />
+function DesktopThread(p: { active: Conversation | null; lookup: { isError: boolean; isLoading: boolean } }) {
+  if (p.active) return <ConversationThread conversation={p.active} phone={false} />
+  const pending = p.lookup.isError || p.lookup.isLoading
   return (
     <Paper component="section" className={classes.panel} p="xl">
-      <p className={classes.muted}>Selecione uma conversa para ver as mensagens.</p>
+      {pending ? (
+        <StatusNote {...p.lookup} empty={false} noun="a conversa" />
+      ) : (
+        <p className={classes.muted}>Selecione uma conversa para ver as mensagens.</p>
+      )}
     </Paper>
   )
 }
