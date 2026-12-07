@@ -8,7 +8,7 @@ from conversations.ingest import index_dentist_reply
 from conversations.models import Conversation, SuggestedReply
 from conversations.tasks import generate_suggested_reply
 from core import messaging
-from core.messaging import MessagingMaybeSent, MessagingUnavailable, SendResult, SendStatus
+from core.messaging import MessagingMaybeSent, MessagingSendTimedOut, MessagingUnavailable, SendResult, SendStatus
 
 pytestmark = pytest.mark.django_db
 BASE = "/api/conversations/"
@@ -122,6 +122,16 @@ def test_suggestion_stays_closed_when_delivery_may_have_happened(api, suggestion
     assert (suggestion.status, suggestion.final_text) == (Status.SENT_AS_IS, "Oi")
     assert api.post(url, {}).status_code == 409
     assert gateway.call_count == 2
+
+
+def test_suggestion_stays_closed_when_the_send_read_times_out(api, suggestion, gateway):
+    url = f"{BASE}{suggestion.conversation_id}/suggestions/{suggestion.id}/send/"
+    gateway.side_effect = MessagingSendTimedOut("read timeout")
+    assert api.post(url, {}).status_code == 504
+    suggestion.refresh_from_db()
+    assert suggestion.status == Status.SENT_AS_IS
+    assert api.post(url, {}).status_code == 409
+    assert gateway.call_count == 1
 
 
 def test_failed_send_does_not_revive_a_suggestion_the_conversation_moved_past(api, suggestion, gateway):

@@ -100,7 +100,7 @@ def _send_suggestion(conversation: Conversation, suggestion_id: int, text: str |
     last_message_at = suggestion.conversation.last_message_at
     try:
         message = send_reply(suggestion.conversation, suggestion.final_text)
-    except messaging.MessagingMaybeSent:
+    except (messaging.MessagingMaybeSent, messaging.MessagingSendTimedOut):
         raise  # may have been delivered: keep the suggestion closed so a retry cannot send it twice
     except (ReplyError, messaging.MessagingError):
         _release_suggestion(suggestion, last_message_at)
