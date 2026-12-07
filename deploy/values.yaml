@@ -118,6 +118,7 @@ ingress:
 # Optional internal AI service (OpenAI-compatible). Blank baseUrl keeps AI disabled.
 ai:
   baseUrl: ""
+  whisperUrl: ""
   models:
     default: ""
     replies: ""
