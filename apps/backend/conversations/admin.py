@@ -1,6 +1,7 @@
 from typing import TYPE_CHECKING
 
 from django.contrib import admin
+from django.http import HttpRequest
 
 from .models import ChatMessage, ClinicSettings, Conversation, StyleExample
 
@@ -31,6 +32,10 @@ class ChatMessageAdmin(ChatMessageAdminBase):
 class ClinicSettingsAdmin(ClinicSettingsAdminBase):
     list_display = ["id", "style_profile_edited_by_user", "updated_at"]
     readonly_fields = ["updated_at"]
+
+    # save() always writes pk 1, so Add would overwrite the existing row.
+    def has_add_permission(self, request: HttpRequest) -> bool:
+        return not ClinicSettings.objects.exists() and super().has_add_permission(request)
 
 
 @admin.register(StyleExample)

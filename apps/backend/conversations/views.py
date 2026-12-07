@@ -199,13 +199,16 @@ class ClinicSettingsView(APIView):
 
     @extend_schema(request=s.ClinicSettingsSerializer, responses=s.ClinicSettingsSerializer)
     def patch(self, request: Request) -> Response:
-        settings_obj = ClinicSettings.load()
-        previous_style = settings_obj.style_profile
-        serializer = s.ClinicSettingsSerializer(settings_obj, data=request.data, partial=True)
-        serializer.is_valid(raise_exception=True)
-        validated = cast(dict[str, Any], serializer.validated_data)
-        if "style_profile" in validated and validated["style_profile"] != previous_style:
-            serializer.save(style_profile_edited_by_user=True)
-        else:
-            serializer.save()
+        ClinicSettings.load()
+        # save() writes every column: lock the row so a concurrent PATCH cannot revert this one's fields.
+        with transaction.atomic():
+            settings_obj = ClinicSettings.objects.select_for_update().get(pk=1)
+            previous_style = settings_obj.style_profile
+            serializer = s.ClinicSettingsSerializer(settings_obj, data=request.data, partial=True)
+            serializer.is_valid(raise_exception=True)
+            validated = cast(dict[str, Any], serializer.validated_data)
+            if "style_profile" in validated and validated["style_profile"] != previous_style:
+                serializer.save(style_profile_edited_by_user=True)
+            else:
+                serializer.save()
         return Response(serializer.data)

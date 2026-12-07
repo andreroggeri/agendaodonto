@@ -4,7 +4,7 @@ Two CNPG clusters, one instance each. The operator creates the "<name>-app" secr
 Wave -1: ArgoCD waits for them to be healthy before the migration job runs.
 */ -}}
 {{- $pg := .Values.postgres -}}
-{{- range $cluster := list (dict "name" "app-db" "database" $.Values.database.app.name "size" $pg.app.size "imageName" $pg.app.imageName) (dict "name" "messaging-db" "database" "messaging" "size" $pg.messaging.size) }}
+{{- range $cluster := list (dict "name" "app-db" "database" $.Values.database.app.name "size" $pg.app.size "imageName" $pg.app.imageName "extensions" (list "vector")) (dict "name" "messaging-db" "database" "messaging" "size" $pg.messaging.size) }}
 ---
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
@@ -28,6 +28,13 @@ spec:
     initdb:
       database: {{ $cluster.database }}
       owner: {{ $cluster.database }}
+      {{- with $cluster.extensions }}
+      # Runs as superuser at bootstrap: the owner role cannot create untrusted extensions such as vector.
+      postInitApplicationSQL:
+        {{- range . }}
+        - CREATE EXTENSION IF NOT EXISTS {{ . }};
+        {{- end }}
+      {{- end }}
   postgresql:
     parameters:
       shared_buffers: "64MB"

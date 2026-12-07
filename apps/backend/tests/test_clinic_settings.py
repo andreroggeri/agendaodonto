@@ -68,6 +68,16 @@ def test_clinic_settings_patch_style_profile_sets_edited_flag_true(api):
     assert ClinicSettings.load().style_profile_edited_by_user is True
 
 
+def test_admin_cannot_add_a_second_clinic_settings_row(client, as_dentist):
+    add_url = "/admin/conversations/clinicsettings/add/"
+    assert client.get(add_url, headers=as_dentist).status_code == 200
+
+    ClinicSettings.objects.create(style_profile="Tom acolhedor.", style_profile_edited_by_user=True)
+
+    assert client.get(add_url, headers=as_dentist).status_code == 403
+    assert ClinicSettings.objects.get().style_profile == "Tom acolhedor."
+
+
 def test_style_example_stores_pgvector_embedding():
     conversation = Conversation.objects.create(
         remote_jid="5511988887777@s.whatsapp.net",
