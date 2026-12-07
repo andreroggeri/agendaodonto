@@ -118,6 +118,14 @@ def test_live_delivery_of_message_stored_from_history_sets_awaiting_reply_once(c
     assert conv.awaiting_reply is False
 
 
+def test_live_delivery_without_reminder_flag_keeps_stored_reminder(client, with_service_token):
+    reminder = msg(externalId="REM", fromMe=True, isReminder=True, source="history", timestamp="2026-12-06T12:10:00Z")
+    ingest(client, with_service_token, [msg(), reminder])
+    ingest(client, with_service_token, [{**reminder, "isReminder": False, "source": "live"}])
+    conv = Conversation.objects.get(remote_jid=JID_MARIA)
+    assert conv.awaiting_reply is True
+
+
 def test_empty_push_name_takes_newest_name_from_older_history_batch(client, with_service_token):
     ingest(
         client, with_service_token, [msg(externalId="OUT", fromMe=True, pushName="", timestamp="2026-12-06T12:00:00Z")]

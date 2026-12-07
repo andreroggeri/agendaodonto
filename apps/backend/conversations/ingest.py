@@ -73,13 +73,13 @@ def _lock_or_create_conversation(remote_jid: str, phone: str) -> Conversation:
         return Conversation.objects.select_for_update().get(remote_jid=remote_jid)
 
 
-def _apply_live_awaiting_reply(conversation: Conversation, item: MessageData, *, first_live: bool) -> None:
+def _apply_live_awaiting_reply(conversation: Conversation, msg: ChatMessage, *, first_live: bool) -> None:
     if not first_live:
         return
-    if not item.from_me:
+    if not msg.from_me:
         if not conversation.muted:
             conversation.awaiting_reply = True
-    elif not item.is_reminder:
+    elif not msg.is_reminder:
         conversation.awaiting_reply = False
 
 
@@ -98,11 +98,11 @@ def _ingest_conversation_batch(remote_jid: str, items: Sequence[MessageData]) ->
         if not item.from_me and item.push_name and is_latest:
             conversation.push_name = item.push_name
             name_set_in_batch = True
-        _, created, first_live = upsert_chat_message(conversation, item)
+        msg, created, first_live = upsert_chat_message(conversation, item)
         created_count += int(created)
         if prev_last is None or item.timestamp > prev_last:
             conversation.last_message_at = item.timestamp
-        _apply_live_awaiting_reply(conversation, item, first_live=first_live)
+        _apply_live_awaiting_reply(conversation, msg, first_live=first_live)
 
     conversation.save(update_fields=["phone", "push_name", "awaiting_reply", "last_message_at", "updated_at"])
     return created_count
