@@ -53,6 +53,7 @@ One line per item: name, what it does, link. Move items between sections as thei
 - **Coverage on changed lines**: app CI runs on every PR, stacked ones too, and prints how much of the changed lines tests cover (target 80%, report-only for now). ([#349](https://github.com/andreroggeri/agendaodonto/issues/349))
 - **Signed-in User's name**: the header shows the User's name from tinyauth's `Remote-Name` (email if none). ([#353](https://github.com/andreroggeri/agendaodonto/pull/353))
 - **AI setup**: Django AI client foundation, logical model slots, dedicated Celery `ai` worker, and `NetworkPolicy` isolation. ([#205](https://github.com/andreroggeri/agendaodonto/issues/205), [#232](https://github.com/andreroggeri/agendaodonto/issues/232), [#406](https://github.com/andreroggeri/agendaodonto/issues/406))
+- **WhatsApp conversation ingest**: normalized 1:1 conversations and messages in Django, service-token ingest from messaging, and outbound reply sending. ([#407](https://github.com/andreroggeri/agendaodonto/issues/407))
 
 ## Planned
 
