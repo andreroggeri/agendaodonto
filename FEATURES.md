@@ -54,7 +54,7 @@ One line per item: name, what it does, link. Move items between sections as thei
 - **Signed-in User's name**: the header shows the User's name from tinyauth's `Remote-Name` (email if none). ([#353](https://github.com/andreroggeri/agendaodonto/pull/353))
 - **AI setup**: Django AI client foundation, logical model slots, dedicated Celery `ai` worker, and `NetworkPolicy` isolation. ([#205](https://github.com/andreroggeri/agendaodonto/issues/205), [#232](https://github.com/andreroggeri/agendaodonto/issues/232), [#406](https://github.com/andreroggeri/agendaodonto/issues/406))
 - **WhatsApp conversation ingest**: normalized 1:1 conversations and messages in Django, service-token ingest from messaging, and outbound reply sending. ([#407](https://github.com/andreroggeri/agendaodonto/issues/407))
-- **Clinic inbox (`Mensagens`)**: Dentist-authenticated inbox API and client for 1:1 WhatsApp conversations, Patient context, mute toggle, and manual replies. ([#408](https://github.com/andreroggeri/agendaodonto/issues/408))
+- **Clinic inbox (`Mensagens`)**: Dentist-authenticated inbox API and web UI for 1:1 WhatsApp conversations, shared-phone Patient context, mute toggle, manual replies, voice-note transcripts/retry, and deep-links from Agenda and Patients. ([#408](https://github.com/andreroggeri/agendaodonto/issues/408))
 - **Voice-note transcription**: local `whisper.cpp` transcription for live incoming WhatsApp audio messages, with transient audio fetch and manual retry. ([#409](https://github.com/andreroggeri/agendaodonto/issues/409))
 
 ## Planned
