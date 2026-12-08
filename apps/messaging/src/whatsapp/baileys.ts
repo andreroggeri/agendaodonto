@@ -90,12 +90,13 @@ export class BaileysWhatsApp implements WhatsApp {
       if (events['connection.update']) this.onConnectionUpdate(socket, events['connection.update']);
       if (events['contacts.upsert']) this.options.forwarder?.recordContacts(events['contacts.upsert']);
       if (events['contacts.update']) this.options.forwarder?.recordContacts(events['contacts.update']);
-      if (events['chats.phoneNumberShare']) {
-        const { lid, jid } = events['chats.phoneNumberShare'];
-        this.options.forwarder?.recordLidMapping(lid, jid);
+      if (events['lid-mapping.update']) {
+        const { lid, pn } = events['lid-mapping.update'];
+        this.options.forwarder?.recordLidMapping(lid, pn);
       }
       if (events['messaging-history.set']) {
-        const { chats, contacts, messages } = events['messaging-history.set'];
+        const { chats, contacts, messages, lidPnMappings } = events['messaging-history.set'];
+        lidPnMappings?.forEach(({ lid, pn }) => this.options.forwarder?.recordLidMapping(lid, pn));
         this.options.forwarder?.recordContacts(contacts);
         this.options.forwarder?.recordChats(chats);
         await this.handleMessages(messages, 'history');
@@ -150,7 +151,7 @@ export class BaileysWhatsApp implements WhatsApp {
       await socket?.logout();
     } catch (err) {
       logger.warn('Logout call failed, clearing the session anyway', { error: String(err) });
-      socket?.end(undefined);
+      await socket?.end(undefined);
     }
     await this.clearSession();
     await this.start();

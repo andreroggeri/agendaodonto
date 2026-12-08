@@ -19,8 +19,14 @@ const JID = '5511900000001@s.whatsapp.net';
 const TS = 1_796_558_400; // 2026-12-06T12:00:00.000Z
 
 function msg(o: Record<string, string | boolean | null> = {}, content?: WAMessage['message']): WAMessage {
-  const { remoteJid = JID, id = 'MSG_1', fromMe = false, remoteJidAlt, senderPn, text, pushName } = o;
-  const key = { remoteJid, id, fromMe, ...(remoteJidAlt && { remoteJidAlt }), ...(senderPn && { senderPn }) };
+  const { remoteJid = JID, id = 'MSG_1', fromMe = false, remoteJidAlt, participantAlt, text, pushName } = o;
+  const key = {
+    remoteJid,
+    id,
+    fromMe,
+    ...(remoteJidAlt && { remoteJidAlt }),
+    ...(participantAlt && { participantAlt }),
+  };
   return {
     key: key as WAMessage['key'],
     message: content ?? { conversation: (text as string | undefined) ?? 'Olá, gostaria de remarcar.' },
@@ -111,23 +117,33 @@ describe('HttpMessageForwarder', () => {
     ]);
   });
 
-  it('resolves @lid via contacts, chats, remoteJidAlt, incoming senderPn, and falls back to null', async () => {
+  it('resolves @lid via contacts, chats, remoteJidAlt, incoming participantAlt, and falls back to null', async () => {
     const { forwarder, requests } = setup();
-    forwarder.recordContacts([{ id: '5511900000002@s.whatsapp.net', lid: '222000000000002@lid' }]);
+    forwarder.recordContacts([
+      { id: '5511900000002@s.whatsapp.net', lid: '222000000000002@lid' },
+      { id: '777000000000007@lid', phoneNumber: '5511900000007@s.whatsapp.net' },
+    ]);
     forwarder.recordChats([{ id: '666000000000006@lid', pnJid: '5511900000006@s.whatsapp.net' }]);
     await forwarder.forward(
       [
         msg({ remoteJid: '222000000000002:0@lid', id: 'L1' }),
         msg({ remoteJid: '666000000000006@lid', id: 'L5' }),
+        msg({ remoteJid: '777000000000007@lid', id: 'L6' }),
         msg({ remoteJid: '333000000000003@lid', id: 'L2', remoteJidAlt: '5511900000003@s.whatsapp.net' }),
-        msg({ remoteJid: '444000000000004@lid', id: 'L3', senderPn: '5511900000004@s.whatsapp.net' }),
-        msg({ remoteJid: '555000000000005@lid', id: 'L4', fromMe: true, senderPn: '5511999990000@s.whatsapp.net' }),
+        msg({ remoteJid: '444000000000004@lid', id: 'L3', participantAlt: '5511900000004@s.whatsapp.net' }),
+        msg({
+          remoteJid: '555000000000005@lid',
+          id: 'L4',
+          fromMe: true,
+          participantAlt: '5511999990000@s.whatsapp.net',
+        }),
       ],
       'live',
     );
     expect(requests[0].messages.map((m) => [m.externalId, m.phone])).toEqual([
       ['L1', '+5511900000002'],
       ['L5', '+5511900000006'],
+      ['L6', '+5511900000007'],
       ['L2', '+5511900000003'],
       ['L3', '+5511900000004'],
       ['L4', null],

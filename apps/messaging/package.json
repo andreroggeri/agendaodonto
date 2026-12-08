@@ -33,7 +33,7 @@
     "@hono/node-server": "^2.1.11",
     "@hono/zod-openapi": "^1.6.4",
     "@prisma/client": "^5.4.2",
-    "@whiskeysockets/baileys": "^6.7.24",
+    "@whiskeysockets/baileys": "^7.1.1",
     "dotenv": "^16.0.3",
     "hono": "^4.13.23",
     "pino": "^10.4.0",

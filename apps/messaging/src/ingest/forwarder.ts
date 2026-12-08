@@ -1,4 +1,4 @@
-import { Chat, Contact, WAMessage, normalizeMessageContent } from '@whiskeysockets/baileys';
+import { Chat, Contact, WAMessage, WAMessageKey, normalizeMessageContent } from '@whiskeysockets/baileys';
 import { normalizePhone } from '../http/phone';
 import logger from '../logging';
 import { ExtractedMessage, MessageSource, extractMessage } from '../store/message-store';
@@ -8,7 +8,6 @@ const DEFAULT_TIMEOUT_MS = 30_000;
 const MAX_KNOWN_REMINDER_IDS = 1_000;
 
 /** Forward-compatible Baileys key fields (v6 `senderPn`/`senderLid`, v7 `remoteJidAlt`). */
-type ExtendedMessageKey = WAMessage['key'] & { remoteJidAlt?: string | null };
 
 export interface IngestMessage {
   remoteJid: string;
@@ -76,7 +75,7 @@ class LidPhoneMap {
 
   recordContact(contact: Partial<Contact>): void {
     const lid = contact.lid?.endsWith('@lid') ? contact.lid : contact.id?.endsWith('@lid') ? contact.id : undefined;
-    const pnJid = contact.jid ?? (contact.id && !contact.id.endsWith('@lid') ? contact.id : undefined);
+    const pnJid = contact.phoneNumber ?? (contact.id && !contact.id.endsWith('@lid') ? contact.id : undefined);
     this.record(lid, pnJid);
   }
 
@@ -86,14 +85,14 @@ class LidPhoneMap {
 }
 
 function learnLidFromMessage(message: WAMessage, lidMap: LidPhoneMap): void {
-  const key = message.key as ExtendedMessageKey;
+  const key: WAMessageKey = message.key;
   const { remoteJid } = key;
   if (remoteJid?.endsWith('@lid')) {
     lidMap.record(remoteJid, key.remoteJidAlt);
-    if (!key.fromMe) lidMap.record(remoteJid, key.senderPn);
+    if (!key.fromMe) lidMap.record(remoteJid, key.participantAlt);
   } else if (remoteJid?.endsWith('@s.whatsapp.net')) {
     lidMap.record(key.remoteJidAlt, remoteJid);
-    if (!key.fromMe) lidMap.record(key.senderLid, remoteJid);
+    if (!key.fromMe) lidMap.record(key.participantAlt, remoteJid);
   }
 }
 
