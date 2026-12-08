@@ -1,0 +1,97 @@
+from typing import TYPE_CHECKING
+
+from django.db import models
+from rest_framework.exceptions import ValidationError
+
+from patients.models import Patient
+from patients.serializers import to_e164
+
+if TYPE_CHECKING:
+    from django.db.models.manager import RelatedManager
+
+WHATSAPP_USER_JID_SUFFIX = "@s.whatsapp.net"
+
+
+def _try_e164(raw: str) -> str | None:
+    try:
+        return to_e164(raw)
+    except ValidationError:
+        return None
+
+
+def normalize_phone(raw: str | None) -> str:
+    """Normalize a phone to Patient.phone's E.164 format, upgrading 12-digit BR WhatsApp mobiles."""
+    value = (raw or "").strip()
+    if not value:
+        return ""
+    if (parsed := _try_e164(value)) is not None:
+        return parsed
+    digits = "".join(ch for ch in value if ch.isdigit())
+    if len(digits) == 12 and digits.startswith("55") and (with_nine := _try_e164(f"+{digits[:4]}9{digits[4:]}")):
+        return with_nine
+    return value
+
+
+def resolve_phone(phone: str | None, remote_jid: str) -> str:
+    if normalized := normalize_phone(phone):
+        return normalized
+    if remote_jid.endswith(WHATSAPP_USER_JID_SUFFIX):
+        digits = remote_jid.removesuffix(WHATSAPP_USER_JID_SUFFIX).split(":", 1)[0]
+        return normalize_phone(f"+{digits}" if digits else "")
+    return ""
+
+
+class Conversation(models.Model):
+    """A 1:1 WhatsApp conversation keyed by remote_jid; linked dynamically to Patients by phone."""
+
+    remote_jid = models.CharField(max_length=128, unique=True)
+    phone = models.CharField(max_length=32, blank=True, default="", db_index=True)
+    push_name = models.CharField(max_length=255, blank=True, default="")
+    muted = models.BooleanField(default=False, db_index=True)
+    awaiting_reply = models.BooleanField(default=False, db_index=True)
+    last_message_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    if TYPE_CHECKING:
+        messages: RelatedManager["ChatMessage"]
+
+    class Meta:
+        ordering = ["-last_message_at", "-id"]
+
+    def __str__(self) -> str:
+        return self.push_name or self.phone or self.remote_jid
+
+    def matched_patients(self) -> models.QuerySet[Patient]:
+        return Patient.objects.filter(phone=self.phone) if self.phone else Patient.objects.none()
+
+
+class ChatMessage(models.Model):
+    """One message in a 1:1 WhatsApp conversation."""
+
+    class Source(models.TextChoices):
+        LIVE = "live", "Ao vivo"
+        HISTORY = "history", "Histórico"
+
+    conversation = models.ForeignKey(Conversation, on_delete=models.CASCADE, related_name="messages")
+    external_id = models.CharField(max_length=128)
+    from_me = models.BooleanField()
+    type = models.CharField(max_length=64, blank=True, default="")
+    text = models.TextField(blank=True, default="")
+    transcript = models.TextField(blank=True, default="")
+    source = models.CharField(max_length=16, choices=Source.choices)
+    is_reminder = models.BooleanField(default=False)
+    timestamp = models.DateTimeField(db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["timestamp", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["conversation", "external_id", "from_me"], name="uniq_chatmessage_conv_ext_from_me"
+            )
+        ]
+        indexes = [models.Index(fields=["conversation", "timestamp"], name="idx_chatmessage_conv_ts")]
+
+    def __str__(self) -> str:
+        return f"conv={self.conversation_id} ({'out' if self.from_me else 'in'}) {self.external_id}"
