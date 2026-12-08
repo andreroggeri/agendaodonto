@@ -152,6 +152,9 @@ SPECTACULAR_SETTINGS = {
         "ReminderStatusEnum": "reminders.planning.ReminderStatus",
         "WhatsAppSessionStateEnum": "core.whatsapp.SESSION_STATES",
         "MessagingErrorCodeEnum": "core.whatsapp.ERROR_CODES",
+        "ChatMessageSourceEnum": "conversations.models.ChatMessage.Source",
+        "ConversationFilterEnum": "conversations.filters.InboxFilter",
+        "ReplyErrorCodeEnum": "conversations.serializers.REPLY_ERROR_CODES",
     },
 }
 
