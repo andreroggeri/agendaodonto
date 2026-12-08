@@ -296,6 +296,38 @@ paths:
               schema:
                 $ref: '#/components/schemas/ReplyError'
           description: Send timed out; message may have been delivered.
+  /api/conversations/{id}/messages/{message_id}/transcribe/:
+    post:
+      operationId: api_conversations_messages_transcribe
+      description: Dentist-authenticated inbox endpoints for 1:1 WhatsApp conversations.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este conversation.
+        required: true
+      - in: path
+        name: message_id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - api
+      security:
+      - remoteEmail: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatMessage'
+          description: ''
+        '400':
+          description: Message is not a live audio message.
+        '404':
+          description: Conversation or message not found.
   /api/conversations/summary/:
     get:
       operationId: api_conversations_summary
@@ -939,6 +971,9 @@ components:
         * `confirmed` - Confirmada
         * `no_show` - Faltou
         * `cancelled` - Cancelada
+    BlankEnum:
+      enum:
+      - ''
     ChatMessage:
       type: object
       properties:
@@ -960,6 +995,11 @@ components:
         transcript:
           type: string
           readOnly: true
+        transcript_status:
+          readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/TranscriptStatusEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         source:
           allOf:
           - $ref: '#/components/schemas/ChatMessageSourceEnum'
@@ -980,6 +1020,7 @@ components:
       - text
       - timestamp
       - transcript
+      - transcript_status
       - type
     ChatMessageSourceEnum:
       enum:
@@ -1449,6 +1490,17 @@ components:
       description: |-
         * `F` - Feminino
         * `M` - Masculino
+    TranscriptStatusEnum:
+      enum:
+      - pending
+      - done
+      - failed
+      type: string
+      description: |-
+        * `` - Sem transcrição
+        * `pending` - Transcrevendo
+        * `done` - Transcrito
+        * `failed` - Falhou
     WhatsAppQr:
       type: object
       properties:

@@ -953,6 +953,80 @@ export const useApiConversationsMessagesCreate = <TError = ErrorType<ReplyError>
       return useMutation(getApiConversationsMessagesCreateMutationOptions(options), queryClient);
     }
 
+export const getApiConversationsMessagesTranscribeUrl = (id: number,
+    messageId: string,) => {
+
+
+
+
+  return `/api/conversations/${id}/messages/${messageId}/transcribe/`
+}
+
+/**
+ * Dentist-authenticated inbox endpoints for 1:1 WhatsApp conversations.
+ */
+export const apiConversationsMessagesTranscribe = async (id: number,
+    messageId: string, options?: Parameters<typeof apiFetch>[1]): Promise<ChatMessage> => {
+
+  return apiFetch<ChatMessage>(getApiConversationsMessagesTranscribeUrl(id,messageId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getApiConversationsMessagesTranscribeMutationKey = () => ['apiConversationsMessagesTranscribe'] as const;
+
+export const getApiConversationsMessagesTranscribeMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiConversationsMessagesTranscribe>>, TError,ApiConversationsMessagesTranscribeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof apiConversationsMessagesTranscribe>>, TError,ApiConversationsMessagesTranscribeMutationVariables, TContext> => {
+
+const mutationKey = getApiConversationsMessagesTranscribeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof apiConversationsMessagesTranscribe>>, ApiConversationsMessagesTranscribeMutationVariables> = (props) => {
+          const {id,messageId} = props ?? {};
+
+          return  apiConversationsMessagesTranscribe(id,messageId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApiConversationsMessagesTranscribeMutationResult = NonNullable<Awaited<ReturnType<typeof apiConversationsMessagesTranscribe>>>
+
+    export type ApiConversationsMessagesTranscribeMutationError = ErrorType<void>
+    export type ApiConversationsMessagesTranscribeMutationVariables = {id: number;messageId: string}
+
+    /** Dentist-authenticated inbox endpoints for 1:1 WhatsApp conversations. */
+export const useApiConversationsMessagesTranscribe = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiConversationsMessagesTranscribe>>, TError,ApiConversationsMessagesTranscribeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof apiConversationsMessagesTranscribe>>,
+        TError,
+        ApiConversationsMessagesTranscribeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApiConversationsMessagesTranscribeMutationOptions(options), queryClient);
+    }
+
 export const getApiConversationsSummaryUrl = () => {
 
 

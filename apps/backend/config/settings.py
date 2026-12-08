@@ -155,6 +155,7 @@ SPECTACULAR_SETTINGS = {
         "WhatsAppSessionStateEnum": "core.whatsapp.SESSION_STATES",
         "MessagingErrorCodeEnum": "core.whatsapp.ERROR_CODES",
         "ChatMessageSourceEnum": "conversations.models.ChatMessage.Source",
+        "TranscriptStatusEnum": "conversations.models.ChatMessage.TranscriptStatus",
         "ConversationFilterEnum": "conversations.filters.InboxFilter",
         "ReplyErrorCodeEnum": "conversations.serializers.REPLY_ERROR_CODES",
     },
@@ -164,6 +165,7 @@ CELERY_BROKER_URL = os.environ.get("CELERY_BROKER_URL", "redis://localhost:6379/
 CELERY_TIMEZONE = TIME_ZONE
 CELERY_TASK_ROUTES = {
     "ai.*": {"queue": "ai"},
+    "conversations.tasks.transcribe_voice_note": {"queue": "ai"},
 }
 CELERY_BEAT_SCHEDULE = {
     "send-due-reminders": {"task": "reminders.tasks.send_due_reminders", "schedule": 5 * 60},

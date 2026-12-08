@@ -4,10 +4,12 @@ from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from functools import partial
 
 from django.db import IntegrityError, transaction
 
-from .models import ChatMessage, Conversation, resolve_phone
+from .models import AUDIO_MESSAGE_TYPE, ChatMessage, Conversation, resolve_phone
+from .tasks import enqueue_transcription
 
 
 @dataclass(frozen=True)
@@ -24,6 +26,16 @@ class MessageData:
     push_name: str = ""
 
 
+def _wants_transcript(conversation: Conversation, msg: ChatMessage | MessageData) -> bool:
+    """Only live incoming voice notes in unmuted conversations get transcribed."""
+    return (
+        msg.source == ChatMessage.Source.LIVE
+        and not msg.from_me
+        and msg.type == AUDIO_MESSAGE_TYPE
+        and not conversation.muted
+    )
+
+
 def upsert_chat_message(conversation: Conversation, data: MessageData) -> tuple[ChatMessage, bool, bool]:
     """Idempotently store a ChatMessage on (conversation, external_id, from_me). Caller locks `conversation`.
 
@@ -34,20 +46,31 @@ def upsert_chat_message(conversation: Conversation, data: MessageData) -> tuple[
         conversation=conversation, external_id=data.external_id, from_me=data.from_me
     ).first()
     if existing is None:
+        should_transcribe = _wants_transcript(conversation, data)
         msg = ChatMessage.objects.create(
             conversation=conversation,
             external_id=data.external_id,
             from_me=data.from_me,
             type=data.type,
             text=data.text,
+            transcript_status=ChatMessage.TranscriptStatus.PENDING if should_transcribe else "",
             timestamp=data.timestamp,
             source=data.source,
             is_reminder=data.is_reminder,
         )
+        if should_transcribe:
+            transaction.on_commit(partial(enqueue_transcription, msg.id))
         return msg, True, data.source == ChatMessage.Source.LIVE
 
-    changed: list[str] = []
     first_live = data.source == ChatMessage.Source.LIVE and existing.source == ChatMessage.Source.HISTORY
+    _update_existing(conversation, existing, data, first_live=first_live)
+    return existing, False, first_live
+
+
+def _update_existing(conversation: Conversation, existing: ChatMessage, data: MessageData, *, first_live: bool) -> None:
+    changed: list[str] = []
+    # Queue once, when this delivery makes the message eligible (first live copy, or its type arrives late).
+    was_wanted = _wants_transcript(conversation, existing)
     if first_live:
         existing.source = ChatMessage.Source.LIVE
         changed.append("source")
@@ -58,9 +81,14 @@ def upsert_chat_message(conversation: Conversation, data: MessageData) -> tuple[
         if not getattr(existing, field) and getattr(data, field):
             setattr(existing, field, getattr(data, field))
             changed.append(field)
+    queue_transcript = not was_wanted and not existing.transcript_status and _wants_transcript(conversation, existing)
+    if queue_transcript:
+        existing.transcript_status = ChatMessage.TranscriptStatus.PENDING
+        changed.append("transcript_status")
     if changed:
         existing.save(update_fields=changed)
-    return existing, False, first_live
+    if queue_transcript:
+        transaction.on_commit(partial(enqueue_transcription, existing.id))
 
 
 def _lock_or_create_conversation(remote_jid: str, phone: str) -> Conversation:

@@ -1,7 +1,10 @@
 import logging
+from functools import partial
 from typing import Any, cast
 
+from django.db import transaction
 from django.db.models import F, QuerySet
+from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
@@ -14,9 +17,10 @@ from core.views import InternalAPIView
 from . import serializers as s
 from .filters import ConversationFilter
 from .ingest import MessageData, ingest_messages
-from .models import ChatMessage, Conversation
+from .models import AUDIO_MESSAGE_TYPE, ChatMessage, Conversation
 from .queries import enrich_conversations
 from .services import ReplyError, ReplyNoWhatsAppError, send_reply
+from .tasks import enqueue_transcription
 
 logger = logging.getLogger(__name__)
 
@@ -153,3 +157,33 @@ class ConversationViewSet(viewsets.GenericViewSet):
         except (ReplyError, messaging.MessagingError) as exc:
             return _reply_error_response(exc)
         return Response(s.ChatMessageSerializer(message).data, status=status.HTTP_201_CREATED)
+
+    @extend_schema(
+        operation_id="api_conversations_messages_transcribe",
+        request=None,
+        responses={
+            202: s.ChatMessageSerializer,
+            400: OpenApiResponse(description="Message is not a live audio message."),
+            404: OpenApiResponse(description="Conversation or message not found."),
+        },
+    )
+    @action(detail=True, methods=["post"], url_path=r"messages/(?P<message_id>\d+)/transcribe", filter_backends=[])
+    def transcribe_message(self, request: Request, pk: str | None = None, message_id: str | None = None) -> Response:
+        conversation = self.get_object()
+        message = get_object_or_404(ChatMessage, pk=message_id, conversation=conversation)
+        if (
+            message.source != ChatMessage.Source.LIVE
+            or message.from_me
+            or message.type != AUDIO_MESSAGE_TYPE
+            or conversation.muted
+            or message.transcript
+        ):
+            return Response({"detail": "Esta mensagem não pode ser transcrita."}, status=status.HTTP_400_BAD_REQUEST)
+        pending = ChatMessage.TranscriptStatus.PENDING
+        with transaction.atomic():
+            # Claim atomically: a message already pending keeps its single queued task.
+            claimed = ChatMessage.objects.filter(pk=message.pk).exclude(transcript_status=pending)
+            if claimed.update(transcript_status=pending):
+                transaction.on_commit(partial(enqueue_transcription, message.id))
+        message.refresh_from_db(fields=["transcript_status"])
+        return Response(s.ChatMessageSerializer(message).data, status=status.HTTP_202_ACCEPTED)
