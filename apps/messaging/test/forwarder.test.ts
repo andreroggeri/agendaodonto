@@ -1,7 +1,17 @@
+import { PrismaClient } from '@prisma/client';
 import { WAMessage } from '@whiskeysockets/baileys';
-import { describe, expect, it, vi } from 'vitest';
-import { FetchFn, HttpMessageForwarder, IngestMessage, isOneToOneJid, phoneFromJid } from '../src/ingest/forwarder';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import {
+  FetchFn,
+  HttpMessageForwarder,
+  IngestMessage,
+  ReminderLookup,
+  isOneToOneJid,
+  phoneFromJid,
+} from '../src/ingest/forwarder';
 import logger from '../src/logging';
+import { loadSettings } from '../src/settings';
+import { SendLedger } from '../src/store/send-ledger';
 
 const BACKEND = 'https://backend.internal:8000';
 const TOKEN = 'test-service-token';
@@ -9,9 +19,10 @@ const JID = '5511900000001@s.whatsapp.net';
 const TS = 1_796_558_400; // 2026-12-06T12:00:00.000Z
 
 function msg(o: Record<string, string | boolean | null> = {}, content?: WAMessage['message']): WAMessage {
-  const { remoteJid = JID, id = 'MSG_1', fromMe = false, text, pushName } = o;
+  const { remoteJid = JID, id = 'MSG_1', fromMe = false, remoteJidAlt, senderPn, text, pushName } = o;
+  const key = { remoteJid, id, fromMe, ...(remoteJidAlt && { remoteJidAlt }), ...(senderPn && { senderPn }) };
   return {
-    key: { remoteJid, id, fromMe } as WAMessage['key'],
+    key: key as WAMessage['key'],
     message: content ?? { conversation: (text as string | undefined) ?? 'Olá, gostaria de remarcar.' },
     messageTimestamp: TS,
     pushName: (pushName as string | undefined) ?? 'Maria Silva',
@@ -20,6 +31,8 @@ function msg(o: Record<string, string | boolean | null> = {}, content?: WAMessag
 
 function setup(
   o: {
+    reminderIds?: string[];
+    reminderLookup?: ReminderLookup;
     batchSize?: number;
     backendUrl?: string;
     respond?: (call: number) => Response;
@@ -31,10 +44,14 @@ function setup(
     requests.push({ url, init, messages: body.messages });
     return o.respond ? o.respond(requests.length) : new Response(null, { status: 200 });
   };
+  const set = new Set(o.reminderIds ?? []);
+  const reminderLookup = o.reminderLookup ?? {
+    findReminderMessageIds: async (ids: string[]) => new Set(ids.filter((id) => set.has(id))),
+  };
   const { backendUrl = BACKEND, batchSize } = o;
   return {
     requests,
-    forwarder: new HttpMessageForwarder({ backendUrl, serviceToken: TOKEN, batchSize, fetchFn }),
+    forwarder: new HttpMessageForwarder({ backendUrl, serviceToken: TOKEN, reminderLookup, batchSize, fetchFn }),
   };
 }
 
@@ -94,6 +111,46 @@ describe('HttpMessageForwarder', () => {
     ]);
   });
 
+  it('resolves @lid via contacts, chats, remoteJidAlt, incoming senderPn, and falls back to null', async () => {
+    const { forwarder, requests } = setup();
+    forwarder.recordContacts([{ id: '5511900000002@s.whatsapp.net', lid: '222000000000002@lid' }]);
+    forwarder.recordChats([{ id: '666000000000006@lid', pnJid: '5511900000006@s.whatsapp.net' }]);
+    await forwarder.forward(
+      [
+        msg({ remoteJid: '222000000000002:0@lid', id: 'L1' }),
+        msg({ remoteJid: '666000000000006@lid', id: 'L5' }),
+        msg({ remoteJid: '333000000000003@lid', id: 'L2', remoteJidAlt: '5511900000003@s.whatsapp.net' }),
+        msg({ remoteJid: '444000000000004@lid', id: 'L3', senderPn: '5511900000004@s.whatsapp.net' }),
+        msg({ remoteJid: '555000000000005@lid', id: 'L4', fromMe: true, senderPn: '5511999990000@s.whatsapp.net' }),
+      ],
+      'live',
+    );
+    expect(requests[0].messages.map((m) => [m.externalId, m.phone])).toEqual([
+      ['L1', '+5511900000002'],
+      ['L5', '+5511900000006'],
+      ['L2', '+5511900000003'],
+      ['L3', '+5511900000004'],
+      ['L4', null],
+    ]);
+  });
+
+  it('flags automated Reminders and leaves manual replies and incoming messages unflagged', async () => {
+    const { forwarder, requests } = setup({ reminderIds: ['REM_1'] });
+    await forwarder.forward(
+      [
+        msg({ id: 'REM_1', fromMe: true, text: 'Lembrete de consulta' }),
+        msg({ id: 'REPLY_1', fromMe: true, text: 'Pode vir às 15h!' }),
+        msg({ id: 'REM_1', fromMe: false, text: 'Combinado' }),
+      ],
+      'live',
+    );
+    expect(requests[0].messages.map((m) => [m.externalId, m.fromMe, m.isReminder])).toEqual([
+      ['REM_1', true, true],
+      ['REPLY_1', true, false],
+      ['REM_1', false, false],
+    ]);
+  });
+
   it('chunks history batches, preserves source=history, survives errors, and never logs message text', async () => {
     const { forwarder, requests } = setup({
       batchSize: 2,
@@ -126,5 +183,60 @@ describe('HttpMessageForwarder', () => {
 
     expect(await forwarder.forward([msg()], 'live')).toBe(forwarded);
     expect(cancel).toHaveBeenCalledOnce();
+  });
+
+  it('chunks reminder lookups and forwards only incoming messages from a chunk whose lookup fails', async () => {
+    const calls: string[][] = [];
+    const { forwarder, requests } = setup({
+      batchSize: 2,
+      reminderLookup: {
+        findReminderMessageIds: async (ids) => {
+          calls.push(ids);
+          if (calls.length === 1) throw new Error('db down');
+          return new Set(['OUT_3']);
+        },
+      },
+    });
+    const batch = [msg({ id: 'OUT_1', fromMe: true }), msg({ id: 'IN_1' }), msg({ id: 'OUT_3', fromMe: true })];
+    expect(await forwarder.forward(batch, 'history')).toBe(2);
+    expect(calls).toEqual([['OUT_1'], ['OUT_3']]);
+    expect(requests.map((r) => r.messages.map((m) => [m.externalId, m.isReminder]))).toEqual([
+      [['IN_1', false]],
+      [['OUT_3', true]],
+    ]);
+  });
+});
+
+describe('SendLedger.findReminderMessageIds and loadSettings', () => {
+  const originalEnv = { ...process.env };
+  afterAll(() => {
+    process.env = originalEnv;
+  });
+
+  it('queries OutgoingMessage with the reminder- prefix', async () => {
+    const findMany = vi.fn<(...a: unknown[]) => Promise<Array<{ messageId: string | null }>>>(async () => [
+      { messageId: 'WA_REM_1' },
+      { messageId: null },
+    ]);
+    const ledger = new SendLedger({ outgoingMessage: { findMany } } as unknown as PrismaClient);
+    expect([...(await ledger.findReminderMessageIds([]))]).toEqual([]);
+    expect([...(await ledger.findReminderMessageIds(['WA_REM_1', 'WA_REPLY_1']))]).toEqual(['WA_REM_1']);
+    expect(findMany).toHaveBeenCalledTimes(1);
+    expect(findMany).toHaveBeenCalledWith({
+      where: { messageId: { in: ['WA_REM_1', 'WA_REPLY_1'] }, reference: { startsWith: 'reminder-' } },
+      select: { messageId: true },
+    });
+  });
+
+  it('parses optional backendUrl, serviceToken, and syncFullHistory', () => {
+    process.env = {
+      MESSAGING_TOKEN: 't',
+      BACKEND_URL: ' http://b:8000/// ',
+      SERVICE_TOKEN: ' s ',
+      SYNC_FULL_HISTORY: 'true',
+    };
+    expect(loadSettings()).toMatchObject({ backendUrl: 'http://b:8000', serviceToken: 's', syncFullHistory: true });
+    process.env = { MESSAGING_TOKEN: 't' };
+    expect(loadSettings()).toMatchObject({ backendUrl: null, serviceToken: null, syncFullHistory: false });
   });
 });

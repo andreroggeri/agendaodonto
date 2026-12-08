@@ -1,10 +1,13 @@
-import { WAMessage, normalizeMessageContent } from '@whiskeysockets/baileys';
+import { Chat, Contact, WAMessage, normalizeMessageContent } from '@whiskeysockets/baileys';
 import { normalizePhone } from '../http/phone';
 import logger from '../logging';
 import { ExtractedMessage, MessageSource, extractMessage } from '../store/message-store';
 
 const DEFAULT_BATCH_SIZE = 200;
 const DEFAULT_TIMEOUT_MS = 30_000;
+
+/** Forward-compatible Baileys key fields (v6 `senderPn`/`senderLid`, v7 `remoteJidAlt`). */
+type ExtendedMessageKey = WAMessage['key'] & { remoteJidAlt?: string | null };
 
 export interface IngestMessage {
   remoteJid: string;
@@ -19,8 +22,15 @@ export interface IngestMessage {
   isReminder: boolean;
 }
 
+export interface ReminderLookup {
+  findReminderMessageIds: (messageIds: string[]) => Promise<Set<string>>;
+}
+
 export interface MessageForwarder {
   forward: (messages: WAMessage[], source: MessageSource) => Promise<number>;
+  recordContacts: (contacts: Partial<Contact>[]) => void;
+  recordChats: (chats: Partial<Chat>[]) => void;
+  recordLidMapping: (lid: string, jid: string) => void;
 }
 
 export type FetchFn = (url: string, init: RequestInit) => Promise<Response>;
@@ -28,6 +38,7 @@ export type FetchFn = (url: string, init: RequestInit) => Promise<Response>;
 interface ForwarderOptions {
   backendUrl: string;
   serviceToken: string;
+  reminderLookup: ReminderLookup;
   batchSize?: number;
   timeoutMs?: number;
   fetchFn?: FetchFn;
@@ -49,9 +60,45 @@ export function phoneFromJid(jid: string): string | null {
   return digits ? `+${digits}` : null;
 }
 
+const canonicalLid = (lid: string) => `${lid.split('@')[0].split(':')[0]}@lid`;
+
+/** In-memory map from WhatsApp `@lid` identifiers to E.164 phone numbers (`+<digits>`). */
+class LidPhoneMap {
+  private readonly phones = new Map<string, string>();
+
+  record(lid: string | null | undefined, jid: string | null | undefined): void {
+    if (!lid?.endsWith('@lid') || !jid) return;
+    const phone = phoneFromJid(jid);
+    if (phone) this.phones.set(canonicalLid(lid), phone);
+  }
+
+  recordContact(contact: Partial<Contact>): void {
+    const lid = contact.lid?.endsWith('@lid') ? contact.lid : contact.id?.endsWith('@lid') ? contact.id : undefined;
+    const pnJid = contact.jid ?? (contact.id && !contact.id.endsWith('@lid') ? contact.id : undefined);
+    this.record(lid, pnJid);
+  }
+
+  resolve(lid: string): string | null {
+    return this.phones.get(canonicalLid(lid)) ?? null;
+  }
+}
+
+function learnLidFromMessage(message: WAMessage, lidMap: LidPhoneMap): void {
+  const key = message.key as ExtendedMessageKey;
+  const { remoteJid } = key;
+  if (remoteJid?.endsWith('@lid')) {
+    lidMap.record(remoteJid, key.remoteJidAlt);
+    if (!key.fromMe) lidMap.record(remoteJid, key.senderPn);
+  } else if (remoteJid?.endsWith('@s.whatsapp.net')) {
+    lidMap.record(key.remoteJidAlt, remoteJid);
+    if (!key.fromMe) lidMap.record(key.senderLid, remoteJid);
+  }
+}
+
 /** Normalizes 1:1 WhatsApp messages and pushes them in chunks to Django's internal ingest endpoint. */
 export class HttpMessageForwarder implements MessageForwarder {
   private readonly endpoint: string;
+  private readonly lidMap = new LidPhoneMap();
 
   constructor(private readonly options: ForwarderOptions) {
     const baseUrl = options.backendUrl.replace(/\/+$/, '');
@@ -61,7 +108,13 @@ export class HttpMessageForwarder implements MessageForwarder {
     this.endpoint = `${baseUrl}/internal/messages/ingest/`;
   }
 
+  recordContacts = (contacts: Partial<Contact>[]): void => contacts.forEach((c) => this.lidMap.recordContact(c));
+  recordChats = (chats: Partial<Chat>[]): void =>
+    chats.forEach((c) => this.lidMap.record(c.lidJid || c.id, c.pnJid || c.id));
+  recordLidMapping = (lid: string, jid: string): void => this.lidMap.record(lid, jid);
+
   forward = async (messages: WAMessage[], source: MessageSource): Promise<number> => {
+    for (const message of messages) learnLidFromMessage(message, this.lidMap);
     const extracted = messages
       .map((m) => extractMessage({ ...m, message: normalizeMessageContent(m.message) }))
       .filter((m): m is ExtractedMessage => m !== null && isOneToOneJid(m.remoteJid));
@@ -70,10 +123,17 @@ export class HttpMessageForwarder implements MessageForwarder {
     const batchSize = this.options.batchSize ?? DEFAULT_BATCH_SIZE;
     let forwarded = 0;
     for (let i = 0; i < extracted.length; i += batchSize) {
-      const slice = extracted.slice(i, i + batchSize);
+      let slice = extracted.slice(i, i + batchSize);
+      let reminderIds = await this.lookupReminders(slice, source);
+      if (!reminderIds) {
+        // Incoming messages need no reminder classification; hold back only the unclassified outgoing ones.
+        slice = slice.filter((m) => !m.fromMe);
+        reminderIds = new Set();
+        if (slice.length === 0) continue;
+      }
       const chunk: IngestMessage[] = slice.map((m) => ({
         remoteJid: m.remoteJid,
-        phone: phoneFromJid(m.remoteJid),
+        phone: m.remoteJid.endsWith('@s.whatsapp.net') ? phoneFromJid(m.remoteJid) : this.lidMap.resolve(m.remoteJid),
         externalId: m.id,
         fromMe: m.fromMe,
         pushName: m.pushName,
@@ -81,13 +141,24 @@ export class HttpMessageForwarder implements MessageForwarder {
         text: m.text,
         timestamp: m.timestamp.toISOString(),
         source,
-        isReminder: false,
+        isReminder: m.fromMe && reminderIds.has(m.id),
       }));
       if (await this.postChunk(chunk, source)) forwarded += chunk.length;
     }
     if (forwarded > 0) logger.info('Forwarded messages', { source, forwarded, total: extracted.length });
     return forwarded;
   };
+
+  private async lookupReminders(messages: ExtractedMessage[], source: MessageSource): Promise<Set<string> | null> {
+    const fromMeIds = [...new Set(messages.filter((m) => m.fromMe).map((m) => m.id))];
+    if (fromMeIds.length === 0) return new Set();
+    try {
+      return await this.options.reminderLookup.findReminderMessageIds(fromMeIds);
+    } catch (err) {
+      logger.error('Failed to look up reminder message ids', { source, count: messages.length, error: String(err) });
+      return null;
+    }
+  }
 
   private async postChunk(chunk: IngestMessage[], source: MessageSource): Promise<boolean> {
     const fetchFn = this.options.fetchFn ?? fetch;

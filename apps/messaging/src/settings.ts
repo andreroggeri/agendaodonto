@@ -19,6 +19,7 @@ export function loadSettings() {
     baileysLogLevel: process.env.BAILEYS_LOG_LEVEL ?? 'warn',
     backendUrl: rawBackendUrl || null,
     serviceToken: optional('SERVICE_TOKEN'),
+    syncFullHistory: process.env.SYNC_FULL_HISTORY === 'true',
   };
 }
 
