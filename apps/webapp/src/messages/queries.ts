@@ -10,8 +10,12 @@ import {
   useApiConversationsMessagesTranscribe,
   useApiConversationsPartialUpdate,
   useApiConversationsRetrieve,
+  useApiConversationsSuggestionsDismiss,
+  useApiConversationsSuggestionsGenerate,
+  useApiConversationsSuggestionsSend,
   useApiConversationsSummary,
 } from '../api/generated/endpoints'
+import { ApiError } from '../api/fetcher'
 import type { ApiConversationsListFilter } from '../api/generated/model'
 
 const ACTIVE_MS = 5_000
@@ -54,18 +58,51 @@ export function useToggleMute() {
   })
 }
 
-export function useSendReply() {
+function useRefreshInbox() {
   const qc = useQueryClient()
-  return useApiConversationsMessagesCreate({
+  return (id: number, sent = false) =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: getApiConversationsRetrieveQueryKey(id) }),
+      qc.invalidateQueries({ queryKey: getApiConversationsListQueryKey() }),
+      ...(sent
+        ? [
+            qc.invalidateQueries({ queryKey: getApiConversationsMessagesListQueryKey(id) }),
+            qc.invalidateQueries({ queryKey: getApiConversationsSummaryQueryKey() }),
+          ]
+        : []),
+    ])
+}
+
+function useSendMutationOptions() {
+  const refresh = useRefreshInbox()
+  return {
     mutation: {
-      onSuccess: (_data, vars) => {
-        void qc.invalidateQueries({ queryKey: getApiConversationsMessagesListQueryKey(vars.id) })
-        void qc.invalidateQueries({ queryKey: getApiConversationsRetrieveQueryKey(vars.id) })
-        void qc.invalidateQueries({ queryKey: getApiConversationsListQueryKey() })
-        void qc.invalidateQueries({ queryKey: getApiConversationsSummaryQueryKey() })
+      onSuccess: (_data: unknown, { id }: { id: number }) => refresh(id, true),
+      onError: (error: unknown, { id }: { id: number }) => {
+        if (error instanceof ApiError && error.status === 409) return refresh(id)
+      },
+    },
+  }
+}
+
+export const useSendReply = () => useApiConversationsMessagesCreate(useSendMutationOptions())
+
+export const useSendSuggestion = () => useApiConversationsSuggestionsSend(useSendMutationOptions())
+
+export function useSuggestionActions() {
+  const refresh = useRefreshInbox()
+  const generate = useApiConversationsSuggestionsGenerate({
+    mutation: { onSuccess: (_data, { id }) => refresh(id) },
+  })
+  const dismiss = useApiConversationsSuggestionsDismiss({
+    mutation: {
+      onSuccess: (_data, { id }) => refresh(id),
+      onError: (error, { id }) => {
+        if (error instanceof ApiError && error.status === 409) return refresh(id)
       },
     },
   })
+  return { generate, dismiss }
 }
 
 export function useRetryTranscription() {

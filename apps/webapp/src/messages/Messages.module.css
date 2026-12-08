@@ -135,6 +135,17 @@
 .composerInput {
   flex: 1;
 }
+.suggestion {
+  margin: var(--ao-space-sm) var(--ao-space-md);
+  padding: var(--ao-space-md);
+  background: var(--ao-surface);
+}
+.suggestionText {
+  max-height: 6lh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
 .error {
   margin: 0;
   color: var(--ao-danger);
