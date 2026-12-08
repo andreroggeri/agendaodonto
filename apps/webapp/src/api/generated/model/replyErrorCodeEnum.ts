@@ -11,6 +11,7 @@
  * * `messaging_unavailable` - messaging_unavailable
  * * `messaging_timeout` - messaging_timeout
  * * `messaging_error` - messaging_error
+ * * `stale_suggestion` - stale_suggestion
  */
 export type ReplyErrorCodeEnum = typeof ReplyErrorCodeEnum[keyof typeof ReplyErrorCodeEnum];
 
@@ -21,4 +22,5 @@ export const ReplyErrorCodeEnum = {
   messaging_unavailable: 'messaging_unavailable',
   messaging_timeout: 'messaging_timeout',
   messaging_error: 'messaging_error',
+  stale_suggestion: 'stale_suggestion',
 } as const;

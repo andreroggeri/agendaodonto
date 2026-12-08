@@ -1,11 +1,13 @@
 import logging
+from datetime import datetime
 from functools import partial
 from typing import Any, cast
 
 from django.db import transaction
 from django.db.models import F, QuerySet
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import OpenApiResponse, extend_schema
+from django.utils import timezone
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.request import Request
@@ -18,10 +20,18 @@ from core.views import InternalAPIView
 from . import serializers as s
 from .filters import ConversationFilter
 from .ingest import MessageData, ingest_messages
-from .models import AUDIO_MESSAGE_TYPE, ChatMessage, ClinicSettings, Conversation
+from .models import (
+    ACTIVE_SUGGESTION_STATUSES,
+    AUDIO_MESSAGE_TYPE,
+    ChatMessage,
+    ClinicSettings,
+    Conversation,
+    SuggestedReply,
+)
 from .queries import enrich_conversations
 from .services import ReplyError, ReplyNoWhatsAppError, send_reply
-from .tasks import enqueue_transcription
+from .style_lint import normalized_edit_distance
+from .tasks import enqueue_transcription, request_suggested_reply
 
 logger = logging.getLogger(__name__)
 
@@ -29,11 +39,73 @@ EMPTY_REPLY_DETAIL = "A mensagem não pode estar vazia."
 TIMEOUT_DETAIL = "O envio demorou demais e pode já ter sido entregue. Verifique antes de tentar novamente."
 REPLY_ERROR_RESPONSES = {
     400: OpenApiResponse(s.ReplyErrorSerializer, description="Invalid reply or conversation without phone."),
+    409: OpenApiResponse(s.ReplyErrorSerializer, description="The suggestion is no longer available."),
     422: OpenApiResponse(s.ReplyErrorSerializer, description="Phone number is not registered on WhatsApp."),
     502: OpenApiResponse(s.ReplyErrorSerializer, description="Messaging answered with an unexpected error."),
     503: OpenApiResponse(s.ReplyErrorSerializer, description="Messaging is unreachable. Try again later."),
     504: OpenApiResponse(s.ReplyErrorSerializer, description="Send timed out; message may have been delivered."),
 }
+SUGGESTION_ID = OpenApiParameter("suggestion_id", int, OpenApiParameter.PATH)
+
+
+def _stale_suggestion_response() -> Response:
+    return Response(
+        {"code": "stale_suggestion", "detail": "Esta sugestão não está mais disponível."},
+        status=status.HTTP_409_CONFLICT,
+    )
+
+
+def _lock_conversation(conversation: Conversation) -> Conversation:
+    return get_object_or_404(Conversation.objects.select_for_update(), pk=conversation.pk)
+
+
+def _claim_suggestion(conversation: Conversation, suggestion_id: int, text: str | None) -> SuggestedReply | None:
+    """Record the outcome and commit it before sending, so no rollback can make the suggestion READY again."""
+    with transaction.atomic():
+        conversation = _lock_conversation(conversation)
+        suggestion = get_object_or_404(SuggestedReply, pk=suggestion_id, conversation=conversation)
+        if conversation.muted or suggestion.status != SuggestedReply.Status.READY:
+            return None
+        draft = suggestion.draft_text.strip()
+        body = draft if text is None else text.strip()
+        unchanged = body == draft
+        suggestion.status = SuggestedReply.Status.SENT_AS_IS if unchanged else SuggestedReply.Status.EDITED
+        suggestion.final_text = body
+        suggestion.edit_distance = 0.0 if unchanged else normalized_edit_distance(draft, body)
+        suggestion.save(update_fields=["status", "final_text", "edit_distance", "updated_at"])
+        suggestion.conversation = conversation
+    return suggestion
+
+
+def _release_suggestion(suggestion: SuggestedReply, last_message_at: datetime | None) -> None:
+    """Nothing was sent: make the suggestion READY again unless the conversation moved on meanwhile."""
+    with transaction.atomic():
+        conversation = _lock_conversation(suggestion.conversation)
+        moved_on = (
+            conversation.muted
+            or conversation.last_message_at != last_message_at
+            or conversation.suggested_replies.filter(pk__gt=suggestion.pk).exists()
+        )
+        SuggestedReply.objects.filter(pk=suggestion.pk, status=suggestion.status).update(
+            status=SuggestedReply.Status.SUPERSEDED if moved_on else SuggestedReply.Status.READY,
+            final_text="",
+            edit_distance=None,
+            updated_at=timezone.now(),
+        )
+
+
+def _send_suggestion(conversation: Conversation, suggestion_id: int, text: str | None = None) -> Response:
+    if (suggestion := _claim_suggestion(conversation, suggestion_id, text)) is None:
+        return _stale_suggestion_response()
+    last_message_at = suggestion.conversation.last_message_at
+    try:
+        message = send_reply(suggestion.conversation, suggestion.final_text)
+    except (messaging.MessagingMaybeSent, messaging.MessagingSendTimedOut):
+        raise  # may have been delivered: keep the suggestion closed so a retry cannot send it twice
+    except (ReplyError, messaging.MessagingError):
+        _release_suggestion(suggestion, last_message_at)
+        raise
+    return Response(s.ChatMessageSerializer(message).data, status=status.HTTP_201_CREATED)
 
 
 def _reply_error_response(exc: ReplyError | messaging.MessagingError) -> Response:
@@ -122,12 +194,15 @@ class ConversationViewSet(viewsets.GenericViewSet):
         body.is_valid(raise_exception=True)
         validated = cast(dict[str, bool], body.validated_data)
         if "muted" in validated:
-            conversation.muted = validated["muted"]
-            update_fields = ["muted", "updated_at"]
-            if conversation.muted:
-                conversation.awaiting_reply = False
-                update_fields.append("awaiting_reply")
-            conversation.save(update_fields=update_fields)
+            with transaction.atomic():
+                conversation = _lock_conversation(conversation)
+                conversation.muted = validated["muted"]
+                if conversation.muted:
+                    conversation.awaiting_reply = False
+                    conversation.suggested_replies.filter(status__in=ACTIVE_SUGGESTION_STATUSES).update(
+                        status=SuggestedReply.Status.SUPERSEDED, updated_at=timezone.now()
+                    )
+                conversation.save(update_fields=["muted", "awaiting_reply", "updated_at"])
         return Response(s.ConversationSerializer(enrich_conversations([conversation])[0]).data)
 
     @extend_schema(operation_id="api_conversations_summary", responses=s.ConversationSummarySerializer)
@@ -150,14 +225,61 @@ class ConversationViewSet(viewsets.GenericViewSet):
     def send_message(self, request: Request, pk: str | None = None) -> Response:
         conversation = self.get_object()
         body = s.SendMessageSerializer(data=request.data)
-        if not body.is_valid():
+        if not body.is_valid() and "text" in body.errors:
             return _reply_error_response(ReplyError(EMPTY_REPLY_DETAIL))
-        text = cast(dict[str, str], body.validated_data)["text"]
+        body.is_valid(raise_exception=True)
+        data = cast(dict[str, Any], body.validated_data)
         try:
-            message = send_reply(conversation, text)
+            if "suggestion_id" in data:
+                return _send_suggestion(conversation, data["suggestion_id"], data["text"])
+            message = send_reply(conversation, data["text"])
         except (ReplyError, messaging.MessagingError) as exc:
             return _reply_error_response(exc)
         return Response(s.ChatMessageSerializer(message).data, status=status.HTTP_201_CREATED)
+
+    @extend_schema(
+        operation_id="api_conversations_suggestions_generate",
+        request=s.GenerateSuggestionSerializer,
+        responses={201: s.SuggestedReplySerializer},
+    )
+    @action(detail=True, methods=["post"], url_path="suggestions/generate", filter_backends=[])
+    def generate_suggestion(self, request: Request, pk: str | None = None) -> Response:
+        body = s.GenerateSuggestionSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        hint = cast(dict[str, str], body.validated_data)["hint"]
+        suggestion = request_suggested_reply(self.get_object(), steering_hint=hint)
+        suggestion.refresh_from_db()
+        return Response(s.SuggestedReplySerializer(suggestion).data, status=status.HTTP_201_CREATED)
+
+    @extend_schema(
+        operation_id="api_conversations_suggestions_send",
+        parameters=[SUGGESTION_ID],
+        request=None,
+        responses={201: s.ChatMessageSerializer, **REPLY_ERROR_RESPONSES},
+    )
+    @action(detail=True, methods=["post"], url_path=r"suggestions/(?P<suggestion_id>\d+)/send", filter_backends=[])
+    def send_suggestion(self, request: Request, pk: str | None = None, suggestion_id: str = "") -> Response:
+        try:
+            return _send_suggestion(self.get_object(), int(suggestion_id))
+        except (ReplyError, messaging.MessagingError) as exc:
+            return _reply_error_response(exc)
+
+    @extend_schema(
+        operation_id="api_conversations_suggestions_dismiss",
+        parameters=[SUGGESTION_ID],
+        request=None,
+        responses={204: None, 409: REPLY_ERROR_RESPONSES[409]},
+    )
+    @action(detail=True, methods=["post"], url_path=r"suggestions/(?P<suggestion_id>\d+)/dismiss", filter_backends=[])
+    @transaction.atomic
+    def dismiss_suggestion(self, request: Request, pk: str | None = None, suggestion_id: str | None = None) -> Response:
+        conversation = _lock_conversation(self.get_object())
+        suggestion = get_object_or_404(SuggestedReply, pk=suggestion_id, conversation=conversation)
+        if suggestion.status not in ACTIVE_SUGGESTION_STATUSES:
+            return _stale_suggestion_response()
+        suggestion.status = SuggestedReply.Status.DISMISSED
+        suggestion.save(update_fields=["status", "updated_at"])
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
     @extend_schema(
         operation_id="api_conversations_messages_transcribe",

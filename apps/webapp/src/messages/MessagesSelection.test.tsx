@@ -16,6 +16,7 @@ const conversation = (id: number, name: string, extra: Partial<Conversation> = {
   last_message_at: '2026-05-10T10:00:00Z',
   last_message: null,
   patients: [],
+  active_suggestion: null,
   ...extra,
 })
 

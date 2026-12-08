@@ -8,4 +8,6 @@
 export interface SendMessageRequest {
   /** @minLength 1 */
   text: string;
+  /** @minimum 1 */
+  suggestion_id?: number;
 }

@@ -161,6 +161,7 @@ SPECTACULAR_SETTINGS = {
         "TranscriptStatusEnum": "conversations.models.ChatMessage.TranscriptStatus",
         "ConversationFilterEnum": "conversations.filters.InboxFilter",
         "ReplyErrorCodeEnum": "conversations.serializers.REPLY_ERROR_CODES",
+        "SuggestedReplyStatusEnum": "conversations.models.SuggestedReply.Status",
     },
 }
 

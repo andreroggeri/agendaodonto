@@ -272,6 +272,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ReplyError'
           description: Invalid reply or conversation without phone.
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReplyError'
+          description: The suggestion is no longer available.
         '422':
           content:
             application/json:
@@ -328,6 +334,125 @@ paths:
           description: Message is not a live audio message.
         '404':
           description: Conversation or message not found.
+  /api/conversations/{id}/suggestions/{suggestion_id}/dismiss/:
+    post:
+      operationId: api_conversations_suggestions_dismiss
+      description: Dentist-authenticated inbox endpoints for 1:1 WhatsApp conversations.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este conversation.
+        required: true
+      - in: path
+        name: suggestion_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - api
+      security:
+      - remoteEmail: []
+      responses:
+        '204':
+          description: No response body
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReplyError'
+          description: The suggestion is no longer available.
+  /api/conversations/{id}/suggestions/{suggestion_id}/send/:
+    post:
+      operationId: api_conversations_suggestions_send
+      description: Dentist-authenticated inbox endpoints for 1:1 WhatsApp conversations.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este conversation.
+        required: true
+      - in: path
+        name: suggestion_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - api
+      security:
+      - remoteEmail: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatMessage'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReplyError'
+          description: Invalid reply or conversation without phone.
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReplyError'
+          description: The suggestion is no longer available.
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReplyError'
+          description: Phone number is not registered on WhatsApp.
+        '502':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReplyError'
+          description: Messaging answered with an unexpected error.
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReplyError'
+          description: Messaging is unreachable. Try again later.
+        '504':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReplyError'
+          description: Send timed out; message may have been delivered.
+  /api/conversations/{id}/suggestions/generate/:
+    post:
+      operationId: api_conversations_suggestions_generate
+      description: Dentist-authenticated inbox endpoints for 1:1 WhatsApp conversations.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este conversation.
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GenerateSuggestionRequest'
+      security:
+      - remoteEmail: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuggestedReply'
+          description: ''
   /api/conversations/summary/:
     get:
       operationId: api_conversations_summary
@@ -1117,7 +1242,13 @@ components:
           items:
             $ref: '#/components/schemas/ConversationPatient'
           readOnly: true
+        active_suggestion:
+          allOf:
+          - $ref: '#/components/schemas/SuggestedReply'
+          readOnly: true
+          nullable: true
       required:
+      - active_suggestion
       - awaiting_reply
       - id
       - last_message
@@ -1241,6 +1372,13 @@ components:
           maxLength: 100
       required:
       - name
+    GenerateSuggestionRequest:
+      type: object
+      properties:
+        hint:
+          type: string
+          default: ''
+          maxLength: 600
     Me:
       type: object
       properties:
@@ -1525,6 +1663,7 @@ components:
       - messaging_unavailable
       - messaging_timeout
       - messaging_error
+      - stale_suggestion
       type: string
       description: |-
         * `invalid_reply` - invalid_reply
@@ -1532,12 +1671,16 @@ components:
         * `messaging_unavailable` - messaging_unavailable
         * `messaging_timeout` - messaging_timeout
         * `messaging_error` - messaging_error
+        * `stale_suggestion` - stale_suggestion
     SendMessageRequest:
       type: object
       properties:
         text:
           type: string
           minLength: 1
+        suggestion_id:
+          type: integer
+          minimum: 1
       required:
       - text
     SexEnum:
@@ -1548,6 +1691,61 @@ components:
       description: |-
         * `F` - Feminino
         * `M` - Masculino
+    SuggestedReply:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/SuggestedReplyStatusEnum'
+          readOnly: true
+        draft_text:
+          type: string
+          readOnly: true
+        abstention_reason:
+          type: string
+          readOnly: true
+        category:
+          type: string
+          readOnly: true
+        confidence:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
+      required:
+      - abstention_reason
+      - category
+      - confidence
+      - draft_text
+      - id
+      - status
+    SuggestedReplyStatusEnum:
+      enum:
+      - pending
+      - ready
+      - needs_dentist
+      - unavailable
+      - sent_as_is
+      - edited
+      - regenerated
+      - dismissed
+      - replied_elsewhere
+      - superseded
+      type: string
+      description: |-
+        * `pending` - Pendente
+        * `ready` - Pronta
+        * `needs_dentist` - Requer dentista
+        * `unavailable` - Indisponível
+        * `sent_as_is` - Enviada sem alterações
+        * `edited` - Editada
+        * `regenerated` - Gerada novamente
+        * `dismissed` - Descartada
+        * `replied_elsewhere` - Respondida por fora da sugestão
+        * `superseded` - Substituída
     TranscriptStatusEnum:
       enum:
       - pending

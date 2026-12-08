@@ -6,6 +6,7 @@
  */
 import type { ConversationLastMessage } from './conversationLastMessage';
 import type { ConversationPatient } from './conversationPatient';
+import type { SuggestedReply } from './suggestedReply';
 
 export interface Conversation {
   readonly id: number;
@@ -18,4 +19,5 @@ export interface Conversation {
   readonly last_message_at: string | null;
   readonly last_message: ConversationLastMessage | null;
   readonly patients: readonly ConversationPatient[];
+  readonly active_suggestion: SuggestedReply | null;
 }

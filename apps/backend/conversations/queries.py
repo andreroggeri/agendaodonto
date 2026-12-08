@@ -13,7 +13,7 @@ from django.utils import timezone
 from appointments.models import Appointment
 from patients.models import Patient
 
-from .models import ChatMessage, Conversation
+from .models import ACTIVE_SUGGESTION_STATUSES, ChatMessage, Conversation, SuggestedReply
 
 
 def _appt_data(a: Appointment | None) -> dict[str, Any] | None:
@@ -82,7 +82,7 @@ def _inbox_patient(context: PatientAppointments) -> dict[str, Any]:
 
 
 def enrich_conversations(conversations: Sequence[Conversation]) -> list[dict[str, Any]]:
-    """Batch-load latest message, matched Patients, Dental plans, and Appointments in constant queries."""
+    """Batch-load inbox context and active suggestions in constant queries."""
     if not conversations:
         return []
     msg_qs = ChatMessage.objects.filter(conversation_id__in=[c.id for c in conversations])
@@ -91,6 +91,14 @@ def enrich_conversations(conversations: Sequence[Conversation]) -> list[dict[str
         for m in msg_qs.order_by("conversation_id", "-timestamp", "-id").distinct("conversation_id")
     }
     patients_by_phone = load_patients_by_phone({c.phone for c in conversations if c.phone}, timezone.now())
+    active_suggestions = {
+        suggestion.conversation_id: suggestion
+        for suggestion in SuggestedReply.objects.filter(
+            conversation_id__in=[c.id for c in conversations if not c.muted], status__in=ACTIVE_SUGGESTION_STATUSES
+        )
+        .order_by("conversation_id", "-created_at", "-id")
+        .distinct("conversation_id")
+    }
     return [
         {
             "id": c.id,
@@ -102,6 +110,7 @@ def enrich_conversations(conversations: Sequence[Conversation]) -> list[dict[str
             "last_message_at": c.last_message_at,
             "last_message": last_msgs.get(c.id),
             "patients": [_inbox_patient(context) for context in patients_by_phone.get(c.phone, [])],
+            "active_suggestion": active_suggestions.get(c.id),
         }
         for c in conversations
     ]

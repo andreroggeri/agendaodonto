@@ -107,7 +107,7 @@ def test_shared_family_enrichment_and_constant_queries(api, django_assert_max_nu
         Appointment.objects.create(patient=extra, start=now + timedelta(days=2), duration=30)
 
     assert api.get(f"{BASE_URL}summary/").status_code == 200  # warm up Remote-Email session
-    with django_assert_max_num_queries(8):  # 3 auth + 5 constant inbox queries for 5 conversations
+    with django_assert_max_num_queries(9):  # 3 auth + 6 constant inbox queries for 5 conversations
         response = api.get(BASE_URL)
     assert response.status_code == 200
 
