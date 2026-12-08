@@ -1,7 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import { WAMessage } from '@whiskeysockets/baileys';
 import Long from 'long';
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PrismaMessageStore, toRow } from '../src/store/message-store';
 
 // Obviously fake chat.
@@ -49,6 +49,26 @@ describe('toRow', () => {
   });
 });
 
+describe('PrismaMessageStore.findByKey', () => {
+  it('queries Message by composite key and returns null when missing', async () => {
+    const findUnique = vi.fn<(...a: unknown[]) => Promise<{ source: 'live'; type: string; raw: unknown } | null>>(
+      async () => ({ source: 'live', type: 'audioMessage', raw: { ok: true } }),
+    );
+    const store = new PrismaMessageStore({ message: { findUnique } } as unknown as PrismaClient);
+    const key = { remoteJid: JID, id: 'AUD_1', fromMe: false };
+    expect(await store.findByKey(key)).toEqual({ source: 'live', type: 'audioMessage', raw: { ok: true } });
+    expect(findUnique).toHaveBeenCalledWith({
+      where: { remoteJid_id_fromMe: key },
+      select: { source: true, type: true, raw: true },
+    });
+
+    const missingStore = new PrismaMessageStore({
+      message: { findUnique: vi.fn<(...a: unknown[]) => Promise<null>>(async () => null) },
+    } as unknown as PrismaClient);
+    expect(await missingStore.findByKey(key)).toBeNull();
+  });
+});
+
 describe.skipIf(!process.env.DATABASE_URL)('PrismaMessageStore (needs DATABASE_URL)', () => {
   const db = new PrismaClient();
   const store = new PrismaMessageStore(db);
@@ -72,14 +92,18 @@ describe.skipIf(!process.env.DATABASE_URL)('PrismaMessageStore (needs DATABASE_U
     const stub: WAMessage = { ...textMessage('D', 'unused'), message: undefined, messageStubType: 1 };
     await store.save([stub], 'live');
     await store.save([textMessage('D', 'decrypted')], 'live');
-    const row = await db.message.findUniqueOrThrow({ where: { remoteJid_id_fromMe: { remoteJid: JID, id: 'D', fromMe: false } } });
+    const row = await db.message.findUniqueOrThrow({
+      where: { remoteJid_id_fromMe: { remoteJid: JID, id: 'D', fromMe: false } },
+    });
     expect(row).toMatchObject({ type: 'conversation', text: 'decrypted' });
   });
 
   it('does not overwrite stored content with a content-less copy', async () => {
     await store.save([textMessage('E', 'kept')], 'live');
     await store.save([{ ...textMessage('E', 'unused'), message: undefined }], 'history');
-    const row = await db.message.findUniqueOrThrow({ where: { remoteJid_id_fromMe: { remoteJid: JID, id: 'E', fromMe: false } } });
+    const row = await db.message.findUniqueOrThrow({
+      where: { remoteJid_id_fromMe: { remoteJid: JID, id: 'E', fromMe: false } },
+    });
     expect(row).toMatchObject({ text: 'kept', source: 'live' });
   });
 
@@ -91,7 +115,9 @@ describe.skipIf(!process.env.DATABASE_URL)('PrismaMessageStore (needs DATABASE_U
       await tzDb.$executeRawUnsafe("SET TIME ZONE 'America/Sao_Paulo'");
       const before = Date.now();
       await new PrismaMessageStore(tzDb).save([textMessage('TZ', 'tz')], 'live');
-      const row = await db.message.findUniqueOrThrow({ where: { remoteJid_id_fromMe: { remoteJid: JID, id: 'TZ', fromMe: false } } });
+      const row = await db.message.findUniqueOrThrow({
+        where: { remoteJid_id_fromMe: { remoteJid: JID, id: 'TZ', fromMe: false } },
+      });
       expect(row.timestamp).toEqual(new Date(1_700_000_000_000));
       expect(Math.abs(row.createdAt.getTime() - before)).toBeLessThan(60_000);
     } finally {

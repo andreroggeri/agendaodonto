@@ -29,8 +29,13 @@ The database tests run only when `DATABASE_URL` points to a migrated database.
 | `PORT` | no | `3000` | HTTP port |
 | `LOG_LEVEL` | no | `info` | App log level |
 | `BAILEYS_LOG_LEVEL` | no | `warn` | Baileys log level |
+| `BACKEND_URL` | no | | Internal base URL for forwarding messages to Django |
+| `SERVICE_TOKEN` | no | | Django's token for the internal ingest endpoint |
 
 The container runs `prisma migrate deploy` before starting.
+
+Forwarding requires both `BACKEND_URL` and `SERVICE_TOKEN`. Leave them unset in messaging
+until Django serves `POST /internal/messages/ingest/` so messages reach the clinic inbox.
 
 ## HTTP contract
 

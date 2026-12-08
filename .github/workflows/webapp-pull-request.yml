@@ -3,13 +3,13 @@ name: Webapp - Pull Request checks
 on:
   pull_request:
     types: [opened, synchronize, reopened]
-    branches:
-      - main
     paths:
       - apps/webapp/**
       # A backend change can change the API schema; the api-client job checks the client is regenerated.
       - apps/backend/**
       - .github/workflows/webapp-pull-request.yml
+      - oxlint.base.json
+      - .oxfmtrc.json
   push:
     branches:
       - main
@@ -18,6 +18,8 @@ on:
       # A backend change can change the API schema; the api-client job checks the client is regenerated.
       - apps/backend/**
       - .github/workflows/webapp-pull-request.yml
+      - oxlint.base.json
+      - .oxfmtrc.json
 
 jobs:
   check:
@@ -26,8 +28,21 @@ jobs:
       run:
         working-directory: apps/webapp
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Find the PR's base
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        # Read the base from the API: for stacked PRs, github.base_ref can be
+        # the stack's trunk (main) instead of the PR's own base branch.
+        run: |
+          base="$(gh api "repos/${{ github.repository }}/pulls/$PR" --jq .base.ref)"
+          git fetch --no-tags origin "$base"
+          echo "base=$base" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v7
         with:
           node-version-file: apps/webapp/.nvmrc
           cache: npm
@@ -36,10 +51,23 @@ jobs:
         run: npm ci
       - name: Lint
         run: npm run lint
+      - name: Format
+        run: npm run format:check
+      - name: Dead code (Knip)
+        run: npm run knip
       - name: Typecheck
         run: npm run typecheck
       - name: Test
-        run: npm test
+        run: npm test -- --coverage
+      - name: Set up uv
+        if: github.event_name == 'pull_request'
+        uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.9.22"
+      # Report-only for now: prints coverage of the lines this PR changes, never fails the job.
+      - name: Coverage on changed lines
+        if: github.event_name == 'pull_request'
+        run: uvx diff-cover@12.0.0 coverage/lcov.info --compare-branch="origin/$base" --fail-under=80 || true
       - name: Build
         run: npm run build
 
@@ -51,14 +79,14 @@ jobs:
       run:
         working-directory: apps/webapp
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version-file: apps/webapp/.nvmrc
           cache: npm
           cache-dependency-path: apps/webapp/package-lock.json
       - name: Set up uv
-        uses: astral-sh/setup-uv@v6
+        uses: astral-sh/setup-uv@v7
         with:
           version: "0.9.22"
           enable-cache: true
@@ -81,9 +109,9 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/build-push-action@v6
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
         with:
           context: apps/webapp
           push: false

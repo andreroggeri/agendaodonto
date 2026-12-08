@@ -1,4 +1,4 @@
-import { SessionStatus, WhatsApp } from '../src/whatsapp/types';
+import { AudioDownload, SendTextOptions, SessionStatus, WhatsApp } from '../src/whatsapp/types';
 
 export class FakeWhatsApp implements WhatsApp {
   sessionStatus: SessionStatus = { state: 'connected', phone: '5500000000000' };
@@ -6,16 +6,25 @@ export class FakeWhatsApp implements WhatsApp {
   /** phone -> jid for numbers that have WhatsApp */
   accounts = new Map<string, string>();
   sendError: Error | null = null;
-  sent: Array<{ jid: string; text: string }> = [];
+  sent: Array<{ jid: string; text: string; isReminder?: boolean }> = [];
+  audioResponse: AudioDownload = { buffer: Buffer.from('fake-ogg-bytes'), mimetype: 'audio/ogg; codecs=opus' };
+  audioError: Error | null = null;
+  downloadAudioCalls: unknown[] = [];
   loggedOut = false;
 
   status = () => this.sessionStatus;
   qr = () => this.currentQr;
   lookup = async (phone: string) => this.accounts.get(phone) ?? null;
-  sendText = async (jid: string, text: string) => {
+  sendText = async (jid: string, text: string, options?: SendTextOptions) => {
     if (this.sendError) throw this.sendError;
-    this.sent.push({ jid, text });
+    this.sent.push(options?.isReminder ? { jid, text, isReminder: true } : { jid, text });
     return `FAKE-${this.sent.length}`;
+  };
+
+  downloadAudio = async (rawMessage: unknown): Promise<AudioDownload> => {
+    this.downloadAudioCalls.push(rawMessage);
+    if (this.audioError) throw this.audioError;
+    return this.audioResponse;
   };
 
   logout = async () => {

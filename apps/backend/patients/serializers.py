@@ -25,5 +25,5 @@ class PatientSerializer(serializers.ModelSerializer):
         model = Patient
         fields = ["id", "name", "phone", "sex", "dental_plan", "dental_plan_name", "card_number"]
 
-    def validate_phone(self, phone):
+    def validate_phone(self, phone: str) -> str:
         return to_e164(phone)

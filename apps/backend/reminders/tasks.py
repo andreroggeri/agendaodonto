@@ -13,7 +13,7 @@ planned Reminder. A Reminder is never sent twice:
 import logging
 from datetime import timedelta
 
-from celery import shared_task
+from celery import Task, shared_task
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
@@ -35,7 +35,7 @@ RESULT_STATUS = {SendStatus.SENT: ReminderStatus.SENT, SendStatus.NO_WHATSAPP: R
 
 
 @shared_task
-def send_due_reminders():
+def send_due_reminders() -> int:
     """Queue a send for every due, planned Reminder not already queued."""
     now = timezone.now()
     with transaction.atomic():
@@ -52,7 +52,7 @@ def send_due_reminders():
 
 
 @shared_task(bind=True, max_retries=MAX_RETRIES)
-def send_reminder(self, reminder_id):
+def send_reminder(self: Task[[int], str | None], reminder_id: int) -> str | None:
     """Send one Reminder and record the result. Retries while messaging is unavailable."""
     with transaction.atomic():
         reminder = (
@@ -76,7 +76,8 @@ def send_reminder(self, reminder_id):
         try:
             result = send_message(reminder.appointment.patient.phone, reminder.message(), f"reminder-{reminder.pk}")
         except MessagingUnavailable as exc:
-            if self.request.retries >= self.max_retries:
+            # MAX_RETRIES, not self.max_retries: same value, but Celery types that one as int | None.
+            if self.request.retries >= MAX_RETRIES:
                 logger.warning("Reminder %s failed after %s retries: %s", reminder.pk, self.max_retries, exc)
                 _record(reminder, status=ReminderStatus.FAILED, detail=str(exc))
                 return reminder.status
@@ -95,7 +96,7 @@ def send_reminder(self, reminder_id):
     raise self.retry(exc=error, countdown=RETRY_BASE_SECONDS * 2**self.request.retries)
 
 
-def _record(reminder, **fields):
+def _record(reminder: Reminder, **fields: object) -> None:
     for name, value in fields.items():
         setattr(reminder, name, value)
     reminder.save(update_fields=list(fields))

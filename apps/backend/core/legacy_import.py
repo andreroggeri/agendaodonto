@@ -9,12 +9,13 @@ import unicodedata
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime
+from typing import TypedDict, cast
 from zoneinfo import ZoneInfo
 
 import psycopg
 from django.db import transaction
 from django.utils import timezone
-from psycopg.rows import dict_row
+from psycopg.rows import DictRow, dict_row
 from rest_framework.exceptions import ValidationError
 
 from appointments.models import MAX_DURATION, MIN_DURATION, Appointment
@@ -49,22 +50,46 @@ YEAR_TYPO_FIX = 2000
 # --- Reading the source --------------------------------------------------------------------------
 
 
+class SourcePlan(TypedDict):
+    id: int
+    name: str | None
+
+
+class SourcePatient(TypedDict):
+    id: int
+    first_name: str | None
+    last_name: str | None
+    phone: str | None
+    sex: str
+    dental_plan_id: int | None
+    card_number: str | None
+
+
+class SourceAppointment(TypedDict):
+    id: int
+    patient_id: int
+    start: datetime
+    duration: int | None
+    status: int
+
+
 @dataclass
 class Source:
-    plans: list[dict]  # id, name
-    patients: list[dict]  # id, first_name, last_name, phone, sex, dental_plan_id, card_number
-    appointments: list[dict]  # id, patient_id, start, duration, status
+    plans: list[SourcePlan]
+    patients: list[SourcePatient]
+    appointments: list[SourceAppointment]
     skipped_patients: int
     skipped_appointments: int
 
 
-def connect(url):
-    conn = psycopg.connect(url, row_factory=dict_row)
+def connect(url: str) -> psycopg.Connection[DictRow]:
+    # Typed class so ty knows the row type; psycopg.connect can't infer it from row_factory=dict_row.
+    conn = psycopg.Connection[DictRow].connect(url, row_factory=dict_row)
     conn.read_only = True  # the import never writes to the old database
     return conn
 
 
-def skipped_dentist_ids(conn, emails):
+def skipped_dentist_ids(conn: psycopg.Connection[DictRow], emails: list[str]) -> list[int]:
     """Ids of the Dentists to leave out. Every email must exist, so a typo cannot import test data."""
     emails = [email.strip().lower() for email in emails]
     rows = conn.execute("SELECT id, lower(email) AS email FROM schedule_dentist WHERE lower(email) = ANY(%s)", [emails])
@@ -86,8 +111,9 @@ APPOINTMENTS_FROM = (
 )
 
 
-def read_source(conn, skip_emails):
+def read_source(conn: psycopg.Connection[DictRow], skip_emails: list[str]) -> Source:
     params = {"skip": skipped_dentist_ids(conn, skip_emails)}
+    # The casts below: rows have the columns the SELECT names; a count(*) always returns a row.
     plans = conn.execute("SELECT id, name FROM schedule_dentalplan ORDER BY id").fetchall()
     patients = conn.execute(
         "SELECT p.id, p.name AS first_name, p.last_name, p.phone, p.sex, p.dental_plan_id,"
@@ -103,13 +129,19 @@ def read_source(conn, skip_emails):
     skipped_appointments = conn.execute(
         f"SELECT count(*) AS n {APPOINTMENTS_FROM} WHERE {SKIPPED_APPOINTMENT}", params
     ).fetchone()
-    return Source(plans, patients, appointments, skipped_patients["n"], skipped_appointments["n"])
+    return Source(
+        cast(list[SourcePlan], plans),
+        cast(list[SourcePatient], patients),
+        cast(list[SourceAppointment], appointments),
+        cast(DictRow, skipped_patients)["n"],
+        cast(DictRow, skipped_appointments)["n"],
+    )
 
 
 # --- Normalizing ---------------------------------------------------------------------------------
 
 
-def normalize_phone(raw):
+def normalize_phone(raw: str | None) -> tuple[str, bool]:
     """(phone to store, ok). E.164 when it is a valid number (Brazil by default), else raw."""
     raw = (raw or "").strip()
     try:
@@ -118,27 +150,27 @@ def normalize_phone(raw):
         return raw, False
 
 
-def normalize_name(name):
+def normalize_name(name: str | None) -> str:
     """Case and spacing ignored. Used for exact duplicates."""
     return " ".join((name or "").casefold().split())
 
 
-def loose_name(name):
+def loose_name(name: str | None) -> str:
     """Also ignores accents. Used for near-duplicates only."""
     decomposed = unicodedata.normalize("NFKD", normalize_name(name))
     return "".join(char for char in decomposed if not unicodedata.combining(char))
 
 
-def full_name(first, last):
+def full_name(first: str | None, last: str | None) -> str:
     return " ".join(f"{first or ''} {last or ''}".split())
 
 
-def duplicate_key(patient, phone):
+def duplicate_key(patient: "SourcePatient | CleanPatient", phone: str) -> tuple[str, str, str]:
     """Exact duplicates share this: normalized first name, last name and phone."""
     return normalize_name(patient["first_name"]), normalize_name(patient["last_name"]), phone
 
 
-def fix_year(start):
+def fix_year(start: datetime) -> tuple[datetime, bool]:
     """(start, fixed). Year-0024 style typos get +2000 years, same local wall-clock time."""
     if start.year >= YEAR_TYPO_BELOW:
         return start, False
@@ -167,19 +199,54 @@ class Report:
     planned_reminders: int = 0
 
 
+class CleanPatient(TypedDict):
+    """A source Patient with its phone, plan key and card number cleaned up."""
+
+    id: int
+    first_name: str | None
+    last_name: str | None
+    phone: str | None
+    sex: str
+    dental_plan_id: int | None
+    card_number: str
+    phone_e164: str
+    plan: str | None
+
+
+class KeptPatient(TypedDict):
+    """The Patient kept from a group of exact duplicates, with the old id of the keeper."""
+
+    id: int
+    name: str
+    first_name: str | None
+    phone: str
+    sex: str
+    plan: str | None
+    card_number: str
+    plan_from: int | None
+    card_from: int | None
+
+
+class NewAppointment(TypedDict):
+    patient: int  # old id of the kept Patient
+    start: datetime
+    duration: int
+    status: Appointment.Status
+
+
 @dataclass
 class Result:
-    plans: dict  # plan key -> name
-    patients: list[dict]  # kept patient: old id, name, phone, sex, plan key, card number
-    appointments: list[dict]  # old patient id of the kept patient, start, duration, status
+    plans: dict[str, str]  # plan key -> name
+    patients: list[KeptPatient]
+    appointments: list[NewAppointment]
     report: Report
 
 
-def plan_key(name):
+def plan_key(name: str | None) -> str:
     return (name or "").strip().lower()
 
 
-def build(source):  # noqa: C901 - one-off import, read top to bottom
+def build(source: Source) -> Result:  # noqa: C901 - one-off import, read top to bottom
     report = Report(
         source_patients=len(source.patients) + source.skipped_patients,
         skipped_patients=source.skipped_patients,
@@ -187,7 +254,9 @@ def build(source):  # noqa: C901 - one-off import, read top to bottom
     )
 
     # Dental plans: one per lower(trim(name)); the lowest old id names it.
-    plans, plan_of, groups = {}, {}, defaultdict(list)
+    plans: dict[str, str] = {}
+    plan_of: dict[int, str] = {}
+    groups: defaultdict[str, list[SourcePlan]] = defaultdict(list)
     for plan in source.plans:
         key = plan_key(plan["name"])
         plans.setdefault(key, (plan["name"] or "").strip())
@@ -198,40 +267,46 @@ def build(source):  # noqa: C901 - one-off import, read top to bottom
             names = ", ".join(f"#{plan['id']} {plan['name']!r}" for plan in group)
             report.plan_merges.append(f"{names} -> {plans[key]!r}")
 
-    count = defaultdict(int)
+    count: defaultdict[int, int] = defaultdict(int)
     for appointment in source.appointments:
         count[appointment["patient_id"]] += 1
 
     # Patients: group exact duplicates; the one with the most Appointments (then lowest id) is kept.
-    by_key = defaultdict(list)
-    for patient in source.patients:
-        phone, ok = normalize_phone(patient["phone"])
-        patient = {**patient, "phone_e164": phone, "plan": plan_of.get(patient["dental_plan_id"])}
-        patient["card_number"] = (patient["card_number"] or "").strip()
+    by_key: defaultdict[tuple[str, str, str], list[CleanPatient]] = defaultdict(list)
+    for source_patient in source.patients:
+        phone, ok = normalize_phone(source_patient["phone"])
+        patient: CleanPatient = {
+            **source_patient,
+            "card_number": (source_patient["card_number"] or "").strip(),
+            "phone_e164": phone,
+            "plan": plan_of.get(source_patient["dental_plan_id"]),
+        }
         if not ok:
             name = full_name(patient["first_name"], patient["last_name"])
             report.bad_phones.append(f"#{patient['id']} {name}: {patient['phone']!r}")
         by_key[duplicate_key(patient, phone)].append(patient)
 
-    kept_of, kept = {}, []
+    kept_of: dict[int, int] = {}
+    kept: list[KeptPatient] = []
     for group in by_key.values():
         group.sort(key=lambda p: (-count[p["id"]], p["id"]))
         keeper = group[0]
-        row = {
+        # Plan from the record with the most Appointments that has one. The card number travels with
+        # it: only from a record with that plan or with no plan, so it never lands on another plan.
+        plan_from = next((p for p in group if p["plan"]), None)
+        kept_plan = plan_from["plan"] if plan_from else None
+        card_from = next((p for p in group if p["card_number"] and p["plan"] in (kept_plan, None)), None)
+        row: KeptPatient = {
             "id": keeper["id"],
             "name": full_name(keeper["first_name"], keeper["last_name"]),
             "first_name": keeper["first_name"],
             "phone": keeper["phone_e164"],
             "sex": keeper["sex"],
+            "plan": kept_plan,
+            "card_number": card_from["card_number"] if card_from else "",
+            "plan_from": plan_from["id"] if plan_from else None,
+            "card_from": card_from["id"] if card_from else None,
         }
-        # Plan from the record with the most Appointments that has one. The card number travels with
-        # it: only from a record with that plan or with no plan, so it never lands on another plan.
-        plan_from = next((p for p in group if p["plan"]), None)
-        row["plan"] = plan_from["plan"] if plan_from else None
-        card_from = next((p for p in group if p["card_number"] and p["plan"] in (row["plan"], None)), None)
-        row["card_number"] = card_from["card_number"] if card_from else ""
-        row["plan_from"] = plan_from["id"] if plan_from else None
-        row["card_from"] = card_from["id"] if card_from else None
         kept.append(row)
         for patient in group:
             kept_of[patient["id"]] = keeper["id"]
@@ -240,7 +315,7 @@ def build(source):  # noqa: C901 - one-off import, read top to bottom
 
     report.near_duplicates = _near_duplicates(kept)
 
-    appointments = []
+    appointments: list[NewAppointment] = []
     for old in source.appointments:
         start, fixed = fix_year(old["start"])
         if fixed:
@@ -263,11 +338,11 @@ def build(source):  # noqa: C901 - one-off import, read top to bottom
     return Result(plans, sorted(kept, key=lambda p: p["id"]), appointments, report)
 
 
-def _merge_line(row, group, count):
+def _merge_line(row: KeptPatient, group: list[CleanPatient], count: dict[int, int]) -> str:
     others = ", ".join(f"#{p['id']} ({count[p['id']]} appointments)" for p in group[1:])
     line = f"{row['name']} {row['phone']}: kept #{row['id']} ({count[row['id']]} appointments), merged {others}"
     for name in ("plan", "card_number"):
-        values = sorted({p[name] for p in group if p[name]})
+        values = sorted({value for p in group if (value := p[name])})
         if len(values) > 1:
             line += f"; {name} differed ({', '.join(values)}), kept {row[name] or 'none'}"
     for name, source_id in (("plan", row["plan_from"]), ("card_number", row["card_from"])):
@@ -279,7 +354,7 @@ def _merge_line(row, group, count):
     return line
 
 
-def _near_duplicates(kept):
+def _near_duplicates(kept: list[KeptPatient]) -> list[str]:
     """Kept Patients that may be the same person. Two rules, both ignoring case, spacing and accents:
 
     - same full name;
@@ -288,7 +363,8 @@ def _near_duplicates(kept):
     Not merged, since they differ in phone, last name or accents. A family sharing a phone has
     different first names, so it is not listed.
     """
-    by_name, by_phone = defaultdict(list), defaultdict(list)
+    by_name: defaultdict[str, list[KeptPatient]] = defaultdict(list)
+    by_phone: defaultdict[tuple[str, str], list[KeptPatient]] = defaultdict(list)
     for row in kept:
         by_name[loose_name(row["name"])].append(row)
         if row["phone"]:
@@ -306,7 +382,7 @@ def _near_duplicates(kept):
 # --- Loading -------------------------------------------------------------------------------------
 
 
-def load(result, now=None):
+def load(result: Result, now: datetime | None = None) -> Report:
     """Wipe Reminders, Appointments, Patients, Dental plans and Reminder rules, then load `result`."""
     report = result.report
     with transaction.atomic():
@@ -350,7 +426,7 @@ def load(result, now=None):
     return report
 
 
-def render_report(report, generated_at=None):
+def render_report(report: Report, generated_at: datetime | None = None) -> str:
     generated_at = generated_at or datetime.now(PRACTICE_TIMEZONE)
     merged_away = report.source_patients - report.skipped_patients - report.imported_patients
     lines = [

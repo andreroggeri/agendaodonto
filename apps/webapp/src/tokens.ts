@@ -4,8 +4,30 @@
 
 // Raw ramps (0 = lightest). Only the semantic layer below reads these.
 export const palette = {
-  salvia: ['#f2f5f1', '#e3ebe0', '#c7d6c3', '#a8bfa4', '#8aa787', '#72926f', '#5f7a61', '#4c634e', '#3b4f3c', '#2a392b'],
-  terracota: ['#fdf3ec', '#fbe8d8', '#f5ccad', '#eeac7d', '#e48a50', '#d66a2e', '#c2541c', '#a04316', '#7f3514', '#5f2810'],
+  salvia: [
+    '#f2f5f1',
+    '#e3ebe0',
+    '#c7d6c3',
+    '#a8bfa4',
+    '#8aa787',
+    '#72926f',
+    '#5f7a61',
+    '#4c634e',
+    '#3b4f3c',
+    '#2a392b',
+  ],
+  terracota: [
+    '#fdf3ec',
+    '#fbe8d8',
+    '#f5ccad',
+    '#eeac7d',
+    '#e48a50',
+    '#d66a2e',
+    '#c2541c',
+    '#a04316',
+    '#7f3514',
+    '#5f2810',
+  ],
   areia: ['#fffdf9', '#faf7f2', '#f3eee6', '#e8e1d6', '#d6ccbd', '#a8a29e', '#706960', '#57514a', '#3d3833', '#2d2a26'],
 } as const
 
@@ -89,6 +111,7 @@ export const layout = {
   // Reading width of narrow screens (see DESIGN.md, Layout).
   pageWidth: { dentalPlans: 560, patients: 760, reminders: 860, whatsapp: 460 },
   agendaList: 420, // today's Appointments beside the week calendar
+  messagesList: 340, // conversation list beside the active thread
   agendaTime: 56, // time column of an Appointment card
   fab: 56, // the phone's floating + (new Appointment) button
   statusDot: 8, // WhatsApp connection dot

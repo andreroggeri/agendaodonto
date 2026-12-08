@@ -98,6 +98,28 @@
   gap: var(--ao-space-sm);
 }
 
+.nameTrailing {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--ao-space-xs);
+}
+
+.messageLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--ao-space-xs);
+  border-radius: var(--ao-radius-pill);
+  color: var(--ao-text-muted);
+  text-decoration: none;
+}
+
+.messageLink:hover {
+  background: var(--ao-surface-sunken);
+  color: var(--ao-text);
+}
+
 .name {
   min-width: 0;
   padding: 0;
@@ -365,6 +387,12 @@
 
 /* The Patient name opens the form: a full tap target on a phone without making the row taller. */
 .page[data-phone] .name {
+  min-height: var(--ao-touch-target);
+  margin-block: calc((var(--ao-touch-target) - 1lh) / -2);
+}
+
+.page[data-phone] .messageLink {
+  min-width: var(--ao-touch-target);
   min-height: var(--ao-touch-target);
   margin-block: calc((var(--ao-touch-target) - 1lh) / -2);
 }

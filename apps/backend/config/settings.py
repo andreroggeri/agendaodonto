@@ -34,6 +34,20 @@ SERVICE_TOKEN = required_env("SERVICE_TOKEN")
 MESSAGING_URL = required_env("MESSAGING_URL").rstrip("/")
 MESSAGING_TOKEN = required_env("MESSAGING_TOKEN")
 
+# Optional internal AI service (OpenAI-compatible). When AI_BASE_URL is blank, AI features stay disabled.
+AI_BASE_URL = os.environ.get("AI_BASE_URL", "").strip().rstrip("/")
+AI_WHISPER_URL = os.environ.get("AI_WHISPER_URL", "").strip().rstrip("/")
+AI_API_KEY = os.environ.get("AI_API_KEY", "").strip()
+AI_MODEL = os.environ.get("AI_MODEL", "").strip()
+AI_MODEL_REPLIES = os.environ.get("AI_MODEL_REPLIES", "").strip()
+AI_MODEL_EXTRACTION = os.environ.get("AI_MODEL_EXTRACTION", "").strip()
+AI_MODEL_VISION = os.environ.get("AI_MODEL_VISION", "").strip()
+AI_MODEL_ASSISTANT = os.environ.get("AI_MODEL_ASSISTANT", "").strip()
+AI_MODEL_EMBEDDINGS = os.environ.get("AI_MODEL_EMBEDDINGS", "").strip()
+# Caps reasoning tokens per chat call (llama.cpp `thinking_budget_tokens`); blank sends no cap.
+AI_THINKING_BUDGET_TOKENS = int(os.environ.get("AI_THINKING_BUDGET_TOKENS", "").strip() or 0) or None
+AI_MODEL_WHISPER = os.environ.get("AI_MODEL_WHISPER", "whisper-1").strip() or "whisper-1"
+
 WEBAPP_ORIGIN = os.environ.get("WEBAPP_ORIGIN", "")
 CORS_ALLOWED_ORIGINS = [WEBAPP_ORIGIN] if WEBAPP_ORIGIN else []
 CORS_ALLOW_CREDENTIALS = True
@@ -56,6 +70,8 @@ INSTALLED_APPS = [
     "patients",
     "appointments",
     "reminders",
+    "ai",
+    "conversations",
 ]
 
 MIDDLEWARE = [
@@ -141,11 +157,21 @@ SPECTACULAR_SETTINGS = {
         "ReminderStatusEnum": "reminders.planning.ReminderStatus",
         "WhatsAppSessionStateEnum": "core.whatsapp.SESSION_STATES",
         "MessagingErrorCodeEnum": "core.whatsapp.ERROR_CODES",
+        "ChatMessageSourceEnum": "conversations.models.ChatMessage.Source",
+        "TranscriptStatusEnum": "conversations.models.ChatMessage.TranscriptStatus",
+        "ConversationFilterEnum": "conversations.filters.InboxFilter",
+        "ReplyErrorCodeEnum": "conversations.serializers.REPLY_ERROR_CODES",
     },
 }
 
 CELERY_BROKER_URL = os.environ.get("CELERY_BROKER_URL", "redis://localhost:6379/0")
 CELERY_TIMEZONE = TIME_ZONE
+CELERY_TASK_ROUTES = {
+    "ai.*": {"queue": "ai"},
+    "conversations.tasks.transcribe_voice_note": {"queue": "ai"},
+    "conversations.tasks.index_dentist_reply": {"queue": "ai"},
+    "conversations.tasks.generate_suggested_reply": {"queue": "ai"},
+}
 CELERY_BEAT_SCHEDULE = {
     "send-due-reminders": {"task": "reminders.tasks.send_due_reminders", "schedule": 5 * 60},
 }

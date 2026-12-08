@@ -2,7 +2,7 @@
 
 Helm chart for Agenda Odonto. Built for a homelab setup, but nothing in it depends on that.
 
-It runs web (gunicorn), Celery worker, Celery beat (one pod), messaging, the webapp (nginx), Redis, two CNPG Postgres clusters, and a Job for Django migrations.
+It runs web (gunicorn), Celery worker (`celery` queue), Celery AI worker (`ai` queue), Celery beat (one pod), messaging, the webapp (nginx), Redis, two CNPG Postgres clusters, a Job for Django migrations, and egress `NetworkPolicy` rules.
 
 ## Prerequisites
 
@@ -23,7 +23,7 @@ The migration Job must run after the in-chart app DB is up.
   helm install agendaodonto deploy --timeout 10m
   ```
 
-- **Works with ArgoCD too**: DBs and Redis are sync wave -1. The Job is a `Sync` hook in wave 0. Web, worker and beat are wave 1, so new code starts only after migrations pass.
+- **Works with ArgoCD too**: DBs and Redis are sync wave -1. The Job is a `Sync` hook in wave 0. Web, worker, worker-ai and beat are wave 1, so new code starts only after migrations pass.
 
 ## Render locally
 
@@ -42,7 +42,7 @@ All images share one tag: `image.tag` in `deploy/values.yaml`. On every merge to
 
 Create this one yourself:
 
-- `appSecret` (`agendaodonto-secrets`): keys `django-secret-key`, `service-token`, `messaging-token`.
+- `appSecret` (`agendaodonto-secrets`): keys `django-secret-key`, `service-token`, `messaging-token`, and optional `ai-api-key`.
 
 ```sh
 kubectl create secret generic agendaodonto-secrets \
@@ -53,7 +53,7 @@ kubectl create secret generic agendaodonto-secrets \
 
 The chart creates the rest:
 
-- CNPG cluster `app-db`: the operator writes secret `app-db-app` (`username`, `password`) and Service `app-db-rw`.
+- CNPG cluster `app-db`: uses the CNPG operator's default image, which ships `pgvector`; `postgres.app.imageName` overrides it (on an existing cluster, use a tag with the same Postgres major or higher, because CNPG rejects a downgrade, e.g. from 18 to 16); the operator writes secret `app-db-app` (`username`, `password`) and Service `app-db-rw`.
 - CNPG cluster `messaging-db`: the operator writes secret `messaging-db-app` (`uri`).
 - Redis Deployment and Service `redis`: Celery broker only, no volume. Queued tasks are lost on restart. A plain Deployment, so no Redis operator is needed.
 
@@ -65,3 +65,12 @@ postgres:
     recurring-job.longhorn.io/source: enabled
     recurring-job-group.longhorn.io/backup: enabled
 ```
+
+`app-db` creates the `vector` extension at bootstrap, as superuser, because the app role cannot. A cluster created before that needs it once: `kubectl cnpg psql app-db -- -d agendaodonto -c 'CREATE EXTENSION IF NOT EXISTS vector;'`. Otherwise the migration job fails.
+
+## AI
+
+AI starts disabled when `ai.baseUrl` is empty. To point backend pods at an internal OpenAI-compatible service, set `ai.baseUrl` and at least `ai.models.default` (per-slot overrides: `replies`, `extraction`, `vision`, `assistant`; plus `embeddings`, which has no fallback to `default`), and optionally add key `ai-api-key` to `appSecret`. An AI service outside the cluster also needs an entry in `ai.networkPolicy.externalAi` (`cidr` and `port`), or the backend egress policy blocks it.
+
+- **Dedicated worker**: `worker-ai` consumes only the `ai` queue (`backend.workerAi.concurrency`, default `1`); `worker` consumes only `celery` so background AI jobs never delay Reminders.
+- **NetworkPolicy**: enabled by default (`ai.networkPolicy.enabled: true`). Only `web`, `worker`, and `worker-ai` may reach `ai.namespace` (default `ai`); `messaging`, `webapp`, `beat`, `migrate`, `redis`, and both Postgres clusters are restricted to their required traffic and blocked from internal AI services. CNPG DB pods also allow TCP `ai.networkPolicy.kubeApiPort` (default `6443` for k3s; `443` on some managed clusters) for the Kubernetes API server — optionally set `ai.networkPolicy.kubeApiCidrs` to scope that rule strictly to control-plane IPs.

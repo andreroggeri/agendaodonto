@@ -1,8 +1,20 @@
 import { Prisma, PrismaClient } from '@prisma/client';
-import { WAMessage } from '@whiskeysockets/baileys';
+import { WAMessage, normalizeMessageContent } from '@whiskeysockets/baileys';
 import logger from '../logging';
 
 export type MessageSource = 'history' | 'live';
+
+export interface MessageKey {
+  remoteJid: string;
+  id: string;
+  fromMe: boolean;
+}
+
+export interface StoredMessageRecord {
+  source: MessageSource;
+  type: string | null;
+  raw: unknown;
+}
 
 export interface MessageStore {
   /**
@@ -11,6 +23,8 @@ export interface MessageStore {
    * Returns how many rows were inserted or filled in.
    */
   save: (messages: WAMessage[], source: MessageSource) => Promise<number>;
+  /** Looks up a stored message by its WhatsApp composite key. */
+  findByKey: (key: MessageKey) => Promise<StoredMessageRecord | null>;
 }
 
 const BATCH_SIZE = 500;
@@ -36,7 +50,7 @@ function jsonReplacer(_key: string, value: unknown): unknown {
   return value;
 }
 
-export interface MessageRow {
+export interface ExtractedMessage {
   remoteJid: string;
   id: string;
   fromMe: boolean;
@@ -45,15 +59,19 @@ export interface MessageRow {
   type: string | null;
   text: string | null;
   timestamp: Date;
+}
+
+export interface MessageRow extends ExtractedMessage {
   source: MessageSource;
   raw: unknown;
 }
 
-export function toRow(message: WAMessage, source: MessageSource): MessageRow | null {
+export function extractMessage(message: WAMessage): ExtractedMessage | null {
   const { remoteJid, id, fromMe, participant } = message.key;
   if (!remoteJid || !id || remoteJid === 'status@broadcast') return null;
-  const content = message.message;
-  const type = content ? Object.keys(content).find((k) => k !== 'messageContextInfo') ?? null : null;
+  // Disappearing-message chats wrap the content (`ephemeralMessage.message`); store the inner type and text.
+  const content = normalizeMessageContent(message.message);
+  const type = content ? (Object.keys(content).find((k) => k !== 'messageContextInfo') ?? null) : null;
   const text =
     content?.conversation ??
     content?.extendedTextMessage?.text ??
@@ -71,6 +89,14 @@ export function toRow(message: WAMessage, source: MessageSource): MessageRow | n
     type,
     text,
     timestamp: toDate(message.messageTimestamp),
+  };
+}
+
+export function toRow(message: WAMessage, source: MessageSource): MessageRow | null {
+  const extracted = extractMessage(message);
+  if (!extracted) return null;
+  return {
+    ...extracted,
     source,
     raw: JSON.parse(JSON.stringify(message, jsonReplacer)),
   };
@@ -86,6 +112,14 @@ export class PrismaMessageStore implements MessageStore {
       saved += await this.saveChunk(rows.slice(i, i + BATCH_SIZE));
     }
     return saved;
+  };
+
+  findByKey = async (key: MessageKey): Promise<StoredMessageRecord | null> => {
+    const row = await this.db.message.findUnique({
+      where: { remoteJid_id_fromMe: key },
+      select: { source: true, type: true, raw: true },
+    });
+    return row ? { source: row.source, type: row.type, raw: row.raw } : null;
   };
 
   /** Inserts a chunk; if that fails, inserts its rows one by one so one bad row does not lose the rest. */

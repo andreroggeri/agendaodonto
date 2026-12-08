@@ -9,6 +9,7 @@ import logging
 
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import serializers, status
+from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -50,7 +51,7 @@ ERROR_RESPONSES = {
 class WhatsAppView(APIView):
     """Turns messaging failures into a 503/502 body the webapp can show."""
 
-    def handle_exception(self, exc):
+    def handle_exception(self, exc: Exception) -> Response:
         if isinstance(exc, messaging.MessagingUnavailable):
             logger.warning("messaging unavailable: %s", exc)
             return Response(
@@ -64,21 +65,21 @@ class WhatsAppView(APIView):
 
 class WhatsAppStatusView(WhatsAppView):
     @extend_schema(operation_id="api_whatsapp_status", responses={200: WhatsAppStatusSerializer, **ERROR_RESPONSES})
-    def get(self, request):
+    def get(self, request: Request) -> Response:
         """WhatsApp session state."""
         return Response(WhatsAppStatusSerializer(messaging.session_status()).data)
 
 
 class WhatsAppQrView(WhatsAppView):
     @extend_schema(operation_id="api_whatsapp_qr", responses={200: WhatsAppQrSerializer, **ERROR_RESPONSES})
-    def get(self, request):
+    def get(self, request: Request) -> Response:
         """Current pairing QR code. It changes every few seconds while pairing, so poll it."""
         return Response({"qr": messaging.session_qr()})
 
 
 class WhatsAppLogoutView(WhatsAppView):
     @extend_schema(operation_id="api_whatsapp_logout", request=None, responses={204: None, **ERROR_RESPONSES})
-    def post(self, request):
+    def post(self, request: Request) -> Response:
         """Unpair WhatsApp. Messaging then starts a new pairing."""
         messaging.session_logout()
         return Response(status=status.HTTP_204_NO_CONTENT)

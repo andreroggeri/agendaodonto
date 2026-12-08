@@ -15,6 +15,16 @@ x-backend: &backend
     POSTGRES_USER: agendaodonto
     POSTGRES_PASSWORD: agendaodonto
     CELERY_BROKER_URL: redis://redis:6379/0
+    AI_BASE_URL: ${AI_BASE_URL:-}
+    AI_WHISPER_URL: ${AI_WHISPER_URL:-}
+    AI_MODEL_WHISPER: ${AI_MODEL_WHISPER:-whisper-1}
+    AI_API_KEY: ${AI_API_KEY:-}
+    AI_MODEL: ${AI_MODEL:-}
+    AI_MODEL_REPLIES: ${AI_MODEL_REPLIES:-}
+    AI_MODEL_EXTRACTION: ${AI_MODEL_EXTRACTION:-}
+    AI_MODEL_VISION: ${AI_MODEL_VISION:-}
+    AI_MODEL_ASSISTANT: ${AI_MODEL_ASSISTANT:-}
+    AI_MODEL_EMBEDDINGS: ${AI_MODEL_EMBEDDINGS:-}
   volumes:
     - ./apps/backend:/app
   depends_on:
@@ -25,7 +35,7 @@ x-backend: &backend
 
 services:
   postgres:
-    image: postgres:16
+    image: pgvector/pgvector:pg16
     environment:
       POSTGRES_DB: agendaodonto
       POSTGRES_USER: agendaodonto
@@ -51,7 +61,11 @@ services:
 
   worker:
     <<: *backend
-    command: celery -A config worker --loglevel info
+    command: celery -A config worker -Q celery --loglevel info
+
+  worker-ai:
+    <<: *backend
+    command: celery -A config worker -Q ai --concurrency 1 --loglevel info
 
   beat:
     <<: *backend

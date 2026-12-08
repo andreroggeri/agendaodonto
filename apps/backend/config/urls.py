@@ -2,6 +2,7 @@ from django.contrib import admin
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView
 
+from conversations.views import InternalMessageIngestView
 from core import views, whatsapp
 
 api_patterns = [
@@ -14,10 +15,12 @@ api_patterns = [
     path("", include("patients.urls")),
     path("", include("appointments.urls")),
     path("", include("reminders.urls")),
+    path("", include("conversations.urls")),
 ]
 
 internal_patterns = [
     path("ping/", views.InternalPingView.as_view(), name="internal-ping"),
+    path("messages/ingest/", InternalMessageIngestView.as_view(), name="internal-messages-ingest"),
 ]
 
 urlpatterns = [

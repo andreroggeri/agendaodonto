@@ -1,7 +1,14 @@
+from typing import TYPE_CHECKING
+
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
 from patients.models import Patient
+
+if TYPE_CHECKING:
+    from django.db.models.manager import RelatedManager
+
+    from reminders.models import Reminder
 
 MIN_DURATION = 5
 MAX_DURATION = 8 * 60
@@ -27,8 +34,11 @@ class Appointment(models.Model):
     )
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING)
 
+    if TYPE_CHECKING:  # reverse relation, for the type checker only
+        reminders: RelatedManager[Reminder]
+
     class Meta:
         ordering = ["start", "id"]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{self.patient} @ {self.start:%Y-%m-%d %H:%M}"

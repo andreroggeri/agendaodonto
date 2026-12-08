@@ -48,12 +48,16 @@
 }
 
 .navItem {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ao-space-xs);
   padding: var(--ao-space-sm) var(--ao-space-md);
   border-radius: var(--ao-radius-pill);
   font-size: var(--ao-fs-nav);
   font-weight: var(--ao-fw-medium);
   color: var(--ao-text);
   text-decoration: none;
+  white-space: nowrap;
 }
 
 .navItem:hover {
@@ -65,6 +69,11 @@
   color: var(--ao-on-primary);
 }
 
+.navItem[aria-current='page'] .navBadge {
+  background: var(--ao-surface);
+  color: var(--ao-primary-text);
+}
+
 /* WhatsApp sits at the right of the header and is selected with a wash, not a filled pill. */
 .navItem[data-end] {
   margin-left: auto;
@@ -74,6 +83,28 @@
 .navItem[data-end][aria-current='page'] {
   background: var(--ao-primary-soft);
   color: var(--ao-primary-text);
+}
+
+.whatsappDot {
+  width: var(--ao-status-dot);
+  height: var(--ao-status-dot);
+  border-radius: var(--ao-radius-pill);
+  background: var(--ao-status-pending);
+}
+
+.whatsappDot[data-state='connected'] {
+  background: var(--ao-status-confirmed);
+}
+
+.whatsappDot[data-state='down'] {
+  background: var(--ao-status-no-show);
+}
+
+.user {
+  flex-shrink: 0;
+  font-size: var(--ao-fs-sm);
+  color: var(--ao-text-muted);
+  white-space: nowrap;
 }
 
 .main {
@@ -112,9 +143,16 @@
 }
 
 .tabIcon {
+  position: relative;
   display: flex;
   padding: var(--ao-space-xs) var(--ao-tab-indicator-pad-x);
   border-radius: var(--ao-radius-pill);
+}
+
+.tabBadge {
+  position: absolute;
+  top: 0;
+  right: 0;
 }
 
 .tabLabel {

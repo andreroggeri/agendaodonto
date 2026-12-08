@@ -1,6 +1,6 @@
 import { OutgoingMessage, Prisma, PrismaClient } from '@prisma/client';
 
-export type FailReason = 'not_connected' | 'send_error' | 'timeout';
+type FailReason = 'not_connected' | 'send_error' | 'timeout';
 
 export type SendResult =
   | { status: 'sent'; messageId: string }
@@ -14,11 +14,16 @@ export type Claim = { claimed: true } | { claimed: false; existing: LedgerEntry 
 /** Failures that happened before anything reached WhatsApp: the same reference may try again. */
 const RETRYABLE: FailReason[] = ['not_connected', 'send_error'];
 
+/** Prefix Django uses for automated Reminder references (`reminder-<id>`). */
+const REMINDER_REFERENCE_PREFIX = 'reminder-';
+
+export const isReminderReference = (reference: string): boolean => reference.startsWith(REMINDER_REFERENCE_PREFIX);
+
 /**
  * An in_progress row older than this is given up on (restart mid-send, or the result could not be stored).
  * Well above the 20s send timeout. It becomes failed/timeout: final, maybe sent.
  */
-export const STALE_IN_PROGRESS_MS = 10 * 60_000;
+const STALE_IN_PROGRESS_MS = 10 * 60_000;
 
 function toEntry(row: OutgoingMessage): LedgerEntry {
   switch (row.status) {
@@ -74,5 +79,18 @@ export class SendLedger {
         messageId: result.status === 'sent' ? result.messageId : null,
       },
     });
+  }
+
+  /** Returns the subset of WhatsApp message ids sent as automated Reminders. */
+  async findReminderMessageIds(messageIds: string[]): Promise<Set<string>> {
+    if (messageIds.length === 0) return new Set();
+    const rows = await this.db.outgoingMessage.findMany({
+      where: {
+        messageId: { in: messageIds },
+        reference: { startsWith: REMINDER_REFERENCE_PREFIX },
+      },
+      select: { messageId: true },
+    });
+    return new Set(rows.map((r) => r.messageId).filter((id): id is string => id !== null));
   }
 }

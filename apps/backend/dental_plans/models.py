@@ -13,5 +13,5 @@ class DentalPlan(models.Model):
             models.UniqueConstraint(Lower("name"), name="dental_plan_name_unique_ignoring_case"),
         ]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return self.name

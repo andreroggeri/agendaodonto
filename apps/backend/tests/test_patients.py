@@ -81,7 +81,9 @@ class TestSearch:
 
         assert names(api.get(f"{LIST_URL}?search=teste")) == ["Paciente Teste"]
 
-    @pytest.mark.parametrize(("stored", "query"), [("José Teste", "jose"), ("Jose Teste", "josé"), ("Conceição Teste", "CONCEICAO")])
+    @pytest.mark.parametrize(
+        ("stored", "query"), [("José Teste", "jose"), ("Jose Teste", "josé"), ("Conceição Teste", "CONCEICAO")]
+    )
     def test_by_name_ignoring_accents(self, api, stored, query):
         make_patient(name=stored)
         make_patient(name="Outra Pessoa")
@@ -123,7 +125,13 @@ class TestCreate:
 
         response = api.post(
             LIST_URL,
-            {"name": "  Paciente Teste ", "phone": "11900000000", "sex": "M", "dental_plan": plan.pk, "card_number": "123"},
+            {
+                "name": "  Paciente Teste ",
+                "phone": "11900000000",
+                "sex": "M",
+                "dental_plan": plan.pk,
+                "card_number": "123",
+            },
         )
 
         assert response.status_code == 201
@@ -191,7 +199,9 @@ class TestCreate:
         assert list(response.json()) == ["sex"]
 
     def test_unknown_plan_is_rejected(self, api):
-        response = api.post(LIST_URL, {"name": "Paciente Teste", "phone": "11900000000", "sex": "F", "dental_plan": 999})
+        response = api.post(
+            LIST_URL, {"name": "Paciente Teste", "phone": "11900000000", "sex": "F", "dental_plan": 999}
+        )
 
         assert response.status_code == 400
         assert list(response.json()) == ["dental_plan"]

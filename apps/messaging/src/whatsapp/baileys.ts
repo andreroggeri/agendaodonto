@@ -1,23 +1,57 @@
 import makeWASocket, {
+  Browsers,
   ConnectionState,
   DisconnectReason,
+  WAMessage,
   WASocket,
+  downloadMediaMessage,
   fetchLatestBaileysVersion,
+  generateMessageIDV2,
+  normalizeMessageContent,
 } from '@whiskeysockets/baileys';
 import { PrismaClient } from '@prisma/client';
 import pino from 'pino';
+import { MessageForwarder } from '../ingest/forwarder';
 import logger from '../logging';
 import { MessageSource, MessageStore } from '../store/message-store';
 import { clearPostgresAuthState, usePostgresAuthState } from './pg-auth-state';
 import { RetryCounterCache } from './retry-counter-cache';
-import { SessionState, SessionStatus, WhatsApp } from './types';
+import { AudioDownload, SendTextOptions, SessionState, SessionStatus, WhatsApp } from './types';
 
 const RECONNECT_DELAY_MS = 3_000;
+const DEFAULT_AUDIO_MIMETYPE = 'audio/ogg; codecs=opus';
+const AUDIO_BINARY_FIELDS = ['mediaKey', 'fileSha256', 'fileEncSha256', 'waveform', 'streamingSidecar'] as const;
+
+/** Rehydrates base64-encoded binary fields on a stored `audioMessage` back into `Buffer`s for Baileys. */
+export function rehydrateAudioMessage(raw: unknown): WAMessage {
+  if (!raw || typeof raw !== 'object') throw new Error('Stored message is not an object');
+  const record = raw as Record<string, unknown>;
+  const message = record.message;
+  if (!message || typeof message !== 'object') throw new Error('Stored message has no message payload');
+  // Disappearing-message chats wrap the content (`ephemeralMessage.message`); unwrap it first.
+  const messageRecord = (normalizeMessageContent(message) ?? {}) as Record<string, unknown>;
+  const audio = messageRecord.audioMessage;
+  if (!audio || typeof audio !== 'object') throw new Error('Stored message has no audioMessage payload');
+
+  const hydratedAudio: Record<string, unknown> = { ...(audio as Record<string, unknown>) };
+  // Baileys appends directPath to its media host; anything not starting with '/' could change the host.
+  const { directPath } = hydratedAudio;
+  if (directPath != null && (typeof directPath !== 'string' || !directPath.startsWith('/'))) {
+    throw new Error('Stored audio directPath must start with "/"');
+  }
+  for (const field of AUDIO_BINARY_FIELDS) {
+    const value = hydratedAudio[field];
+    if (typeof value === 'string') hydratedAudio[field] = Buffer.from(value, 'base64');
+  }
+  return { ...record, message: { ...messageRecord, audioMessage: hydratedAudio } } as unknown as WAMessage;
+}
 
 interface Options {
   db: PrismaClient;
   store: MessageStore;
   baileysLogLevel: string;
+  syncFullHistory?: boolean;
+  forwarder?: MessageForwarder;
 }
 
 export class BaileysWhatsApp implements WhatsApp {
@@ -25,8 +59,11 @@ export class BaileysWhatsApp implements WhatsApp {
   private state: SessionState = 'connecting';
   private currentQr: string | null = null;
   private reconnectTimer?: NodeJS.Timeout;
+  private readonly baileysLogger: pino.Logger;
 
-  constructor(private readonly options: Options) {}
+  constructor(private readonly options: Options) {
+    this.baileysLogger = pino({ level: this.options.baileysLogLevel });
+  }
 
   async start(): Promise<void> {
     const { state, saveCreds } = await usePostgresAuthState(this.options.db);
@@ -34,15 +71,16 @@ export class BaileysWhatsApp implements WhatsApp {
     this.state = 'connecting';
     this.currentQr = null;
 
+    const syncFullHistory = this.options.syncFullHistory ?? false;
     const socket = makeWASocket({
       version,
       auth: state,
-      // Full history is off in Phase 1. WhatsApp still sends a small recent batch on pairing,
-      // stored through messaging-history.set below. A later one-time full pull will reuse that path
-      // (it needs syncFullHistory: true and browser: Browsers.macOS('Desktop')).
-      syncFullHistory: false,
+      // Full history is off by default; when enabled (SYNC_FULL_HISTORY=true), pairing as Desktop
+      // requests the full history backfill through messaging-history.set below.
+      syncFullHistory,
+      ...(syncFullHistory ? { browser: Browsers.macOS('Desktop') } : {}),
       markOnlineOnConnect: false,
-      logger: pino({ level: this.options.baileysLogLevel }),
+      logger: this.baileysLogger,
       msgRetryCounterCache: new RetryCounterCache(),
     });
     this.socket = socket;
@@ -50,8 +88,20 @@ export class BaileysWhatsApp implements WhatsApp {
     socket.ev.process(async (events) => {
       if (events['creds.update']) await saveCreds();
       if (events['connection.update']) this.onConnectionUpdate(socket, events['connection.update']);
-      if (events['messaging-history.set']) await this.store(events['messaging-history.set'].messages, 'history');
-      if (events['messages.upsert']) await this.store(events['messages.upsert'].messages, 'live');
+      if (events['contacts.upsert']) this.options.forwarder?.recordContacts(events['contacts.upsert']);
+      if (events['contacts.update']) this.options.forwarder?.recordContacts(events['contacts.update']);
+      if (events['lid-mapping.update']) {
+        const { lid, pn } = events['lid-mapping.update'];
+        this.options.forwarder?.recordLidMapping(lid, pn);
+      }
+      if (events['messaging-history.set']) {
+        const { chats, contacts, messages, lidPnMappings } = events['messaging-history.set'];
+        lidPnMappings?.forEach(({ lid, pn }) => this.options.forwarder?.recordLidMapping(lid, pn));
+        this.options.forwarder?.recordContacts(contacts);
+        this.options.forwarder?.recordChats(chats);
+        await this.handleMessages(messages, 'history');
+      }
+      if (events['messages.upsert']) await this.handleMessages(events['messages.upsert'].messages, 'live');
     });
   }
 
@@ -70,10 +120,26 @@ export class BaileysWhatsApp implements WhatsApp {
     return result?.exists ? result.jid : null;
   };
 
-  sendText = async (jid: string, text: string): Promise<string> => {
-    const sent = await this.connectedSocket().sendMessage(jid, { text });
+  sendText = async (jid: string, text: string, options?: SendTextOptions): Promise<string> => {
+    const socket = this.connectedSocket();
+    const messageId = options?.isReminder ? generateMessageIDV2(socket.user?.id) : undefined;
+    if (messageId) this.options.forwarder?.registerReminderMessageId(messageId);
+    const sent = await socket.sendMessage(jid, { text }, messageId ? { messageId } : undefined);
     if (!sent?.key.id) throw new Error('WhatsApp returned no message id');
     return sent.key.id;
+  };
+
+  downloadAudio = async (rawMessage: unknown, signal?: AbortSignal): Promise<AudioDownload> => {
+    const socket = this.connectedSocket();
+    const message = rehydrateAudioMessage(rawMessage);
+    const buffer = await downloadMediaMessage(
+      message,
+      'buffer',
+      { options: { signal } },
+      { logger: this.baileysLogger, reuploadRequest: socket.updateMediaMessage },
+    );
+    const mimetype = message.message?.audioMessage?.mimetype || DEFAULT_AUDIO_MIMETYPE;
+    return { buffer, mimetype };
   };
 
   logout = async (): Promise<void> => {
@@ -127,12 +193,18 @@ export class BaileysWhatsApp implements WhatsApp {
     }
   }
 
-  private async store(messages: Parameters<MessageStore['save']>[0], source: MessageSource): Promise<void> {
+  private async handleMessages(messages: Parameters<MessageStore['save']>[0], source: MessageSource): Promise<void> {
     try {
       const saved = await this.options.store.save(messages, source);
       logger.info('Stored messages', { source, received: messages.length, saved });
     } catch (err) {
       logger.error('Failed to store messages', { source, count: messages.length, error: String(err) });
+    }
+    if (!this.options.forwarder) return;
+    try {
+      await this.options.forwarder.forward(messages, source);
+    } catch (err) {
+      logger.error('Failed to forward messages', { source, count: messages.length, error: String(err) });
     }
   }
 

@@ -1,7 +1,7 @@
 import re
 
 import django_filters
-from django.db.models import Q
+from django.db.models import Q, QuerySet
 
 from .models import Patient
 
@@ -16,7 +16,7 @@ class PatientFilter(django_filters.FilterSet):
         model = Patient
         fields = ["dental_plan"]
 
-    def filter_search(self, queryset, name, value):
+    def filter_search(self, queryset: QuerySet[Patient], name: str, value: str) -> QuerySet[Patient]:
         value = value.strip()
         if not value:
             return queryset

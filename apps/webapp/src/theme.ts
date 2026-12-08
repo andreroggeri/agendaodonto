@@ -70,7 +70,7 @@ export const theme = createTheme({
 })
 
 // FullCalendar v7 classic theme variables, mapped onto the semantic tokens.
-export const fullCalendarVariables = {
+const fullCalendarVariables = {
   '--fc-classic-background': color.surface,
   '--fc-classic-foreground': color.text,
   '--fc-classic-muted-foreground': color.textMuted,
@@ -88,7 +88,7 @@ export const fullCalendarVariables = {
   '--fc-classic-highlight': color.primarySoft,
 }
 
-export const aoVariables: Record<string, string> = {
+const aoVariables: Record<string, string> = {
   ...prefixed('', color),
   ...Object.fromEntries(
     Object.entries(status).flatMap(([name, s]) => [
@@ -114,6 +114,7 @@ export const aoVariables: Record<string, string> = {
   '--ao-avatar': px(layout.avatar),
   ...prefixed('page-width-', layout.pageWidth),
   '--ao-agenda-list': px(layout.agendaList),
+  '--ao-messages-list': px(layout.messagesList),
   '--ao-agenda-time': px(layout.agendaTime),
   '--ao-fab': px(layout.fab),
   '--ao-status-dot': px(layout.statusDot),

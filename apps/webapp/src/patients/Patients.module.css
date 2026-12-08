@@ -33,11 +33,21 @@
   border-top: var(--ao-border-hairline) solid var(--ao-border);
 }
 
-.row {
+.rowItem {
   display: flex;
   align-items: center;
+}
+
+.rowItem:hover {
+  background: var(--ao-page);
+}
+
+.row {
+  display: flex;
+  flex: 1;
+  align-items: center;
   gap: var(--ao-space-md);
-  width: 100%;
+  min-width: 0;
   padding: var(--ao-space-sm) var(--ao-space-lg);
   border: 0;
   background: none;
@@ -47,12 +57,26 @@
   cursor: pointer;
 }
 
-.row:hover {
-  background: var(--ao-page);
-}
-
 .row:focus-visible {
   outline-offset: calc(var(--ao-border-focus) * -1);
+}
+
+.messageLink {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--ao-touch-target);
+  min-height: var(--ao-touch-target);
+  margin-right: var(--ao-space-sm);
+  border-radius: var(--ao-radius-pill);
+  color: var(--ao-text-muted);
+  text-decoration: none;
+}
+
+.messageLink:hover {
+  background: var(--ao-surface-sunken);
+  color: var(--ao-text);
 }
 
 .avatar {
@@ -122,4 +146,3 @@
 :global([data-phone]) .formActions > * {
   flex: 1;
 }
-
