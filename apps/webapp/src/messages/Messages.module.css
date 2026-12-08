@@ -11,6 +11,13 @@
   min-height: 0;
   overflow: hidden;
 }
+/* On a phone the thread fills the screen between header and tab bar, so .messages scrolls, not the page. */
+.panel[data-phone] {
+  height: calc(
+    100dvh - var(--ao-header-height-phone) - var(--ao-tab-bar-height) - env(safe-area-inset-bottom) -
+      var(--ao-space-sm) - var(--ao-space-md)
+  );
+}
 .bar {
   padding: var(--ao-space-md);
   border-bottom: var(--ao-border-hairline) solid var(--ao-border);
