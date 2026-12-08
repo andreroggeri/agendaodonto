@@ -34,6 +34,14 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.database.messaging.secret }}
                   key: uri
+            # Forward 1:1 messages to Django's internal ingest route (the web Service, allowed by the NetworkPolicy).
+            - name: BACKEND_URL
+              value: {{ printf "http://%s-web:8000" (include "agendaodonto.fullname" .) | quote }}
+            - name: SERVICE_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.appSecret }}
+                  key: service-token
             {{- with .Values.messaging.env }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
