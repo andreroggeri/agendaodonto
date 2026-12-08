@@ -120,15 +120,18 @@ ingress:
 
 # Optional internal AI service (OpenAI-compatible). Blank baseUrl keeps AI disabled.
 ai:
-  baseUrl: ""
+  baseUrl: "http://192.168.15.5:8080/v1"
   whisperUrl: ""
+  # Max reasoning tokens per chat call (llama.cpp thinking_budget_tokens). Blank sends no cap.
+  thinkingBudgetTokens: 256
   models:
-    default: ""
-    replies: ""
+    default: "Qwen3.8-27B-Q8_0"
+    # Gemma writes better pt-BR than Qwen for patient replies.
+    replies: "gemma-4-26B-A4B-it-UD-Q4_K_M"
     extraction: ""
     vision: ""
     assistant: ""
-    embeddings: ""
+    embeddings: "embeddinggemma-300M-Q8_0"
   # Namespace hosting the internal AI service (allowed by NetworkPolicy only for backend pods).
   namespace: ai
   networkPolicy:
@@ -137,6 +140,10 @@ ai:
     kubeApiPort: 6443
     # Optional CIDR allowlist (e.g. ["10.43.0.1/32"]) to scope DB egress strictly to the control plane.
     kubeApiCidrs: []
+    # AI services outside the cluster that backend pods may reach (TCP), e.g. a LAN llama.cpp server.
+    externalAi:
+      - cidr: 192.168.15.5/32
+        port: 8080
 
 # Applied to every pod.
 nodeSelector: {}

@@ -222,3 +222,11 @@ def test_run_ai_task_policy_with_real_celery_task():
         assert demo_task.apply().get() is None
     finally:
         celery_app.conf.task_always_eager = False
+
+
+@pytest.mark.parametrize(("budget", "expected"), [(None, None), (256, {"thinking_budget_tokens": 256})])
+def test_thinking_budget_is_sent_only_when_configured(ai_configured, monkeypatch, settings, budget, expected):
+    settings.AI_THINKING_BUDGET_TOKENS = budget
+    _, create = _patch_openai(monkeypatch, return_value=_fake_completion())
+    ai_client.chat_completion(slot=ModelSlot.REPLIES, messages=MSG, priority=AIPriority.HIGH)
+    assert create.call_args.kwargs["extra_body"] == expected

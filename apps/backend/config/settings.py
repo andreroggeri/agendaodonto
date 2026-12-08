@@ -44,6 +44,8 @@ AI_MODEL_EXTRACTION = os.environ.get("AI_MODEL_EXTRACTION", "").strip()
 AI_MODEL_VISION = os.environ.get("AI_MODEL_VISION", "").strip()
 AI_MODEL_ASSISTANT = os.environ.get("AI_MODEL_ASSISTANT", "").strip()
 AI_MODEL_EMBEDDINGS = os.environ.get("AI_MODEL_EMBEDDINGS", "").strip()
+# Caps reasoning tokens per chat call (llama.cpp `thinking_budget_tokens`); blank sends no cap.
+AI_THINKING_BUDGET_TOKENS = int(os.environ.get("AI_THINKING_BUDGET_TOKENS", "").strip() or 0) or None
 AI_MODEL_WHISPER = os.environ.get("AI_MODEL_WHISPER", "whisper-1").strip() or "whisper-1"
 
 WEBAPP_ORIGIN = os.environ.get("WEBAPP_ORIGIN", "")
