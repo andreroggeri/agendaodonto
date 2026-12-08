@@ -125,6 +125,192 @@ paths:
               schema:
                 $ref: '#/components/schemas/Appointment'
           description: ''
+  /api/conversations/:
+    get:
+      operationId: api_conversations_list
+      description: Dentist-authenticated inbox endpoints for 1:1 WhatsApp conversations.
+      parameters:
+      - in: query
+        name: filter
+        schema:
+          type: string
+          enum:
+          - all
+          - awaiting_reply
+          - muted
+        description: |-
+          Inbox filter
+
+          * `all` - Todas
+          * `awaiting_reply` - Aguardando resposta
+          * `muted` - Silenciadas
+      - in: query
+        name: patient_id
+        schema:
+          type: integer
+        description: Match conversations by Patient ID
+      - in: query
+        name: search
+        schema:
+          type: string
+        description: Push name, phone digits or Patient name
+      tags:
+      - api
+      security:
+      - remoteEmail: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Conversation'
+          description: ''
+  /api/conversations/{id}/:
+    get:
+      operationId: api_conversations_retrieve
+      description: Dentist-authenticated inbox endpoints for 1:1 WhatsApp conversations.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este conversation.
+        required: true
+      tags:
+      - api
+      security:
+      - remoteEmail: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+          description: ''
+    patch:
+      operationId: api_conversations_partial_update
+      description: Dentist-authenticated inbox endpoints for 1:1 WhatsApp conversations.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este conversation.
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedConversationUpdateRequest'
+      security:
+      - remoteEmail: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+          description: ''
+  /api/conversations/{id}/messages/:
+    get:
+      operationId: api_conversations_messages_list
+      description: Dentist-authenticated inbox endpoints for 1:1 WhatsApp conversations.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este conversation.
+        required: true
+      tags:
+      - api
+      security:
+      - remoteEmail: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ChatMessage'
+          description: ''
+    post:
+      operationId: api_conversations_messages_create
+      description: Dentist-authenticated inbox endpoints for 1:1 WhatsApp conversations.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este conversation.
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendMessageRequest'
+        required: true
+      security:
+      - remoteEmail: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatMessage'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReplyError'
+          description: Invalid reply or conversation without phone.
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReplyError'
+          description: Phone number is not registered on WhatsApp.
+        '502':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReplyError'
+          description: Messaging answered with an unexpected error.
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReplyError'
+          description: Messaging is unreachable. Try again later.
+        '504':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReplyError'
+          description: Send timed out; message may have been delivered.
+  /api/conversations/summary/:
+    get:
+      operationId: api_conversations_summary
+      description: Dentist-authenticated inbox endpoints for 1:1 WhatsApp conversations.
+      tags:
+      - api
+      security:
+      - remoteEmail: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationSummary'
+          description: ''
   /api/dental-plans/:
     get:
       operationId: api_dental_plans_list
@@ -753,6 +939,195 @@ components:
         * `confirmed` - Confirmada
         * `no_show` - Faltou
         * `cancelled` - Cancelada
+    ChatMessage:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        external_id:
+          type: string
+          readOnly: true
+        from_me:
+          type: boolean
+          readOnly: true
+        type:
+          type: string
+          readOnly: true
+        text:
+          type: string
+          readOnly: true
+        transcript:
+          type: string
+          readOnly: true
+        source:
+          allOf:
+          - $ref: '#/components/schemas/ChatMessageSourceEnum'
+          readOnly: true
+        is_reminder:
+          type: boolean
+          readOnly: true
+        timestamp:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - external_id
+      - from_me
+      - id
+      - is_reminder
+      - source
+      - text
+      - timestamp
+      - transcript
+      - type
+    ChatMessageSourceEnum:
+      enum:
+      - live
+      - history
+      type: string
+      description: |-
+        * `live` - Ao vivo
+        * `history` - Histórico
+    Conversation:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        remote_jid:
+          type: string
+          readOnly: true
+        phone:
+          type: string
+          readOnly: true
+        push_name:
+          type: string
+          readOnly: true
+        muted:
+          type: boolean
+          readOnly: true
+        awaiting_reply:
+          type: boolean
+          readOnly: true
+        last_message_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        last_message:
+          allOf:
+          - $ref: '#/components/schemas/ConversationLastMessage'
+          readOnly: true
+          nullable: true
+        patients:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConversationPatient'
+          readOnly: true
+      required:
+      - awaiting_reply
+      - id
+      - last_message
+      - last_message_at
+      - muted
+      - patients
+      - phone
+      - push_name
+      - remote_jid
+    ConversationAppointment:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        start:
+          type: string
+          format: date-time
+          readOnly: true
+        duration:
+          type: integer
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/AppointmentStatusEnum'
+          readOnly: true
+      required:
+      - duration
+      - id
+      - start
+      - status
+    ConversationLastMessage:
+      type: object
+      properties:
+        text:
+          type: string
+          readOnly: true
+        transcript:
+          type: string
+          readOnly: true
+        type:
+          type: string
+          readOnly: true
+        from_me:
+          type: boolean
+          readOnly: true
+        timestamp:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - from_me
+      - text
+      - timestamp
+      - transcript
+      - type
+    ConversationPatient:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        phone:
+          type: string
+          readOnly: true
+        sex:
+          allOf:
+          - $ref: '#/components/schemas/SexEnum'
+          readOnly: true
+        dental_plan_name:
+          type: string
+          readOnly: true
+          nullable: true
+        next_appointment:
+          allOf:
+          - $ref: '#/components/schemas/ConversationAppointment'
+          readOnly: true
+          nullable: true
+        recent_appointment:
+          allOf:
+          - $ref: '#/components/schemas/ConversationAppointment'
+          readOnly: true
+          nullable: true
+      required:
+      - dental_plan_name
+      - id
+      - name
+      - next_appointment
+      - phone
+      - recent_appointment
+      - sex
+    ConversationSummary:
+      type: object
+      properties:
+        awaiting_reply_count:
+          type: integer
+          readOnly: true
+      required:
+      - awaiting_reply_count
     DentalPlan:
       type: object
       properties:
@@ -843,6 +1218,11 @@ components:
           description: Minutes.
         status:
           $ref: '#/components/schemas/AppointmentStatusEnum'
+    PatchedConversationUpdateRequest:
+      type: object
+      properties:
+        muted:
+          type: boolean
     PatchedDentalPlanRequest:
       type: object
       properties:
@@ -1028,6 +1408,39 @@ components:
         * `failed` - Falhou
         * `skipped` - Ignorado
         * `cancelled` - Cancelado
+    ReplyError:
+      type: object
+      properties:
+        code:
+          $ref: '#/components/schemas/ReplyErrorCodeEnum'
+        detail:
+          type: string
+          description: Message to show the Dentist.
+      required:
+      - code
+      - detail
+    ReplyErrorCodeEnum:
+      enum:
+      - invalid_reply
+      - no_whatsapp
+      - messaging_unavailable
+      - messaging_timeout
+      - messaging_error
+      type: string
+      description: |-
+        * `invalid_reply` - invalid_reply
+        * `no_whatsapp` - no_whatsapp
+        * `messaging_unavailable` - messaging_unavailable
+        * `messaging_timeout` - messaging_timeout
+        * `messaging_error` - messaging_error
+    SendMessageRequest:
+      type: object
+      properties:
+        text:
+          type: string
+          minLength: 1
+      required:
+      - text
     SexEnum:
       enum:
       - F

@@ -5,6 +5,8 @@ Messaging checks `Authorization: Bearer <MESSAGING_TOKEN>` on every call.
 Errors:
 - `MessagingUnavailable`: worth retrying later. Network errors, timeouts, 5xx, and a send
   for the same reference that is still running (409).
+- `MessagingSendTimedOut` (a `MessagingUnavailable`): no answer to a send in time. Messaging may
+  have sent it, so retry only with the same reference (messaging dedupes by reference).
 - `MessagingMaybeSent`: the send timed out on messaging's side (504). Final: messaging
   will not send that reference again, and the message may already have been delivered.
 - `MessagingError` (the base class): retrying won't help, e.g. a bad token (401) or a
@@ -29,6 +31,10 @@ class MessagingError(Exception):
 
 class MessagingUnavailable(MessagingError):
     """Messaging could not be reached or failed for now. Retry later."""
+
+
+class MessagingSendTimedOut(MessagingUnavailable):
+    """No answer to a send in time; it may have gone out. Safe to retry only with the same reference."""
 
 
 class MessagingMaybeSent(MessagingError):
@@ -68,6 +74,10 @@ def _call(
             headers={"Authorization": f"Bearer {settings.MESSAGING_TOKEN}"},
             timeout=timeout,
         )
+    except requests.ReadTimeout as exc:
+        if maybe_sent_on_504:
+            raise MessagingSendTimedOut(f"{method} {path}: {exc}") from exc
+        raise MessagingUnavailable(f"{method} {path}: {exc}") from exc
     except requests.RequestException as exc:
         raise MessagingUnavailable(f"{method} {path}: {exc}") from exc
     if maybe_sent_on_504 and response.status_code == 504:

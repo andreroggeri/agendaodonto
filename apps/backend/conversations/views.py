@@ -1,13 +1,50 @@
+import logging
 from typing import Any, cast
 
-from rest_framework import serializers
+from django.db.models import F, QuerySet
+from drf_spectacular.utils import OpenApiResponse, extend_schema
+from rest_framework import serializers, status, viewsets
+from rest_framework.decorators import action
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from core import messaging, whatsapp
 from core.views import InternalAPIView
 
+from . import serializers as s
+from .filters import ConversationFilter
 from .ingest import MessageData, ingest_messages
-from .models import ChatMessage
+from .models import ChatMessage, Conversation
+from .queries import enrich_conversations
+from .services import ReplyError, ReplyNoWhatsAppError, send_reply
+
+logger = logging.getLogger(__name__)
+
+EMPTY_REPLY_DETAIL = "A mensagem não pode estar vazia."
+TIMEOUT_DETAIL = "O envio demorou demais e pode já ter sido entregue. Verifique antes de tentar novamente."
+REPLY_ERROR_RESPONSES = {
+    400: OpenApiResponse(s.ReplyErrorSerializer, description="Invalid reply or conversation without phone."),
+    422: OpenApiResponse(s.ReplyErrorSerializer, description="Phone number is not registered on WhatsApp."),
+    502: OpenApiResponse(s.ReplyErrorSerializer, description="Messaging answered with an unexpected error."),
+    503: OpenApiResponse(s.ReplyErrorSerializer, description="Messaging is unreachable. Try again later."),
+    504: OpenApiResponse(s.ReplyErrorSerializer, description="Send timed out; message may have been delivered."),
+}
+
+
+def _reply_error_response(exc: ReplyError | messaging.MessagingError) -> Response:
+    if isinstance(exc, ReplyNoWhatsAppError):
+        return Response({"code": "no_whatsapp", "detail": str(exc)}, status=status.HTTP_422_UNPROCESSABLE_ENTITY)
+    if isinstance(exc, ReplyError):
+        return Response({"code": "invalid_reply", "detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+    if isinstance(exc, messaging.MessagingMaybeSent | messaging.MessagingSendTimedOut):
+        # Each reply gets a new reference, so a retry after a possible send could deliver it twice.
+        logger.warning("reply messaging timeout: %s", exc)
+        return Response({"code": "messaging_timeout", "detail": TIMEOUT_DETAIL}, status=504)
+    if isinstance(exc, messaging.MessagingUnavailable):
+        logger.warning("reply messaging unavailable: %s", exc)
+        return Response({"code": "messaging_unavailable", "detail": whatsapp.UNAVAILABLE}, status=503)
+    logger.error("reply messaging error: %s", exc)
+    return Response({"code": "messaging_error", "detail": whatsapp.FAILED}, status=502)
 
 
 def _opt_str(max_length: int | None = None, *, source: str | None = None, trim: bool = True) -> serializers.CharField:
@@ -52,3 +89,67 @@ class InternalMessageIngestView(InternalAPIView):
         serializer.is_valid(raise_exception=True)
         validated = cast(dict[str, list[dict[str, Any]]], serializer.validated_data)
         return Response(ingest_messages([_to_message(item) for item in validated["messages"]]))
+
+
+class ConversationViewSet(viewsets.GenericViewSet):
+    """Dentist-authenticated inbox endpoints for 1:1 WhatsApp conversations."""
+
+    queryset = Conversation.objects.order_by("-awaiting_reply", F("last_message_at").desc(nulls_last=True), "-id")
+    serializer_class = s.ConversationSerializer
+    filterset_class = ConversationFilter
+    pagination_class = None
+    http_method_names = ["get", "post", "patch", "head", "options"]
+
+    def filter_queryset(self, queryset: QuerySet[Conversation]) -> QuerySet[Conversation]:
+        return super().filter_queryset(queryset) if self.action == "list" else queryset
+
+    def list(self, request: Request) -> Response:
+        conversations = list(self.filter_queryset(self.get_queryset()))
+        return Response(s.ConversationSerializer(enrich_conversations(conversations), many=True).data)
+
+    def retrieve(self, request: Request, pk: str | None = None) -> Response:
+        return Response(s.ConversationSerializer(enrich_conversations([self.get_object()])[0]).data)
+
+    @extend_schema(request=s.ConversationUpdateSerializer, responses=s.ConversationSerializer)
+    def partial_update(self, request: Request, pk: str | None = None) -> Response:
+        conversation = self.get_object()
+        body = s.ConversationUpdateSerializer(data=request.data, partial=True)
+        body.is_valid(raise_exception=True)
+        validated = cast(dict[str, bool], body.validated_data)
+        if "muted" in validated:
+            conversation.muted = validated["muted"]
+            update_fields = ["muted", "updated_at"]
+            if conversation.muted:
+                conversation.awaiting_reply = False
+                update_fields.append("awaiting_reply")
+            conversation.save(update_fields=update_fields)
+        return Response(s.ConversationSerializer(enrich_conversations([conversation])[0]).data)
+
+    @extend_schema(operation_id="api_conversations_summary", responses=s.ConversationSummarySerializer)
+    @action(detail=False, methods=["get"], url_path="summary")
+    def summary(self, request: Request) -> Response:
+        return Response({"awaiting_reply_count": Conversation.objects.filter(muted=False, awaiting_reply=True).count()})
+
+    @extend_schema(operation_id="api_conversations_messages_list", responses=s.ChatMessageSerializer(many=True))
+    @action(detail=True, methods=["get"], url_path="messages", filter_backends=[])
+    def messages(self, request: Request, pk: str | None = None) -> Response:
+        items = self.get_object().messages.order_by("timestamp", "id")
+        return Response(s.ChatMessageSerializer(items, many=True).data)
+
+    @extend_schema(
+        operation_id="api_conversations_messages_create",
+        request=s.SendMessageSerializer,
+        responses={201: s.ChatMessageSerializer, **REPLY_ERROR_RESPONSES},
+    )
+    @messages.mapping.post
+    def send_message(self, request: Request, pk: str | None = None) -> Response:
+        conversation = self.get_object()
+        body = s.SendMessageSerializer(data=request.data)
+        if not body.is_valid():
+            return _reply_error_response(ReplyError(EMPTY_REPLY_DETAIL))
+        text = cast(dict[str, str], body.validated_data)["text"]
+        try:
+            message = send_reply(conversation, text)
+        except (ReplyError, messaging.MessagingError) as exc:
+            return _reply_error_response(exc)
+        return Response(s.ChatMessageSerializer(message).data, status=status.HTTP_201_CREATED)

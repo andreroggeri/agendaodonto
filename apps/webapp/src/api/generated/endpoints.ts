@@ -25,15 +25,20 @@ import type {
 
 import type {
   ApiAppointmentsListParams,
+  ApiConversationsListParams,
   ApiPatientsListParams,
   Appointment,
   AppointmentRequest,
+  ChatMessage,
+  Conversation,
+  ConversationSummary,
   DentalPlan,
   DentalPlanRequest,
   Me,
   MessagingError,
   PaginatedPatientList,
   PatchedAppointmentRequest,
+  PatchedConversationUpdateRequest,
   PatchedDentalPlanRequest,
   PatchedPatientRequest,
   PatchedReminderRuleRequest,
@@ -42,6 +47,8 @@ import type {
   ReminderRule,
   ReminderRulePreview,
   ReminderRuleRequest,
+  ReplyError,
+  SendMessageRequest,
   WhatsAppQr,
   WhatsAppStatus
 } from './model';
@@ -489,6 +496,563 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       > => {
       return useMutation(getApiAppointmentsPartialUpdateMutationOptions(options), queryClient);
     }
+
+export const getApiConversationsListUrl = (params?: ApiConversationsListParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/conversations/?${stringifiedParams}` : `/api/conversations/`
+}
+
+/**
+ * Dentist-authenticated inbox endpoints for 1:1 WhatsApp conversations.
+ */
+export const apiConversationsList = async (params?: ApiConversationsListParams, options?: Parameters<typeof apiFetch>[1]): Promise<Conversation[]> => {
+
+  return apiFetch<Conversation[]>(getApiConversationsListUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getApiConversationsListQueryKey = (params?: ApiConversationsListParams,) => {
+    return [
+    `/api/conversations/`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getApiConversationsListQueryOptions = <TData = Awaited<ReturnType<typeof apiConversationsList>>, TError = ErrorType<unknown>>(params?: ApiConversationsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiConversationsList>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getApiConversationsListQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof apiConversationsList>>> = ({ signal }) => apiConversationsList(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof apiConversationsList>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ApiConversationsListQueryResult = NonNullable<Awaited<ReturnType<typeof apiConversationsList>>>
+export type ApiConversationsListQueryError = ErrorType<unknown>
+
+
+/** Dentist-authenticated inbox endpoints for 1:1 WhatsApp conversations. */
+export function useApiConversationsList<TData = Awaited<ReturnType<typeof apiConversationsList>>, TError = ErrorType<unknown>>(
+ params: undefined |  ApiConversationsListParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiConversationsList>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof apiConversationsList>>,
+          TError,
+          Awaited<ReturnType<typeof apiConversationsList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** Dentist-authenticated inbox endpoints for 1:1 WhatsApp conversations. */
+export function useApiConversationsList<TData = Awaited<ReturnType<typeof apiConversationsList>>, TError = ErrorType<unknown>>(
+ params?: ApiConversationsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiConversationsList>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof apiConversationsList>>,
+          TError,
+          Awaited<ReturnType<typeof apiConversationsList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** Dentist-authenticated inbox endpoints for 1:1 WhatsApp conversations. */
+export function useApiConversationsList<TData = Awaited<ReturnType<typeof apiConversationsList>>, TError = ErrorType<unknown>>(
+ params?: ApiConversationsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiConversationsList>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** Dentist-authenticated inbox endpoints for 1:1 WhatsApp conversations. */
+export function useApiConversationsList<TData = Awaited<ReturnType<typeof apiConversationsList>>, TError = ErrorType<unknown>>(
+ params?: ApiConversationsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiConversationsList>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getApiConversationsListQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getApiConversationsRetrieveUrl = (id: number,) => {
+
+
+
+
+  return `/api/conversations/${id}/`
+}
+
+/**
+ * Dentist-authenticated inbox endpoints for 1:1 WhatsApp conversations.
+ */
+export const apiConversationsRetrieve = async (id: number, options?: Parameters<typeof apiFetch>[1]): Promise<Conversation> => {
+
+  return apiFetch<Conversation>(getApiConversationsRetrieveUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getApiConversationsRetrieveQueryKey = (id: number,) => {
+    return [
+    `/api/conversations/${id}/`
+    ] as const;
+    }
+
+
+export const getApiConversationsRetrieveQueryOptions = <TData = Awaited<ReturnType<typeof apiConversationsRetrieve>>, TError = ErrorType<unknown>>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiConversationsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getApiConversationsRetrieveQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof apiConversationsRetrieve>>> = ({ signal }) => apiConversationsRetrieve(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof apiConversationsRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ApiConversationsRetrieveQueryResult = NonNullable<Awaited<ReturnType<typeof apiConversationsRetrieve>>>
+export type ApiConversationsRetrieveQueryError = ErrorType<unknown>
+
+
+/** Dentist-authenticated inbox endpoints for 1:1 WhatsApp conversations. */
+export function useApiConversationsRetrieve<TData = Awaited<ReturnType<typeof apiConversationsRetrieve>>, TError = ErrorType<unknown>>(
+ id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiConversationsRetrieve>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof apiConversationsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof apiConversationsRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** Dentist-authenticated inbox endpoints for 1:1 WhatsApp conversations. */
+export function useApiConversationsRetrieve<TData = Awaited<ReturnType<typeof apiConversationsRetrieve>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiConversationsRetrieve>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof apiConversationsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof apiConversationsRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** Dentist-authenticated inbox endpoints for 1:1 WhatsApp conversations. */
+export function useApiConversationsRetrieve<TData = Awaited<ReturnType<typeof apiConversationsRetrieve>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiConversationsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** Dentist-authenticated inbox endpoints for 1:1 WhatsApp conversations. */
+export function useApiConversationsRetrieve<TData = Awaited<ReturnType<typeof apiConversationsRetrieve>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiConversationsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getApiConversationsRetrieveQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getApiConversationsPartialUpdateUrl = (id: number,) => {
+
+
+
+
+  return `/api/conversations/${id}/`
+}
+
+/**
+ * Dentist-authenticated inbox endpoints for 1:1 WhatsApp conversations.
+ */
+export const apiConversationsPartialUpdate = async (id: number,
+    patchedConversationUpdateRequest?: PatchedConversationUpdateRequest, options?: Parameters<typeof apiFetch>[1]): Promise<Conversation> => {
+
+  return apiFetch<Conversation>(getApiConversationsPartialUpdateUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(patchedConversationUpdateRequest)
+  }
+);}
+
+
+
+
+
+export const getApiConversationsPartialUpdateMutationKey = () => ['apiConversationsPartialUpdate'] as const;
+
+export const getApiConversationsPartialUpdateMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiConversationsPartialUpdate>>, TError,ApiConversationsPartialUpdateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof apiConversationsPartialUpdate>>, TError,ApiConversationsPartialUpdateMutationVariables, TContext> => {
+
+const mutationKey = getApiConversationsPartialUpdateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof apiConversationsPartialUpdate>>, ApiConversationsPartialUpdateMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  apiConversationsPartialUpdate(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApiConversationsPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof apiConversationsPartialUpdate>>>
+    export type ApiConversationsPartialUpdateMutationBody = BodyType<PatchedConversationUpdateRequest> | undefined
+    export type ApiConversationsPartialUpdateMutationError = ErrorType<unknown>
+    export type ApiConversationsPartialUpdateMutationVariables = {id: number;data?: BodyType<PatchedConversationUpdateRequest>}
+
+    /** Dentist-authenticated inbox endpoints for 1:1 WhatsApp conversations. */
+export const useApiConversationsPartialUpdate = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiConversationsPartialUpdate>>, TError,ApiConversationsPartialUpdateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof apiConversationsPartialUpdate>>,
+        TError,
+        ApiConversationsPartialUpdateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApiConversationsPartialUpdateMutationOptions(options), queryClient);
+    }
+
+export const getApiConversationsMessagesListUrl = (id: number,) => {
+
+
+
+
+  return `/api/conversations/${id}/messages/`
+}
+
+/**
+ * Dentist-authenticated inbox endpoints for 1:1 WhatsApp conversations.
+ */
+export const apiConversationsMessagesList = async (id: number, options?: Parameters<typeof apiFetch>[1]): Promise<ChatMessage[]> => {
+
+  return apiFetch<ChatMessage[]>(getApiConversationsMessagesListUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getApiConversationsMessagesListQueryKey = (id: number,) => {
+    return [
+    `/api/conversations/${id}/messages/`
+    ] as const;
+    }
+
+
+export const getApiConversationsMessagesListQueryOptions = <TData = Awaited<ReturnType<typeof apiConversationsMessagesList>>, TError = ErrorType<unknown>>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiConversationsMessagesList>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getApiConversationsMessagesListQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof apiConversationsMessagesList>>> = ({ signal }) => apiConversationsMessagesList(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof apiConversationsMessagesList>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ApiConversationsMessagesListQueryResult = NonNullable<Awaited<ReturnType<typeof apiConversationsMessagesList>>>
+export type ApiConversationsMessagesListQueryError = ErrorType<unknown>
+
+
+/** Dentist-authenticated inbox endpoints for 1:1 WhatsApp conversations. */
+export function useApiConversationsMessagesList<TData = Awaited<ReturnType<typeof apiConversationsMessagesList>>, TError = ErrorType<unknown>>(
+ id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiConversationsMessagesList>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof apiConversationsMessagesList>>,
+          TError,
+          Awaited<ReturnType<typeof apiConversationsMessagesList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** Dentist-authenticated inbox endpoints for 1:1 WhatsApp conversations. */
+export function useApiConversationsMessagesList<TData = Awaited<ReturnType<typeof apiConversationsMessagesList>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiConversationsMessagesList>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof apiConversationsMessagesList>>,
+          TError,
+          Awaited<ReturnType<typeof apiConversationsMessagesList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** Dentist-authenticated inbox endpoints for 1:1 WhatsApp conversations. */
+export function useApiConversationsMessagesList<TData = Awaited<ReturnType<typeof apiConversationsMessagesList>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiConversationsMessagesList>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** Dentist-authenticated inbox endpoints for 1:1 WhatsApp conversations. */
+export function useApiConversationsMessagesList<TData = Awaited<ReturnType<typeof apiConversationsMessagesList>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiConversationsMessagesList>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getApiConversationsMessagesListQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getApiConversationsMessagesCreateUrl = (id: number,) => {
+
+
+
+
+  return `/api/conversations/${id}/messages/`
+}
+
+/**
+ * Dentist-authenticated inbox endpoints for 1:1 WhatsApp conversations.
+ */
+export const apiConversationsMessagesCreate = async (id: number,
+    sendMessageRequest: SendMessageRequest, options?: Parameters<typeof apiFetch>[1]): Promise<ChatMessage> => {
+
+  return apiFetch<ChatMessage>(getApiConversationsMessagesCreateUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(sendMessageRequest)
+  }
+);}
+
+
+
+
+
+export const getApiConversationsMessagesCreateMutationKey = () => ['apiConversationsMessagesCreate'] as const;
+
+export const getApiConversationsMessagesCreateMutationOptions = <TError = ErrorType<ReplyError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiConversationsMessagesCreate>>, TError,ApiConversationsMessagesCreateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof apiConversationsMessagesCreate>>, TError,ApiConversationsMessagesCreateMutationVariables, TContext> => {
+
+const mutationKey = getApiConversationsMessagesCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof apiConversationsMessagesCreate>>, ApiConversationsMessagesCreateMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  apiConversationsMessagesCreate(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApiConversationsMessagesCreateMutationResult = NonNullable<Awaited<ReturnType<typeof apiConversationsMessagesCreate>>>
+    export type ApiConversationsMessagesCreateMutationBody = BodyType<SendMessageRequest>
+    export type ApiConversationsMessagesCreateMutationError = ErrorType<ReplyError>
+    export type ApiConversationsMessagesCreateMutationVariables = {id: number;data: BodyType<SendMessageRequest>}
+
+    /** Dentist-authenticated inbox endpoints for 1:1 WhatsApp conversations. */
+export const useApiConversationsMessagesCreate = <TError = ErrorType<ReplyError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiConversationsMessagesCreate>>, TError,ApiConversationsMessagesCreateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof apiConversationsMessagesCreate>>,
+        TError,
+        ApiConversationsMessagesCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApiConversationsMessagesCreateMutationOptions(options), queryClient);
+    }
+
+export const getApiConversationsSummaryUrl = () => {
+
+
+
+
+  return `/api/conversations/summary/`
+}
+
+/**
+ * Dentist-authenticated inbox endpoints for 1:1 WhatsApp conversations.
+ */
+export const apiConversationsSummary = async ( options?: Parameters<typeof apiFetch>[1]): Promise<ConversationSummary> => {
+
+  return apiFetch<ConversationSummary>(getApiConversationsSummaryUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getApiConversationsSummaryQueryKey = () => {
+    return [
+    `/api/conversations/summary/`
+    ] as const;
+    }
+
+
+export const getApiConversationsSummaryQueryOptions = <TData = Awaited<ReturnType<typeof apiConversationsSummary>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiConversationsSummary>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getApiConversationsSummaryQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof apiConversationsSummary>>> = ({ signal }) => apiConversationsSummary({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof apiConversationsSummary>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ApiConversationsSummaryQueryResult = NonNullable<Awaited<ReturnType<typeof apiConversationsSummary>>>
+export type ApiConversationsSummaryQueryError = ErrorType<unknown>
+
+
+/** Dentist-authenticated inbox endpoints for 1:1 WhatsApp conversations. */
+export function useApiConversationsSummary<TData = Awaited<ReturnType<typeof apiConversationsSummary>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiConversationsSummary>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof apiConversationsSummary>>,
+          TError,
+          Awaited<ReturnType<typeof apiConversationsSummary>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** Dentist-authenticated inbox endpoints for 1:1 WhatsApp conversations. */
+export function useApiConversationsSummary<TData = Awaited<ReturnType<typeof apiConversationsSummary>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiConversationsSummary>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof apiConversationsSummary>>,
+          TError,
+          Awaited<ReturnType<typeof apiConversationsSummary>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** Dentist-authenticated inbox endpoints for 1:1 WhatsApp conversations. */
+export function useApiConversationsSummary<TData = Awaited<ReturnType<typeof apiConversationsSummary>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiConversationsSummary>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** Dentist-authenticated inbox endpoints for 1:1 WhatsApp conversations. */
+export function useApiConversationsSummary<TData = Awaited<ReturnType<typeof apiConversationsSummary>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiConversationsSummary>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getApiConversationsSummaryQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getApiDentalPlansListUrl = () => {
 
