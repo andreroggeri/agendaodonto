@@ -87,6 +87,8 @@ Env shared by every backend container: web, worker, worker-ai, beat and the migr
       key: messaging-token
 - name: AI_BASE_URL
   value: {{ .Values.ai.baseUrl | quote }}
+- name: AI_WHISPER_URL
+  value: {{ .Values.ai.whisperUrl | quote }}
 - name: AI_API_KEY
   valueFrom:
     secretKeyRef:

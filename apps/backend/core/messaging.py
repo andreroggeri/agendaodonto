@@ -63,7 +63,7 @@ def _call(
     path: str,
     *,
     timeout: tuple[int, int],
-    json: dict[str, str] | None = None,
+    json: dict[str, str | bool] | None = None,
     maybe_sent_on_504: bool = False,
 ) -> requests.Response:
     try:
@@ -140,3 +140,19 @@ def session_qr() -> str | None:
 def session_logout() -> None:
     """Unpair WhatsApp. Messaging then starts a new pairing."""
     _ok(_call("POST", "/session/logout", timeout=SESSION_TIMEOUT))
+
+
+def fetch_audio(remote_jid: str, external_id: str, *, from_me: bool = False) -> tuple[bytes, str]:
+    """Fetch decrypted audio bytes transiently in memory from messaging (never written to disk)."""
+    response = _call(
+        "POST",
+        "/messages/audio",
+        timeout=SEND_TIMEOUT,
+        json={"remoteJid": remote_jid, "id": external_id, "fromMe": from_me},
+    )
+    if response.status_code != 200:
+        raise MessagingError(f"POST /messages/audio: {response.status_code} {response.text[:200]}")
+    if not response.content:
+        raise MessagingError("POST /messages/audio: empty audio response")
+    mimetype = response.headers.get("Content-Type", "audio/ogg").split(";", 1)[0].strip() or "audio/ogg"
+    return response.content, mimetype
