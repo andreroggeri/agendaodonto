@@ -170,10 +170,15 @@ def test_empty_completion_raises_ai_error(ai_configured, monkeypatch):
             None,
             id="invalid-content",
         ),
-        pytest.param(
-            SimpleNamespace(choices=_fake_completion().choices, model={"error": SECRET_REPLY}, usage=None),
-            None,
-            id="invalid-model",
+        *(
+            pytest.param(SimpleNamespace(choices=_fake_completion().choices, model=bad, usage=None), None, id=name)
+            for name, bad in [
+                ("invalid-model", {"error": SECRET_REPLY}),
+                ("falsy-model-0", 0),
+                ("falsy-model-false", False),
+                ("falsy-model-list", []),
+                ("falsy-model-dict", {}),
+            ]
         ),
         pytest.param(
             SimpleNamespace(

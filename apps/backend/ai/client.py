@@ -158,7 +158,9 @@ def _extract_result(
     try:
         message = response.choices[0].message if response.choices else None
         content = message.content if message is not None else None
-        actual_model = response.model or model
+        raw_model = response.model
+        # A missing or blank model falls back to the configured one; any other non-string is malformed.
+        actual_model = (raw_model or model) if raw_model is None or isinstance(raw_model, str) else raw_model
         usage = response.usage
         pt = usage.prompt_tokens if usage is not None else None
         ct = usage.completion_tokens if usage is not None else None
