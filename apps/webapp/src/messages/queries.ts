@@ -21,7 +21,8 @@ const POLL = { refetchInterval: ACTIVE_MS, refetchIntervalInBackground: false } 
 export const useConversations = (args: { filter?: ApiConversationsListFilter; search?: string; patientId?: number }) =>
   useApiConversationsList(
     {
-      ...(args.filter ? { filter: args.filter } : {}),
+      // A Patient deep-link sends no inbox filter, so the API also returns a muted Conversation.
+      ...(args.filter && !args.patientId ? { filter: args.filter } : {}),
       ...(args.search?.trim() ? { search: args.search.trim() } : {}),
       ...(args.patientId ? { patient_id: args.patientId } : {}),
     },
