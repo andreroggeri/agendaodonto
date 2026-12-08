@@ -29,9 +29,18 @@ describe('rehydrateAudioMessage', () => {
         ephemeralMessage: { message: { audioMessage: { mimetype: 'audio/ogg', mediaKey: Uint8Array.from([9]) } } },
       },
     };
-    const audio = rehydrateAudioMessage(toRow(wrapped, 'live')!.raw).message!.audioMessage!;
+    const row = toRow(wrapped, 'live')!;
+    expect(row.type).toBe('audioMessage');
+    const audio = rehydrateAudioMessage(row.raw).message!.audioMessage!;
     expect(audio.mimetype).toBe('audio/ogg');
     expect(Buffer.from(audio.mediaKey!)).toEqual(Buffer.from([9]));
+  });
+
+  it('rejects a stored directPath that could change the download host', () => {
+    const raw = (directPath: unknown) => ({ message: { audioMessage: { directPath } } });
+    expect(rehydrateAudioMessage(raw('/v/t62/audio.enc')).message!.audioMessage!.directPath).toBe('/v/t62/audio.enc');
+    expect(() => rehydrateAudioMessage(raw('@attacker.example/x'))).toThrow('directPath');
+    expect(() => rehydrateAudioMessage(raw(42))).toThrow('directPath');
   });
 
   it('throws when raw payload does not contain an audioMessage', () => {

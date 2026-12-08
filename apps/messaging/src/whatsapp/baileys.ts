@@ -34,6 +34,11 @@ export function rehydrateAudioMessage(raw: unknown): WAMessage {
   if (!audio || typeof audio !== 'object') throw new Error('Stored message has no audioMessage payload');
 
   const hydratedAudio: Record<string, unknown> = { ...(audio as Record<string, unknown>) };
+  // Baileys appends directPath to its media host; anything not starting with '/' could change the host.
+  const { directPath } = hydratedAudio;
+  if (directPath != null && (typeof directPath !== 'string' || !directPath.startsWith('/'))) {
+    throw new Error('Stored audio directPath must start with "/"');
+  }
   for (const field of AUDIO_BINARY_FIELDS) {
     const value = hydratedAudio[field];
     if (typeof value === 'string') hydratedAudio[field] = Buffer.from(value, 'base64');
@@ -123,13 +128,13 @@ export class BaileysWhatsApp implements WhatsApp {
     return sent.key.id;
   };
 
-  downloadAudio = async (rawMessage: unknown): Promise<AudioDownload> => {
+  downloadAudio = async (rawMessage: unknown, signal?: AbortSignal): Promise<AudioDownload> => {
     const socket = this.connectedSocket();
     const message = rehydrateAudioMessage(rawMessage);
     const buffer = await downloadMediaMessage(
       message,
       'buffer',
-      {},
+      { options: { signal } },
       { logger: this.baileysLogger, reuploadRequest: socket.updateMediaMessage },
     );
     const mimetype = message.message?.audioMessage?.mimetype || DEFAULT_AUDIO_MIMETYPE;

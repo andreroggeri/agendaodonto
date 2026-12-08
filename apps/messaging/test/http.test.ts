@@ -1,8 +1,25 @@
 import { PrismaClient } from '@prisma/client';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/http/app';
+import { MessageKey, MessageStore, StoredMessageRecord } from '../src/store/message-store';
 import { SendLedger } from '../src/store/send-ledger';
 import { FakeWhatsApp } from './fake-whatsapp';
+
+class FakeMessageStore implements MessageStore {
+  rows = new Map<string, StoredMessageRecord>();
+  findError: Error | null = null;
+
+  put(key: MessageKey, record: StoredMessageRecord): void {
+    this.rows.set(`${key.remoteJid}|${key.id}|${key.fromMe}`, record);
+  }
+
+  save = async () => 0;
+
+  findByKey = async (key: MessageKey): Promise<StoredMessageRecord | null> => {
+    if (this.findError) throw this.findError;
+    return this.rows.get(`${key.remoteJid}|${key.id}|${key.fromMe}`) ?? null;
+  };
+}
 
 const TOKEN = 'test-token';
 // Obviously fake numbers.
@@ -18,6 +35,7 @@ let refCounter = 0;
 let reference: string;
 
 let whatsapp: FakeWhatsApp;
+let store: FakeMessageStore;
 let app: ReturnType<typeof buildApp>;
 
 async function callRaw(path: string, body: string, token: string | null) {
@@ -42,8 +60,16 @@ async function call(method: string, path: string, opts: { token?: string | null;
 beforeEach(async () => {
   whatsapp = new FakeWhatsApp();
   whatsapp.accounts.set(PHONE_DIGITS, JID);
+  store = new FakeMessageStore();
   reference = `${REF_PREFIX}${++refCounter}`;
-  app = buildApp({ whatsapp, ledger: new SendLedger(db), token: TOKEN, sendTimeoutMs: 100 });
+  app = buildApp({
+    whatsapp,
+    ledger: new SendLedger(db),
+    store,
+    token: TOKEN,
+    sendTimeoutMs: 100,
+    audioTimeoutMs: 100,
+  });
 });
 
 afterAll(async () => {
@@ -78,6 +104,7 @@ function deferred<T>() {
 describe('auth', () => {
   const routes: Array<[string, string]> = [
     ['POST', '/messages'],
+    ['POST', '/messages/audio'],
     ['GET', '/session/status'],
     ['GET', '/session/qr'],
     ['POST', '/session/logout'],
@@ -321,13 +348,105 @@ describe('session endpoints', () => {
   });
 });
 
+describe('POST /messages/audio', () => {
+  const AUDIO_KEY = { remoteJid: JID, id: 'AUDIO_1', fromMe: false };
+  const AUDIO_RAW = { key: AUDIO_KEY, message: { audioMessage: { mimetype: 'audio/ogg; codecs=opus' } } };
+  const callAudio = (body: unknown) => call('POST', '/messages/audio', { body });
+
+  it.each([
+    [{}],
+    [{ remoteJid: '  ', id: 'AUDIO_1' }],
+    [{ remoteJid: JID, id: '' }],
+    [{ remoteJid: JID, id: 'AUDIO_1', fromMe: 'yes' }],
+  ])('rejects invalid body %j with 400', async (body) => {
+    const res = await callAudio(body);
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('invalid_request');
+    expect(whatsapp.downloadAudioCalls).toEqual([]);
+  });
+
+  it('returns 404 when the message is not in the store', async () => {
+    expect(await callAudio({ remoteJid: JID, id: 'MISSING' })).toEqual({ status: 404, body: { error: 'not_found' } });
+  });
+
+  it.each([
+    ['history voice notes', { source: 'history' as const, type: 'audioMessage', raw: AUDIO_RAW }, 'not_live_audio'],
+    ['non-audio messages', { source: 'live' as const, type: 'conversation', raw: { key: AUDIO_KEY } }, 'not_audio'],
+  ])('returns 422 and never downloads %s', async (_label, record, error) => {
+    store.put(AUDIO_KEY, record);
+    const res = await callAudio({ remoteJid: JID, id: 'AUDIO_1' });
+    expect(res.status).toBe(422);
+    expect(res.body.error).toBe(error);
+    expect(whatsapp.downloadAudioCalls).toEqual([]);
+  });
+
+  it('returns 503 when WhatsApp is not connected', async () => {
+    store.put(AUDIO_KEY, { source: 'live', type: 'audioMessage', raw: AUDIO_RAW });
+    whatsapp.sessionStatus = { state: 'qr', phone: null };
+    expect(await callAudio({ remoteJid: JID, id: 'AUDIO_1' })).toEqual({
+      status: 503,
+      body: { error: 'not_connected' },
+    });
+    expect(whatsapp.downloadAudioCalls).toEqual([]);
+  });
+
+  it('streams raw audio bytes with Content-Type and supports default and explicit fromMe', async () => {
+    const payload = Buffer.from([0x4f, 0x67, 0x67, 0x53, 0x00, 0x02]);
+    const outgoingKey = { remoteJid: JID, id: 'AUDIO_OUT', fromMe: true };
+    store.put(AUDIO_KEY, { source: 'live', type: 'audioMessage', raw: AUDIO_RAW });
+    store.put(outgoingKey, { source: 'live', type: 'audioMessage', raw: AUDIO_RAW });
+    whatsapp.audioResponse = { buffer: payload, mimetype: 'audio/ogg; codecs=opus' };
+    const headers = { 'content-type': 'application/json', authorization: `Bearer ${TOKEN}` };
+
+    const res = await app.request('/messages/audio', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ remoteJid: JID, id: 'AUDIO_1' }),
+    });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('audio/ogg; codecs=opus');
+    expect(Buffer.from(await res.arrayBuffer())).toEqual(payload);
+    expect(whatsapp.downloadAudioCalls).toEqual([AUDIO_RAW]);
+
+    const outRes = await app.request('/messages/audio', { method: 'POST', headers, body: JSON.stringify(outgoingKey) });
+    expect(outRes.status).toBe(200);
+  });
+
+  it('returns 500 on store error, 502 on download error, and 504 on timeout', async () => {
+    store.findError = new Error('db down');
+    expect(await callAudio({ remoteJid: JID, id: 'AUDIO_1' })).toEqual({
+      status: 500,
+      body: { error: 'store_unavailable' },
+    });
+    store.findError = null;
+
+    store.put(AUDIO_KEY, { source: 'live', type: 'audioMessage', raw: AUDIO_RAW });
+    whatsapp.audioError = new Error('media expired');
+    expect(await callAudio({ remoteJid: JID, id: 'AUDIO_1' })).toEqual({
+      status: 502,
+      body: { error: 'download_failed' },
+    });
+    whatsapp.audioError = null;
+
+    const pending = deferred<{ buffer: Buffer; mimetype: string }>();
+    let signal: AbortSignal | undefined;
+    whatsapp.downloadAudio = async (_raw, s) => {
+      signal = s;
+      return await pending.promise;
+    };
+    expect(await callAudio({ remoteJid: JID, id: 'AUDIO_1' })).toEqual({ status: 504, body: { error: 'timeout' } });
+    expect(signal?.aborted).toBe(true);
+    pending.reject(new Error('late rejection after timeout'));
+  });
+});
+
 describe('POST /messages reminder flagging', () => {
   it('passes isReminder: true only for reminder- references', async () => {
     const stubLedger = {
       claim: async () => ({ claimed: true as const }),
       finish: async () => undefined,
     } as unknown as SendLedger;
-    const localApp = buildApp({ whatsapp, ledger: stubLedger, token: TOKEN });
+    const localApp = buildApp({ whatsapp, ledger: stubLedger, store, token: TOKEN });
     const headers = { 'content-type': 'application/json', authorization: `Bearer ${TOKEN}` };
     await localApp.request('/messages', {
       method: 'POST',
@@ -353,6 +472,7 @@ describe('GET /openapi.json', () => {
     expect(Object.keys(res.body.paths).sort()).toEqual([
       '/health',
       '/messages',
+      '/messages/audio',
       '/session/logout',
       '/session/qr',
       '/session/status',
