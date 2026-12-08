@@ -167,6 +167,7 @@ CELERY_TIMEZONE = TIME_ZONE
 CELERY_TASK_ROUTES = {
     "ai.*": {"queue": "ai"},
     "conversations.tasks.transcribe_voice_note": {"queue": "ai"},
+    "conversations.tasks.index_dentist_reply": {"queue": "ai"},
 }
 CELERY_BEAT_SCHEDULE = {
     "send-due-reminders": {"task": "reminders.tasks.send_due_reminders", "schedule": 5 * 60},
