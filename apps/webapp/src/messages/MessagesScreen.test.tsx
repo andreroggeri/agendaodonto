@@ -130,7 +130,18 @@ function serveInbox(initial: Conversation[], initialMessages: Record<number, Cha
       },
     ),
   )
-  return received
+  return {
+    ...received,
+    setActiveSuggestion(id: number, suggestion: Conversation['active_suggestion']) {
+      conversations = conversations.map((c) => (c.id === id ? { ...c, active_suggestion: suggestion } : c))
+    },
+    sendSuggestedMessage(id: number, message: ChatMessage) {
+      messagesByConv[id] = [...(messagesByConv[id] ?? []), message]
+      conversations = conversations.map((c) =>
+        c.id === id ? { ...c, active_suggestion: null, awaiting_reply: false } : c,
+      )
+    },
+  }
 }
 
 describe('MessagesScreen', () => {
@@ -292,5 +303,312 @@ describe('MessagesScreen', () => {
     expect(await screen.findByRole('heading', { name: 'Bruno Exemplo' })).toBeInTheDocument()
     expect(received.listQueries[0]?.has('filter')).toBe(false)
     expect(received.listQueries[0]?.get('patient_id')).toBe('42')
+  })
+})
+
+type Suggestion = NonNullable<Conversation['active_suggestion']>
+
+const DRAFT = 'Posso confirmar sua consulta de sexta.'
+const ABSTENTION = 'Questão clínica. Melhor responder pessoalmente.'
+const suggestion = (status: Suggestion['status']): Suggestion => ({
+  id: 75,
+  status,
+  draft_text: status === 'ready' ? DRAFT : '',
+  abstention_reason: status === 'needs_dentist' ? ABSTENTION : '',
+  category: 'appointment',
+  confidence: 0.8,
+})
+
+function serveSuggestion(active: Suggestion | null) {
+  const inbox = serveInbox([makeConversation(1, { active_suggestion: active })])
+  const generated: { id: number; hint: string }[] = []
+  const sent: { id: number; suggestionId: number }[] = []
+  const dismissed: typeof sent = []
+  server.use(
+    http.post<{ id: string }, { hint?: string }, Suggestion>(
+      '/api/conversations/:id/suggestions/generate/',
+      async ({ params, request }) => {
+        const id = Number(params.id)
+        const { hint = '' } = (await request.json()) ?? {}
+        generated.push({ id, hint })
+        const pending = { ...suggestion('pending'), id: 76 }
+        inbox.setActiveSuggestion(id, pending)
+        return HttpResponse.json(pending, { status: 201 })
+      },
+    ),
+    http.post<{ id: string; suggestionId: string }, never, ChatMessage>(
+      '/api/conversations/:id/suggestions/:suggestionId/send/',
+      ({ params }) => {
+        const id = Number(params.id)
+        sent.push({ id, suggestionId: Number(params.suggestionId) })
+        const message = makeMessage(901, { from_me: true, text: active?.draft_text ?? '' })
+        inbox.sendSuggestedMessage(id, message)
+        return HttpResponse.json(message, { status: 201 })
+      },
+    ),
+    http.post<{ id: string; suggestionId: string }>(
+      '/api/conversations/:id/suggestions/:suggestionId/dismiss/',
+      ({ params }) => {
+        const id = Number(params.id)
+        dismissed.push({ id, suggestionId: Number(params.suggestionId) })
+        inbox.setActiveSuggestion(id, null)
+        return new HttpResponse(null, { status: 204 })
+      },
+    ),
+  )
+  renderApp('/mensagens?conversationId=1')
+  return { ...inbox, generated, sent, dismissed }
+}
+
+async function findSuggestionCard() {
+  return within(await screen.findByRole('region', { name: 'Sugestão de resposta' }))
+}
+
+async function enterSteeringHint(card: Awaited<ReturnType<typeof findSuggestionCard>>, button: string, hint: string) {
+  await userEvent.click(card.getByRole('button', { name: button }))
+  const input = card.getByRole('textbox', { name: 'Orientação para a sugestão' })
+  if (hint) await userEvent.type(input, hint)
+  await userEvent.click(card.getByRole('button', { name: 'Gerar sugestão' }))
+}
+
+describe('Mensagens suggested replies', () => {
+  beforeEach(() => mockScreen('laptop'))
+
+  it('keeps a ready suggestion out of the phone composer and sends it through its own endpoint', async () => {
+    mockScreen('phone')
+    const received = serveSuggestion(suggestion('ready'))
+    const card = await findSuggestionCard()
+    const input = screen.getByRole('textbox', { name: 'Escreva uma resposta' })
+    expect(card.getByText(DRAFT)).toBeInTheDocument()
+    expect(input).toHaveValue('')
+    await userEvent.type(input, '{Enter}')
+    expect(received.sent).toHaveLength(0)
+    expect(received.replies).toHaveLength(0)
+
+    await userEvent.click(card.getByRole('button', { name: 'Enviar sugestão' }))
+    await waitFor(() => expect(received.sent).toEqual([{ id: 1, suggestionId: 75 }]))
+    await waitFor(() => expect(card.queryByText(DRAFT)).not.toBeInTheDocument())
+    expect(await screen.findByText(DRAFT)).toBeInTheDocument()
+    expect(input).toHaveValue('')
+    expect(received.replies).toHaveLength(0)
+  })
+
+  it('copies a draft when Editar is chosen and submits the changed text with its suggestion ID', async () => {
+    const received = serveSuggestion(suggestion('ready'))
+    const card = await findSuggestionCard()
+    const input = screen.getByRole('textbox', { name: 'Escreva uma resposta' })
+    await userEvent.click(card.getByRole('button', { name: 'Editar' }))
+    expect(input).toHaveValue(DRAFT)
+    expect(received.replies).toHaveLength(0)
+
+    await userEvent.clear(input)
+    await userEvent.type(input, 'Confirmo para sexta às 14h.{Enter}')
+    await waitFor(() =>
+      expect(received.replies).toEqual([{ id: 1, body: { text: 'Confirmo para sexta às 14h.', suggestion_id: 75 } }]),
+    )
+    expect(received.sent).toHaveLength(0)
+  })
+
+  it('preserves an edit when the suggestion is superseded and allows a deliberate manual retry', async () => {
+    const received = serveSuggestion(suggestion('ready'))
+    const card = await findSuggestionCard()
+    const input = screen.getByRole('textbox', { name: 'Escreva uma resposta' })
+    const attempted: SendMessageRequest[] = []
+    server.use(
+      http.post<{ id: string }, SendMessageRequest, ReplyError>(
+        '/api/conversations/:id/messages/',
+        async ({ request }) => {
+          attempted.push(await request.json())
+          received.setActiveSuggestion(1, null)
+          return HttpResponse.json({ code: 'stale_suggestion', detail: 'A sugestão mudou.' }, { status: 409 })
+        },
+        { once: true },
+      ),
+    )
+    await userEvent.click(card.getByRole('button', { name: 'Editar' }))
+    const edited = 'Confirmo para sexta. Até lá!'
+    await userEvent.clear(input)
+    await userEvent.type(input, edited + '{Enter}')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Esta sugestão mudou. O texto foi preservado.')
+    expect(input).toHaveValue(edited)
+    expect(attempted).toEqual([{ text: edited, suggestion_id: 75 }])
+    expect(received.replies).toHaveLength(0)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Enviar' }))
+    await waitFor(() => expect(received.replies).toEqual([{ id: 1, body: { text: edited } }]))
+  })
+
+  it.each([
+    ['with a hint', 'Só tenho sexta às 14h.'],
+    ['without a hint', ''],
+  ])('regenerates a ready suggestion %s', async (_name, hint) => {
+    const received = serveSuggestion(suggestion('ready'))
+    const card = await findSuggestionCard()
+    await enterSteeringHint(card, 'Regerar', hint)
+
+    await waitFor(() => expect(received.generated).toEqual([{ id: 1, hint }]))
+    expect(await card.findByText('Gerando sugestão…')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Escreva uma resposta' })).toHaveValue('')
+  })
+
+  it('preserves an entered hint if generation fails and sends it again on retry', async () => {
+    const received = serveSuggestion(suggestion('ready'))
+    const card = await findSuggestionCard()
+    let finish = () => {}
+    const pendingFailure = new Promise<void>((resolve) => {
+      finish = resolve
+    })
+    server.use(
+      http.post(
+        '/api/conversations/:id/suggestions/generate/',
+        async () => {
+          await pendingFailure
+          return HttpResponse.json({ detail: 'Falha temporária.' }, { status: 500 })
+        },
+        { once: true },
+      ),
+    )
+
+    const hint = 'Só tenho sexta às 14h.'
+    try {
+      await enterSteeringHint(card, 'Regerar', hint)
+      expect(await card.findByRole('status')).toHaveTextContent('Gerando sugestão…')
+      expect(card.getByRole('textbox', { name: 'Orientação para a sugestão' })).toBeDisabled()
+    } finally {
+      finish()
+    }
+
+    expect(await card.findByRole('alert')).toHaveTextContent('Não foi possível gerar a sugestão.')
+    expect(card.getByRole('textbox', { name: 'Orientação para a sugestão' })).toHaveValue(hint)
+    await userEvent.click(card.getByRole('button', { name: 'Gerar sugestão' }))
+    await waitFor(() => expect(received.generated).toEqual([{ id: 1, hint }]))
+  })
+
+  it('does not carry a stale send error onto the replacement suggestion', async () => {
+    const received = serveSuggestion(suggestion('ready'))
+    const card = await findSuggestionCard()
+    const replacement = 'Posso confirmar sua consulta de segunda.'
+    server.use(
+      http.post(
+        '/api/conversations/:id/suggestions/:suggestionId/send/',
+        () => {
+          received.setActiveSuggestion(1, { ...suggestion('ready'), id: 76, draft_text: replacement })
+          return HttpResponse.json({ code: 'stale_suggestion', detail: 'A sugestão mudou.' }, { status: 409 })
+        },
+        { once: true },
+      ),
+    )
+
+    await userEvent.click(card.getByRole('button', { name: 'Enviar sugestão' }))
+    expect(await card.findByText(replacement)).toBeInTheDocument()
+    await waitFor(() => expect(card.getByRole('button', { name: 'Enviar sugestão' })).toBeEnabled())
+    expect(card.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  const TIMEOUT: ReplyError = {
+    code: 'messaging_timeout',
+    detail: 'O envio demorou demais e pode já ter sido entregue.',
+  }
+  const CHECK_DELIVERY = 'A mensagem anterior pode já ter sido entregue. Confira no WhatsApp antes de enviar novamente.'
+
+  it('keeps a timeout warning after a poll removes the sent suggestion', { timeout: 10_000 }, async () => {
+    const received = serveSuggestion(suggestion('ready'))
+    const card = await findSuggestionCard()
+    server.use(
+      http.post('/api/conversations/:id/suggestions/:suggestionId/send/', () => {
+        received.setActiveSuggestion(1, null)
+        return HttpResponse.json(TIMEOUT, { status: 504 })
+      }),
+    )
+
+    await userEvent.click(card.getByRole('button', { name: 'Enviar sugestão' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(TIMEOUT.detail)
+    await waitFor(() => expect(card.queryByText(DRAFT)).not.toBeInTheDocument(), { timeout: 7_000 })
+    expect(screen.getByRole('alert')).toHaveTextContent(TIMEOUT.detail)
+  })
+
+  it('asks to check delivery instead of a manual resend after an edited send timed out', async () => {
+    const received = serveSuggestion(suggestion('ready'))
+    const card = await findSuggestionCard()
+    const input = screen.getByRole('textbox', { name: 'Escreva uma resposta' })
+    server.use(
+      http.post('/api/conversations/:id/messages/', () => HttpResponse.json(TIMEOUT, { status: 504 }), { once: true }),
+      http.post(
+        '/api/conversations/:id/messages/',
+        () => HttpResponse.json({ code: 'stale_suggestion', detail: 'A sugestão mudou.' }, { status: 409 }),
+        { once: true },
+      ),
+    )
+
+    await userEvent.click(card.getByRole('button', { name: 'Editar' }))
+    await userEvent.type(input, ' Até lá!{Enter}')
+    expect(await screen.findByRole('alert')).toHaveTextContent(TIMEOUT.detail)
+    await userEvent.click(screen.getByRole('button', { name: 'Enviar' }))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(CHECK_DELIVERY))
+    expect(screen.queryByText(/Envie novamente como resposta manual/)).not.toBeInTheDocument()
+    expect(input).toHaveValue(DRAFT + ' Até lá!')
+    expect(received.replies).toHaveLength(0)
+  })
+
+  it('clears the composer when the card sends the suggestion it was editing', async () => {
+    const received = serveSuggestion(suggestion('ready'))
+    const card = await findSuggestionCard()
+    const input = screen.getByRole('textbox', { name: 'Escreva uma resposta' })
+    await userEvent.click(card.getByRole('button', { name: 'Editar' }))
+    expect(input).toHaveValue(DRAFT)
+
+    await userEvent.click(card.getByRole('button', { name: 'Enviar sugestão' }))
+    await waitFor(() => expect(received.sent).toEqual([{ id: 1, suggestionId: 75 }]))
+    await waitFor(() => expect(input).toHaveValue(''))
+  })
+
+  it('shows an abstention reason and allows generating with an explicit steering hint', async () => {
+    const received = serveSuggestion(suggestion('needs_dentist'))
+    const card = await findSuggestionCard()
+    expect(card.getByText(ABSTENTION)).toBeInTheDocument()
+    expect(card.queryByRole('button', { name: 'Enviar sugestão' })).not.toBeInTheDocument()
+
+    const hint = 'Ofereça um retorno na sexta.'
+    await enterSteeringHint(card, 'Gerar com orientação', hint)
+    await waitFor(() => expect(received.generated).toEqual([{ id: 1, hint }]))
+  })
+
+  it.each([null, suggestion('pending')])(
+    'can generate immediately while awaiting a suggestion (%j)',
+    async (active) => {
+      const received = serveSuggestion(active)
+      const card = await findSuggestionCard()
+      if (active) expect(card.getByText('Preparando sugestão…')).toBeInTheDocument()
+      await userEvent.click(card.getByRole('button', { name: 'Gerar agora' }))
+      await waitFor(() => expect(received.generated).toEqual([{ id: 1, hint: '' }]))
+      expect(await card.findByText('Gerando sugestão…')).toBeInTheDocument()
+    },
+  )
+
+  it('offers retry when suggestions are unavailable', async () => {
+    const received = serveSuggestion(suggestion('unavailable'))
+    const card = await findSuggestionCard()
+    expect(card.getByText('Sugestão indisponível no momento')).toBeInTheDocument()
+    await userEvent.click(card.getByRole('button', { name: 'Tentar novamente' }))
+    await waitFor(() => expect(received.generated).toEqual([{ id: 1, hint: '' }]))
+  })
+
+  it('leaves manual messaging available when suggestions are unavailable', async () => {
+    const received = serveSuggestion(suggestion('unavailable'))
+    const card = await findSuggestionCard()
+    expect(card.getByText('Sugestão indisponível no momento')).toBeInTheDocument()
+    const input = screen.getByRole('textbox', { name: 'Escreva uma resposta' })
+    await userEvent.type(input, 'Vou conferir para você.{Enter}')
+    await waitFor(() => expect(received.replies).toEqual([{ id: 1, body: { text: 'Vou conferir para você.' } }]))
+    expect(received.generated).toHaveLength(0)
+  })
+
+  it('dismisses a suggestion and removes its draft on refresh', async () => {
+    const received = serveSuggestion(suggestion('ready'))
+    const card = await findSuggestionCard()
+    await userEvent.click(card.getByRole('button', { name: 'Descartar' }))
+    await waitFor(() => expect(received.dismissed).toEqual([{ id: 1, suggestionId: 75 }]))
+    await waitFor(() => expect(card.queryByText(DRAFT)).not.toBeInTheDocument())
+    expect(screen.getByRole('textbox', { name: 'Escreva uma resposta' })).toHaveValue('')
   })
 })
