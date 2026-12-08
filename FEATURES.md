@@ -52,6 +52,7 @@ One line per item: name, what it does, link. Move items between sections as thei
 - **Coverage reports**: backend, webapp and messaging CI write test coverage reports and print a summary; no minimum yet. ([#348](https://github.com/andreroggeri/agendaodonto/issues/348), PR [#372](https://github.com/andreroggeri/agendaodonto/pull/372))
 - **Coverage on changed lines**: app CI runs on every PR, stacked ones too, and prints how much of the changed lines tests cover (target 80%, report-only for now). ([#349](https://github.com/andreroggeri/agendaodonto/issues/349))
 - **Signed-in User's name**: the header shows the User's name from tinyauth's `Remote-Name` (email if none). ([#353](https://github.com/andreroggeri/agendaodonto/pull/353))
+- **AI setup**: Django AI client foundation, logical model slots, and dedicated Celery `ai` queue. ([#205](https://github.com/andreroggeri/agendaodonto/issues/205), [#232](https://github.com/andreroggeri/agendaodonto/issues/232), [#406](https://github.com/andreroggeri/agendaodonto/issues/406))
 
 ## Planned
 
@@ -64,7 +65,6 @@ Rest of Phase 1.
 
 Later phases. Each has a decision ticket.
 
-- **AI setup**: which models, how the app reaches the AI box. ([#205](https://github.com/andreroggeri/agendaodonto/issues/205), [#232](https://github.com/andreroggeri/agendaodonto/issues/232))
 - **AI suggested replies**: draft WhatsApp replies in the Dentist's style. ([#206](https://github.com/andreroggeri/agendaodonto/issues/206))
 - **Scheduling from conversations**: suggest Appointments from WhatsApp messages. ([#207](https://github.com/andreroggeri/agendaodonto/issues/207))
 - **Insurance card capture**: read card data from a photo. ([#208](https://github.com/andreroggeri/agendaodonto/issues/208))
