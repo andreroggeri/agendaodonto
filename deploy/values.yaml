@@ -35,9 +35,9 @@ postgres:
   inheritedLabels: {}
   app:
     size: 2Gi
-    # pgvector-enabled Postgres image for StyleExample embeddings. Override to pin a specific tag.
-    # Its Postgres major must not be lower than an existing app-db's: CNPG rejects downgrades.
-    imageName: ghcr.io/tensorchord/cloudnative-vectorchord:16
+    # Empty keeps the CNPG operator's default image, which ships pgvector.
+    # An override must not lower an existing app-db's Postgres major: CNPG rejects downgrades.
+    imageName: ""
   messaging:
     size: 1Gi
   resources:
