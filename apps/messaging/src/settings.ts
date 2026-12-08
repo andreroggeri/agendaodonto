@@ -6,11 +6,19 @@ function required(name: string): string {
   return value;
 }
 
+function optional(name: string): string | null {
+  const value = process.env[name]?.trim();
+  return value ? value : null;
+}
+
 export function loadSettings() {
+  const rawBackendUrl = optional('BACKEND_URL')?.replace(/\/+$/, '');
   return {
     port: parseInt(process.env.PORT ?? '3000', 10),
     token: required('MESSAGING_TOKEN'),
     baileysLogLevel: process.env.BAILEYS_LOG_LEVEL ?? 'warn',
+    backendUrl: rawBackendUrl || null,
+    serviceToken: optional('SERVICE_TOKEN'),
   };
 }
 

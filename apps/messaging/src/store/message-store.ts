@@ -36,7 +36,7 @@ function jsonReplacer(_key: string, value: unknown): unknown {
   return value;
 }
 
-export interface MessageRow {
+export interface ExtractedMessage {
   remoteJid: string;
   id: string;
   fromMe: boolean;
@@ -45,11 +45,14 @@ export interface MessageRow {
   type: string | null;
   text: string | null;
   timestamp: Date;
+}
+
+export interface MessageRow extends ExtractedMessage {
   source: MessageSource;
   raw: unknown;
 }
 
-export function toRow(message: WAMessage, source: MessageSource): MessageRow | null {
+export function extractMessage(message: WAMessage): ExtractedMessage | null {
   const { remoteJid, id, fromMe, participant } = message.key;
   if (!remoteJid || !id || remoteJid === 'status@broadcast') return null;
   const content = message.message;
@@ -71,6 +74,14 @@ export function toRow(message: WAMessage, source: MessageSource): MessageRow | n
     type,
     text,
     timestamp: toDate(message.messageTimestamp),
+  };
+}
+
+export function toRow(message: WAMessage, source: MessageSource): MessageRow | null {
+  const extracted = extractMessage(message);
+  if (!extracted) return null;
+  return {
+    ...extracted,
     source,
     raw: JSON.parse(JSON.stringify(message, jsonReplacer)),
   };
