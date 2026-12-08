@@ -1,6 +1,6 @@
 image:
   # One tag for every image. CI sets it to the release version (YYYY-MM-DD.N) on every merge to main.
-  tag: 2026-12-08.1
+  tag: 2026-12-08.2
   pullPolicy: IfNotPresent
   backend: ghcr.io/andreroggeri/agendaodonto-backend
   messaging: ghcr.io/andreroggeri/agendaodonto-messaging
