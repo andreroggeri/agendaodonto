@@ -29,3 +29,8 @@ window.ResizeObserver ??= class {
   disconnect() {}
 }
 if (!Element.prototype.scrollIntoView) Element.prototype.scrollIntoView = () => {}
+
+// jsdom lacks document.fonts; Mantine's Textarea autosize listens for font loading.
+if (!('fonts' in document)) {
+  Object.defineProperty(document, 'fonts', { value: { addEventListener() {}, removeEventListener() {} } })
+}

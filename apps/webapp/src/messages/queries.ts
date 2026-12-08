@@ -1,6 +1,14 @@
+import { useQueryClient } from '@tanstack/react-query'
 import {
+  getApiConversationsListQueryKey,
+  getApiConversationsMessagesListQueryKey,
+  getApiConversationsRetrieveQueryKey,
+  getApiConversationsSummaryQueryKey,
   useApiConversationsList,
+  useApiConversationsMessagesCreate,
   useApiConversationsMessagesList,
+  useApiConversationsMessagesTranscribe,
+  useApiConversationsPartialUpdate,
   useApiConversationsRetrieve,
   useApiConversationsSummary,
 } from '../api/generated/endpoints'
@@ -31,3 +39,40 @@ export const useAwaitingReplySummary = (isOnMessages: boolean) =>
   useApiConversationsSummary({
     query: { refetchInterval: isOnMessages ? ACTIVE_MS : IDLE_MS, refetchIntervalInBackground: false },
   })
+
+export function useToggleMute() {
+  const qc = useQueryClient()
+  return useApiConversationsPartialUpdate({
+    mutation: {
+      onSuccess: (_data, vars) => {
+        void qc.invalidateQueries({ queryKey: getApiConversationsListQueryKey() })
+        void qc.invalidateQueries({ queryKey: getApiConversationsRetrieveQueryKey(vars.id) })
+        void qc.invalidateQueries({ queryKey: getApiConversationsSummaryQueryKey() })
+      },
+    },
+  })
+}
+
+export function useSendReply() {
+  const qc = useQueryClient()
+  return useApiConversationsMessagesCreate({
+    mutation: {
+      onSuccess: (_data, vars) => {
+        void qc.invalidateQueries({ queryKey: getApiConversationsMessagesListQueryKey(vars.id) })
+        void qc.invalidateQueries({ queryKey: getApiConversationsRetrieveQueryKey(vars.id) })
+        void qc.invalidateQueries({ queryKey: getApiConversationsListQueryKey() })
+        void qc.invalidateQueries({ queryKey: getApiConversationsSummaryQueryKey() })
+      },
+    },
+  })
+}
+
+export function useRetryTranscription() {
+  const qc = useQueryClient()
+  return useApiConversationsMessagesTranscribe({
+    mutation: {
+      // Settle only after the refresh, so the retry button never re-enables over a stale "failed".
+      onSuccess: (_data, vars) => qc.invalidateQueries({ queryKey: getApiConversationsMessagesListQueryKey(vars.id) }),
+    },
+  })
+}
