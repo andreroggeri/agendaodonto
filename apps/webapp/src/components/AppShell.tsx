@@ -1,6 +1,7 @@
 import { Badge, VisuallyHidden } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
 import { Link, useLocation } from '@tanstack/react-router'
+import { Settings } from 'lucide-react'
 import { useLayoutEffect, type ReactNode } from 'react'
 import { useApiMeRetrieve } from '../api/generated/endpoints'
 import { useAwaitingReplySummary } from '../messages/queries'
@@ -47,7 +48,17 @@ export function AppShell({ children }: { children: ReactNode }) {
               ))}
             </nav>
           )}
-          <WhatsAppHeaderLink phone={phone} />
+          <div className={classes.headerActions}>
+            <WhatsAppHeaderLink phone={phone} />
+            <Link
+              to="/configuracoes"
+              className={`${classes.navItem} ${classes.settingsLink}`}
+              aria-label="Configurações"
+              title="Configurações"
+            >
+              <Settings size={iconSize.md} aria-hidden />
+            </Link>
+          </div>
           {!phone && <SignedInUser />}
         </div>
       </header>
@@ -93,12 +104,7 @@ function WhatsAppHeaderLink({ phone }: { phone: boolean }) {
   const state = isError || data?.state === 'qr' ? 'down' : data?.state === 'connected' ? 'connected' : 'connecting'
   return (
     <>
-      <Link
-        to="/whatsapp"
-        className={classes.navItem}
-        data-end
-        aria-label={phone ? WHATSAPP_A11Y_LABEL[state] : undefined}
-      >
+      <Link to="/whatsapp" className={classes.navItem} aria-label={phone ? WHATSAPP_A11Y_LABEL[state] : undefined}>
         <span className={classes.whatsappDot} data-state={state} aria-hidden />
         {phone ? 'WhatsApp' : WHATSAPP_LABEL[state]}
       </Link>
