@@ -124,7 +124,8 @@ ai:
   whisperUrl: ""
   models:
     default: "Qwen3.8-27B-Q8_0"
-    replies: ""
+    # Gemma writes better pt-BR than Qwen for patient replies.
+    replies: "gemma-4-26B-A4B-it-UD-Q4_K_M"
     extraction: ""
     vision: ""
     assistant: ""
