@@ -114,6 +114,7 @@ const aoVariables: Record<string, string> = {
   '--ao-avatar': px(layout.avatar),
   ...prefixed('page-width-', layout.pageWidth),
   '--ao-agenda-list': px(layout.agendaList),
+  '--ao-messages-list': px(layout.messagesList),
   '--ao-agenda-time': px(layout.agendaTime),
   '--ao-fab': px(layout.fab),
   '--ao-status-dot': px(layout.statusDot),

@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ConveniosRouteImport } from './routes/convenios'
 import { Route as LembretesRouteImport } from './routes/lembretes'
+import { Route as MensagensRouteImport } from './routes/mensagens'
 import { Route as PacientesRouteImport } from './routes/pacientes'
 import { Route as WhatsappRouteImport } from './routes/whatsapp'
 
@@ -30,6 +31,11 @@ const LembretesRoute = LembretesRouteImport.update({
   path: '/lembretes',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MensagensRoute = MensagensRouteImport.update({
+  id: '/mensagens',
+  path: '/mensagens',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PacientesRoute = PacientesRouteImport.update({
   id: '/pacientes',
   path: '/pacientes',
@@ -45,6 +51,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/convenios': typeof ConveniosRoute
   '/lembretes': typeof LembretesRoute
+  '/mensagens': typeof MensagensRoute
   '/pacientes': typeof PacientesRoute
   '/whatsapp': typeof WhatsappRoute
 }
@@ -52,6 +59,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/convenios': typeof ConveniosRoute
   '/lembretes': typeof LembretesRoute
+  '/mensagens': typeof MensagensRoute
   '/pacientes': typeof PacientesRoute
   '/whatsapp': typeof WhatsappRoute
 }
@@ -60,22 +68,42 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/convenios': typeof ConveniosRoute
   '/lembretes': typeof LembretesRoute
+  '/mensagens': typeof MensagensRoute
   '/pacientes': typeof PacientesRoute
   '/whatsapp': typeof WhatsappRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/convenios' | '/lembretes' | '/pacientes' | '/whatsapp'
+  fullPaths:
+    | '/'
+    | '/convenios'
+    | '/lembretes'
+    | '/mensagens'
+    | '/pacientes'
+    | '/whatsapp'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/convenios' | '/lembretes' | '/pacientes' | '/whatsapp'
+  to:
+    | '/'
+    | '/convenios'
+    | '/lembretes'
+    | '/mensagens'
+    | '/pacientes'
+    | '/whatsapp'
   id:
-    '__root__' | '/' | '/convenios' | '/lembretes' | '/pacientes' | '/whatsapp'
+    | '__root__'
+    | '/'
+    | '/convenios'
+    | '/lembretes'
+    | '/mensagens'
+    | '/pacientes'
+    | '/whatsapp'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ConveniosRoute: typeof ConveniosRoute
   LembretesRoute: typeof LembretesRoute
+  MensagensRoute: typeof MensagensRoute
   PacientesRoute: typeof PacientesRoute
   WhatsappRoute: typeof WhatsappRoute
 }
@@ -103,6 +131,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LembretesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/mensagens': {
+      id: '/mensagens'
+      path: '/mensagens'
+      fullPath: '/mensagens'
+      preLoaderRoute: typeof MensagensRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/pacientes': {
       id: '/pacientes'
       path: '/pacientes'
@@ -124,6 +159,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ConveniosRoute: ConveniosRoute,
   LembretesRoute: LembretesRoute,
+  MensagensRoute: MensagensRoute,
   PacientesRoute: PacientesRoute,
   WhatsappRoute: WhatsappRoute,
 }

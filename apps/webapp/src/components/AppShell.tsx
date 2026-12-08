@@ -1,8 +1,11 @@
+import { Badge, VisuallyHidden } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
-import { Link } from '@tanstack/react-router'
+import { Link, useLocation } from '@tanstack/react-router'
 import { useLayoutEffect, type ReactNode } from 'react'
 import { useApiMeRetrieve } from '../api/generated/endpoints'
+import { useAwaitingReplySummary } from '../messages/queries'
 import { iconSize, media } from '../tokens'
+import { BANNER_POLL_MS, useWhatsAppStatus } from '../whatsapp/queries'
 import { SessionBanner } from '../whatsapp/SessionBanner'
 import { NAV_ITEMS } from './nav'
 import classes from './AppShell.module.css'
@@ -11,6 +14,8 @@ const PRACTICE = { full: 'Dra. Luana Elisa Doretto Campos', short: 'Dra. Luana D
 
 export function AppShell({ children }: { children: ReactNode }) {
   const phone = useMediaQuery(media.phone, false, { getInitialValueInEffect: false })
+  const isOnMessages = useLocation({ select: (location) => location.pathname === '/mensagens' })
+  const awaitingCount = useAwaitingReplySummary(isOnMessages).data?.awaiting_reply_count ?? 0
 
   // Mirrored on <html> so phone styles in global.css also reach portals (dialogs, dropdowns).
   useLayoutEffect(() => {
@@ -26,17 +31,23 @@ export function AppShell({ children }: { children: ReactNode }) {
           {!phone && (
             <nav aria-label="Menu" className={classes.topNav}>
               {NAV_ITEMS.map((item) => (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  className={classes.navItem}
-                  data-end={item.to === '/whatsapp' || undefined}
-                >
+                <Link key={item.to} to={item.to} className={classes.navItem}>
                   {item.label}
+                  {item.to === '/mensagens' && awaitingCount > 0 && (
+                    <Badge
+                      size="xs"
+                      variant="light"
+                      className={`${classes.navBadge} ao-num`}
+                      aria-label={`${awaitingCount} aguardando resposta`}
+                    >
+                      {awaitingCount}
+                    </Badge>
+                  )}
                 </Link>
               ))}
             </nav>
           )}
+          <WhatsAppHeaderLink phone={phone} />
           {!phone && <SignedInUser />}
         </div>
       </header>
@@ -52,6 +63,15 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Link key={to} to={to} className={classes.tab}>
               <span className={classes.tabIcon}>
                 <Icon size={iconSize.tab} aria-hidden />
+                {to === '/mensagens' && awaitingCount > 0 && (
+                  <Badge
+                    size="xs"
+                    className={`${classes.tabBadge} ao-num`}
+                    aria-label={`${awaitingCount} aguardando resposta`}
+                  >
+                    {awaitingCount}
+                  </Badge>
+                )}
               </span>
               <span className={classes.tabLabel}>{label}</span>
             </Link>
@@ -59,6 +79,32 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
       )}
     </div>
+  )
+}
+
+const WHATSAPP_LABEL = { connected: 'WhatsApp conectado', down: 'WhatsApp desconectado', connecting: 'WhatsApp' }
+// Screen readers on a phone hear the state the dot shows.
+const WHATSAPP_A11Y_LABEL = { ...WHATSAPP_LABEL, connecting: 'WhatsApp conectando' }
+
+function WhatsAppHeaderLink({ phone }: { phone: boolean }) {
+  const onWhatsAppPage = useLocation({ select: (location) => location.pathname === '/whatsapp' })
+  const { data, isError } = useWhatsAppStatus(BANNER_POLL_MS, { enabled: !onWhatsAppPage })
+  // A failed refresh keeps the last data, so the error wins over a cached "connected".
+  const state = isError || data?.state === 'qr' ? 'down' : data?.state === 'connected' ? 'connected' : 'connecting'
+  return (
+    <>
+      <Link
+        to="/whatsapp"
+        className={classes.navItem}
+        data-end
+        aria-label={phone ? WHATSAPP_A11Y_LABEL[state] : undefined}
+      >
+        <span className={classes.whatsappDot} data-state={state} aria-hidden />
+        {phone ? 'WhatsApp' : WHATSAPP_LABEL[state]}
+      </Link>
+      {/* Always present, so screen readers hear state changes (SessionBanner skips "connecting"). */}
+      <VisuallyHidden component="output">{WHATSAPP_A11Y_LABEL[state]}</VisuallyHidden>
+    </>
   )
 }
 
