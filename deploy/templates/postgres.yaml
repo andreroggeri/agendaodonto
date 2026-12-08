@@ -4,7 +4,7 @@ Two CNPG clusters, one instance each. The operator creates the "<name>-app" secr
 Wave -1: ArgoCD waits for them to be healthy before the migration job runs.
 */ -}}
 {{- $pg := .Values.postgres -}}
-{{- range $cluster := list (dict "name" "app-db" "database" $.Values.database.app.name "size" $pg.app.size) (dict "name" "messaging-db" "database" "messaging" "size" $pg.messaging.size) }}
+{{- range $cluster := list (dict "name" "app-db" "database" $.Values.database.app.name "size" $pg.app.size "imageName" $pg.app.imageName) (dict "name" "messaging-db" "database" "messaging" "size" $pg.messaging.size) }}
 ---
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
@@ -16,6 +16,9 @@ metadata:
     argocd.argoproj.io/sync-wave: "-1"
 spec:
   instances: 1
+  {{- with $cluster.imageName }}
+  imageName: {{ . }}
+  {{- end }}
   {{- with $pg.inheritedLabels }}
   inheritedMetadata:
     labels:

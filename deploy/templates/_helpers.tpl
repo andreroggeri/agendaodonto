@@ -105,6 +105,8 @@ Env shared by every backend container: web, worker, worker-ai, beat and the migr
   value: {{ .Values.ai.models.vision | quote }}
 - name: AI_MODEL_ASSISTANT
   value: {{ .Values.ai.models.assistant | quote }}
+- name: AI_MODEL_EMBEDDINGS
+  value: {{ .Values.ai.models.embeddings | quote }}
 {{- with .Values.backend.env }}
 {{ toYaml . }}
 {{- end }}

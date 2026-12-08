@@ -53,7 +53,7 @@ kubectl create secret generic agendaodonto-secrets \
 
 The chart creates the rest:
 
-- CNPG cluster `app-db`: the operator writes secret `app-db-app` (`username`, `password`) and Service `app-db-rw`.
+- CNPG cluster `app-db`: uses `postgres.app.imageName` (default `ghcr.io/tensorchord/cloudnative-vectorchord:16` for `pgvector` support; on an existing cluster, use a tag with the same Postgres major or higher, because CNPG rejects a downgrade, e.g. from 17 to 16); the operator writes secret `app-db-app` (`username`, `password`) and Service `app-db-rw`.
 - CNPG cluster `messaging-db`: the operator writes secret `messaging-db-app` (`uri`).
 - Redis Deployment and Service `redis`: Celery broker only, no volume. Queued tasks are lost on restart. A plain Deployment, so no Redis operator is needed.
 
@@ -68,7 +68,7 @@ postgres:
 
 ## AI
 
-AI starts disabled when `ai.baseUrl` is empty. To point backend pods at an internal OpenAI-compatible service, set `ai.baseUrl` and at least `ai.models.default` (per-slot overrides: `replies`, `extraction`, `vision`, `assistant`), and optionally add key `ai-api-key` to `appSecret`.
+AI starts disabled when `ai.baseUrl` is empty. To point backend pods at an internal OpenAI-compatible service, set `ai.baseUrl` and at least `ai.models.default` (per-slot overrides: `replies`, `extraction`, `vision`, `assistant`; plus `embeddings`, which has no fallback to `default`), and optionally add key `ai-api-key` to `appSecret`.
 
 - **Dedicated worker**: `worker-ai` consumes only the `ai` queue (`backend.workerAi.concurrency`, default `1`); `worker` consumes only `celery` so background AI jobs never delay Reminders.
 - **NetworkPolicy**: enabled by default (`ai.networkPolicy.enabled: true`). Only `web`, `worker`, and `worker-ai` may reach `ai.namespace` (default `ai`); `messaging`, `webapp`, `beat`, `migrate`, `redis`, and both Postgres clusters are restricted to their required traffic and blocked from internal AI services. CNPG DB pods also allow TCP `ai.networkPolicy.kubeApiPort` (default `6443` for k3s; `443` on some managed clusters) for the Kubernetes API server — optionally set `ai.networkPolicy.kubeApiCidrs` to scope that rule strictly to control-plane IPs.

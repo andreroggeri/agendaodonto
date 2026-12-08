@@ -13,6 +13,7 @@ from enum import StrEnum
 
 import openai
 from django.conf import settings
+from openai.types import CreateEmbeddingResponse
 from openai.types.chat import ChatCompletion, ChatCompletionMessageParam
 from openai.types.chat.completion_create_params import ResponseFormat
 
@@ -42,6 +43,7 @@ class ModelSlot(StrEnum):
     EXTRACTION = "extraction"
     VISION = "vision"
     ASSISTANT = "assistant"
+    EMBEDDINGS = "embeddings"
 
 
 class AIPriority(StrEnum):
@@ -58,6 +60,14 @@ class AICompletionResult:
     latency_ms: int
 
 
+@dataclass(frozen=True)
+class AIEmbeddingResult:
+    embedding: list[float]
+    model: str
+    prompt_tokens: int | None
+    latency_ms: int
+
+
 def is_enabled() -> bool:
     return bool(settings.AI_BASE_URL.strip())
 
@@ -70,9 +80,10 @@ def _require_base_url() -> str:
 
 
 def resolve_model(slot: ModelSlot) -> str:
-    """Resolve model name for ``slot``, falling back to ``AI_MODEL``."""
+    """Resolve model name for ``slot``, falling back to ``AI_MODEL`` for chat slots."""
     _require_base_url()
-    model = str(getattr(settings, f"AI_MODEL_{slot.name}", "")).strip() or str(settings.AI_MODEL).strip()
+    slot_model = str(getattr(settings, f"AI_MODEL_{slot.name}", "")).strip()
+    model = slot_model if slot == ModelSlot.EMBEDDINGS else (slot_model or str(settings.AI_MODEL).strip())
     if not model:
         raise AIDisabledError(f"AI model is not configured for slot '{slot.value}'.")
     return model
@@ -105,11 +116,12 @@ def _log_call(
     status: str,
     latency_ms: int,
     *,
+    event: str = "ai.chat_completion",
     prompt_tokens: int | None = None,
     completion_tokens: int | None = None,
     error_code: str | None = None,
 ) -> None:
-    extra = {
+    extra: dict[str, object] = {
         "slot": slot.value,
         "model": model,
         "priority": priority.value,
@@ -117,11 +129,12 @@ def _log_call(
         "error_code": error_code,
         "latency_ms": latency_ms,
         "prompt_tokens": prompt_tokens,
-        "completion_tokens": completion_tokens,
     }
+    if event == "ai.chat_completion":
+        extra["completion_tokens"] = completion_tokens
     logger.log(
         level,
-        "ai.chat_completion " + " ".join(f"{k}=%({k})s" for k in extra),
+        f"{event} " + " ".join(f"{k}=%({k})s" for k in extra),
         extra,
         extra=extra,
     )
@@ -203,3 +216,92 @@ def chat_completion(
         # Drop the SDK cause so raw response bodies cannot leak through chained tracebacks.
         raise mapped from None
     return _extract_result(response, slot, model, priority, int((time.monotonic() - started) * 1000))
+
+
+def _is_number(value: object) -> bool:
+    return isinstance(value, int | float) and not isinstance(value, bool)
+
+
+def _reject_embedding(model: str, priority: AIPriority, latency_ms: int, code: str) -> None:
+    _log_call(
+        logging.WARNING,
+        ModelSlot.EMBEDDINGS,
+        model,
+        priority,
+        code,
+        latency_ms,
+        event="ai.embeddings",
+        error_code=code,
+    )
+
+
+def _extract_embedding(
+    response: CreateEmbeddingResponse, model: str, priority: AIPriority, latency_ms: int
+) -> AIEmbeddingResult:
+    slot = ModelSlot.EMBEDDINGS
+    # Like _extract_result: the SDK's non-strict parser can keep a wrong-shaped envelope
+    # (e.g. data as a dict), so map any shape mismatch to AIError instead of leaking it.
+    try:
+        item = response.data[0] if response.data else None
+        vector = item.embedding if item is not None else None
+        actual_model = response.model or model
+        pt = response.usage.prompt_tokens if response.usage is not None else None
+    except (AttributeError, IndexError, KeyError, TypeError):
+        _reject_embedding(model, priority, latency_ms, "malformed_response")
+        raise AIError(f"AI returned a malformed response for slot '{slot.value}'.") from None
+    if not vector:
+        _reject_embedding(model, priority, latency_ms, "empty_response")
+        raise AIError(f"AI returned an empty embedding for slot '{slot.value}'.")
+    # A server that ignores encoding_format="float" sends a base64 string instead of numbers.
+    if not isinstance(vector, list) or not all(_is_number(x) for x in vector):
+        _reject_embedding(model, priority, latency_ms, "malformed_response")
+        raise AIError(f"AI returned a malformed embedding for slot '{slot.value}'.")
+    _log_call(
+        logging.INFO,
+        slot,
+        actual_model,
+        priority,
+        "ok",
+        latency_ms,
+        event="ai.embeddings",
+        prompt_tokens=pt,
+    )
+    return AIEmbeddingResult(list(vector), actual_model, pt, latency_ms)
+
+
+def create_embedding(
+    text: str,
+    *,
+    priority: AIPriority,
+    timeout: openai.Timeout | None = None,
+) -> AIEmbeddingResult:
+    """Generate a vector embedding for ``text`` using the configured embeddings model."""
+    slot = ModelSlot.EMBEDDINGS
+    model = resolve_model(slot)
+    effective_timeout = timeout if timeout is not None else timeout_for(slot, priority)
+    started = time.monotonic()
+    try:
+        with _build_client() as client:
+            response = client.embeddings.create(
+                model=model,
+                input=text,
+                encoding_format="float",
+                extra_headers={"X-Priority": priority.value},
+                timeout=effective_timeout,
+            )
+    except openai.OpenAIError as exc:
+        latency_ms = int((time.monotonic() - started) * 1000)
+        status, error_code, mapped = _classify_sdk_error(exc, slot)
+        _log_call(
+            logging.WARNING,
+            slot,
+            model,
+            priority,
+            status,
+            latency_ms,
+            event="ai.embeddings",
+            error_code=error_code,
+        )
+        # Drop the SDK cause so raw response bodies cannot leak through chained tracebacks.
+        raise mapped from None
+    return _extract_embedding(response, model, priority, int((time.monotonic() - started) * 1000))
