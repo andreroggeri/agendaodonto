@@ -58,6 +58,7 @@ class Conversation(models.Model):
     if TYPE_CHECKING:
         messages: RelatedManager["ChatMessage"]
         style_examples: RelatedManager["StyleExample"]
+        suggested_replies: RelatedManager["SuggestedReply"]
 
     class Meta:
         ordering = ["-last_message_at", "-id"]
@@ -155,3 +156,43 @@ class StyleExample(models.Model):
 
     def __str__(self) -> str:
         return f"conv={self.conversation_id} {self.source_message_id or self.pk}"
+
+
+class SuggestedReply(models.Model):
+    """One AI draft attempt and its eventual outcome."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pendente"
+        READY = "ready", "Pronta"
+        NEEDS_DENTIST = "needs_dentist", "Requer dentista"
+        UNAVAILABLE = "unavailable", "Indisponível"
+        SENT_AS_IS = "sent_as_is", "Enviada sem alterações"
+        EDITED = "edited", "Editada"
+        REGENERATED = "regenerated", "Gerada novamente"
+        DISMISSED = "dismissed", "Descartada"
+        REPLIED_ELSEWHERE = "replied_elsewhere", "Respondida por fora da sugestão"
+        SUPERSEDED = "superseded", "Substituída"
+
+    conversation = models.ForeignKey(Conversation, on_delete=models.CASCADE, related_name="suggested_replies")
+    trigger_message = models.ForeignKey(ChatMessage, on_delete=models.SET_NULL, null=True, blank=True)
+    status = models.CharField(max_length=24, choices=Status.choices, default=Status.PENDING)
+    draft_text = models.TextField(blank=True, default="")
+    final_text = models.TextField(blank=True, default="")
+    category = models.CharField(max_length=64, blank=True, default="")
+    confidence = models.FloatField(null=True, blank=True)
+    abstention_reason = models.TextField(blank=True, default="")
+    steering_hint = models.TextField(blank=True, default="")
+    edit_distance = models.FloatField(null=True, blank=True)
+    model = models.CharField(max_length=255, blank=True, default="")
+    latency_ms = models.PositiveIntegerField(null=True, blank=True)
+    prompt_tokens = models.PositiveIntegerField(null=True, blank=True)
+    completion_tokens = models.PositiveIntegerField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        indexes = [models.Index(fields=["conversation", "status"], name="idx_suggestedreply_conv_status")]
+
+    def __str__(self) -> str:
+        return f"conv={self.conversation_id} {self.status} ({self.pk})"
