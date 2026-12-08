@@ -70,7 +70,7 @@ postgres:
 
 ## AI
 
-AI starts disabled when `ai.baseUrl` is empty. To point backend pods at an internal OpenAI-compatible service, set `ai.baseUrl` and at least `ai.models.default` (per-slot overrides: `replies`, `extraction`, `vision`, `assistant`; plus `embeddings`, which has no fallback to `default`), and optionally add key `ai-api-key` to `appSecret`.
+AI starts disabled when `ai.baseUrl` is empty. To point backend pods at an internal OpenAI-compatible service, set `ai.baseUrl` and at least `ai.models.default` (per-slot overrides: `replies`, `extraction`, `vision`, `assistant`; plus `embeddings`, which has no fallback to `default`), and optionally add key `ai-api-key` to `appSecret`. An AI service outside the cluster also needs an entry in `ai.networkPolicy.externalAi` (`cidr` and `port`), or the backend egress policy blocks it.
 
 - **Dedicated worker**: `worker-ai` consumes only the `ai` queue (`backend.workerAi.concurrency`, default `1`); `worker` consumes only `celery` so background AI jobs never delay Reminders.
 - **NetworkPolicy**: enabled by default (`ai.networkPolicy.enabled: true`). Only `web`, `worker`, and `worker-ai` may reach `ai.namespace` (default `ai`); `messaging`, `webapp`, `beat`, `migrate`, `redis`, and both Postgres clusters are restricted to their required traffic and blocked from internal AI services. CNPG DB pods also allow TCP `ai.networkPolicy.kubeApiPort` (default `6443` for k3s; `443` on some managed clusters) for the Kubernetes API server — optionally set `ai.networkPolicy.kubeApiCidrs` to scope that rule strictly to control-plane IPs.
