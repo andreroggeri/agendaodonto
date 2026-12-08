@@ -10,6 +10,7 @@ import time
 from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
+from json import JSONDecodeError
 
 import openai
 from django.conf import settings
@@ -144,6 +145,11 @@ def _classify_sdk_error(exc: openai.OpenAIError, slot: ModelSlot) -> tuple[str, 
     return "error", err_name, AIError(f"AI request failed ({err_name}) for slot '{name}'.")
 
 
+def _malformed_response(slot: ModelSlot, model: str, priority: AIPriority, latency_ms: int) -> AIError:
+    _log_call(logging.WARNING, slot, model, priority, "malformed_response", latency_ms, error_code="malformed_response")
+    return AIError(f"AI returned a malformed response for slot '{slot.value}'.")
+
+
 def _extract_result(
     response: ChatCompletion, slot: ModelSlot, model: str, priority: AIPriority, latency_ms: int
 ) -> AICompletionResult:
@@ -158,11 +164,10 @@ def _extract_result(
         ct = usage.completion_tokens if usage is not None else None
         if content is not None and not isinstance(content, str):
             raise TypeError
+        if not isinstance(actual_model, str) or any(n is not None and type(n) is not int for n in (pt, ct)):
+            raise TypeError
     except (AttributeError, IndexError, KeyError, TypeError):
-        _log_call(
-            logging.WARNING, slot, model, priority, "malformed_response", latency_ms, error_code="malformed_response"
-        )
-        raise AIError(f"AI returned a malformed response for slot '{slot.value}'.") from None
+        raise _malformed_response(slot, model, priority, latency_ms) from None
     if content is None:
         _log_call(logging.WARNING, slot, model, priority, "empty_response", latency_ms, error_code="empty_response")
         raise AIError(f"AI returned an empty response for slot '{slot.value}'.")
@@ -202,4 +207,7 @@ def chat_completion(
         _log_call(logging.WARNING, slot, model, priority, status, latency_ms, error_code=error_code)
         # Drop the SDK cause so raw response bodies cannot leak through chained tracebacks.
         raise mapped from None
+    except (JSONDecodeError, UnicodeDecodeError):
+        # The SDK parses a JSON-typed body without wrapping decode errors; their message holds the raw body.
+        raise _malformed_response(slot, model, priority, int((time.monotonic() - started) * 1000)) from None
     return _extract_result(response, slot, model, priority, int((time.monotonic() - started) * 1000))
