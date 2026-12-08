@@ -15,6 +15,7 @@ dependencies = [
     "requests>=2.32",
     "phonenumbers>=9.0",
     "openai>=3.65.0",
+    "pgvector>=0.5.1",
 ]
 
 [dependency-groups]

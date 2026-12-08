@@ -820,6 +820,40 @@ paths:
               schema:
                 $ref: '#/components/schemas/ReminderRulePreview'
           description: ''
+  /api/settings/clinic/:
+    get:
+      operationId: api_settings_clinic_retrieve
+      description: Singleton clinic FAQ and reply style profile for the Dentist.
+      tags:
+      - api
+      security:
+      - remoteEmail: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClinicSettings'
+          description: ''
+    patch:
+      operationId: api_settings_clinic_partial_update
+      description: Singleton clinic FAQ and reply style profile for the Dentist.
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedClinicSettingsRequest'
+      security:
+      - remoteEmail: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClinicSettings'
+          description: ''
   /api/whatsapp/logout/:
     post:
       operationId: api_whatsapp_logout
@@ -1030,6 +1064,23 @@ components:
       description: |-
         * `live` - Ao vivo
         * `history` - Histórico
+    ClinicSettings:
+      type: object
+      properties:
+        clinic_faq:
+          type: string
+        style_profile:
+          type: string
+        style_profile_edited_by_user:
+          type: boolean
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - style_profile_edited_by_user
+      - updated_at
     Conversation:
       type: object
       properties:
@@ -1259,6 +1310,13 @@ components:
           description: Minutes.
         status:
           $ref: '#/components/schemas/AppointmentStatusEnum'
+    PatchedClinicSettingsRequest:
+      type: object
+      properties:
+        clinic_faq:
+          type: string
+        style_profile:
+          type: string
     PatchedConversationUpdateRequest:
       type: object
       properties:

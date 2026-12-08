@@ -66,6 +66,8 @@ postgres:
     recurring-job-group.longhorn.io/backup: enabled
 ```
 
+`app-db` creates the `vector` extension at bootstrap, as superuser, because the app role cannot. A cluster created before that needs it once: `kubectl cnpg psql app-db -- -d agendaodonto -c 'CREATE EXTENSION IF NOT EXISTS vector;'`. Otherwise the migration job fails.
+
 ## AI
 
 AI starts disabled when `ai.baseUrl` is empty. To point backend pods at an internal OpenAI-compatible service, set `ai.baseUrl` and at least `ai.models.default` (per-slot overrides: `replies`, `extraction`, `vision`, `assistant`; plus `embeddings`, which has no fallback to `default`), and optionally add key `ai-api-key` to `appSecret`.

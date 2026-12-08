@@ -3,7 +3,7 @@ from rest_framework import serializers
 from appointments.models import Appointment
 from patients.models import Patient
 
-from .models import ChatMessage
+from .models import ChatMessage, ClinicSettings
 
 # Named in settings.ENUM_NAME_OVERRIDES, so the schema gets a clear enum name.
 REPLY_ERROR_CODES = ["invalid_reply", "no_whatsapp", "messaging_unavailable", "messaging_timeout", "messaging_error"]
@@ -78,3 +78,10 @@ class SendMessageSerializer(serializers.Serializer):
 class ReplyErrorSerializer(serializers.Serializer):
     code = serializers.ChoiceField(choices=REPLY_ERROR_CODES)
     detail = serializers.CharField(help_text="Message to show the Dentist.")
+
+
+class ClinicSettingsSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ClinicSettings
+        fields = ["clinic_faq", "style_profile", "style_profile_edited_by_user", "updated_at"]
+        read_only_fields = ["style_profile_edited_by_user", "updated_at"]

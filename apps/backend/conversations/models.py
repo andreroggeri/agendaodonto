@@ -1,6 +1,7 @@
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from django.db import models
+from pgvector.django import VectorField
 from rest_framework.exceptions import ValidationError
 
 from patients.models import Patient
@@ -56,6 +57,7 @@ class Conversation(models.Model):
 
     if TYPE_CHECKING:
         messages: RelatedManager["ChatMessage"]
+        style_examples: RelatedManager["StyleExample"]
 
     class Meta:
         ordering = ["-last_message_at", "-id"]
@@ -103,3 +105,53 @@ class ChatMessage(models.Model):
 
     def __str__(self) -> str:
         return f"conv={self.conversation_id} ({'out' if self.from_me else 'in'}) {self.external_id}"
+
+
+class ClinicSettings(models.Model):
+    """Singleton clinic FAQ and reply style profile editable by the Dentist."""
+
+    clinic_faq = models.TextField(blank=True, default="")
+    style_profile = models.TextField(blank=True, default="")
+    style_profile_edited_by_user = models.BooleanField(default=False)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name_plural = "clinic settings"
+
+    def __str__(self) -> str:
+        return "ClinicSettings"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def load(cls) -> "ClinicSettings":
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj
+
+
+class StyleExample(models.Model):
+    """Patient-burst and Dentist-reply pair indexed with a pgvector embedding for style retrieval."""
+
+    conversation = models.ForeignKey(Conversation, on_delete=models.CASCADE, related_name="style_examples")
+    patient_burst = models.TextField()
+    dentist_reply = models.TextField()
+    source_message_id = models.CharField(max_length=128, blank=True, default="")
+    timestamp = models.DateTimeField(db_index=True)
+    embedding = VectorField(null=True, blank=True)
+    active = models.BooleanField(default=True, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-timestamp", "-id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["conversation", "source_message_id"],
+                condition=~models.Q(source_message_id=""),
+                name="uniq_styleexample_conv_source_msg",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"conv={self.conversation_id} {self.source_message_id or self.pk}"
