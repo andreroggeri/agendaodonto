@@ -183,6 +183,11 @@ def _extract_result(
     return AICompletionResult(content, actual_model, pt, ct, latency_ms)
 
 
+def _reasoning_options() -> dict[str, int] | None:
+    budget = settings.AI_THINKING_BUDGET_TOKENS
+    return {"thinking_budget_tokens": budget} if budget else None
+
+
 def chat_completion(
     *,
     slot: ModelSlot,
@@ -207,6 +212,7 @@ def chat_completion(
                 max_tokens=max_tokens if max_tokens is not None else openai.omit,
                 stream=False,
                 extra_headers={"X-Priority": priority.value},
+                extra_body=_reasoning_options(),
                 timeout=effective_timeout,
             )
     except openai.OpenAIError as exc:

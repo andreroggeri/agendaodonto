@@ -107,6 +107,8 @@ Env shared by every backend container: web, worker, worker-ai, beat and the migr
   value: {{ .Values.ai.models.assistant | quote }}
 - name: AI_MODEL_EMBEDDINGS
   value: {{ .Values.ai.models.embeddings | quote }}
+- name: AI_THINKING_BUDGET_TOKENS
+  value: {{ .Values.ai.thinkingBudgetTokens | toString | quote }}
 {{- with .Values.backend.env }}
 {{ toYaml . }}
 {{- end }}
