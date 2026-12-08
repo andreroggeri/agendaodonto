@@ -1,5 +1,7 @@
 import logging
 from collections.abc import Callable
+from json import JSONDecodeError
+from traceback import format_exception
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -159,23 +161,48 @@ def test_empty_completion_raises_ai_error(ai_configured, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "resp",
+    ("resp", "error"),
     [
-        f"<html><body>Proxy error: {SECRET_REPLY}</body></html>",
-        SimpleNamespace(choices="not-a-list", model="m", usage=None),
-        SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=["x"]))], model="m", usage=None),
+        pytest.param(f"<html><body>Proxy error: {SECRET_REPLY}</body></html>", None, id="proxy-html"),
+        pytest.param(SimpleNamespace(choices="not-a-list", model="m", usage=None), None, id="invalid-choices"),
+        pytest.param(
+            SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=["x"]))], model="m", usage=None),
+            None,
+            id="invalid-content",
+        ),
+        *(
+            pytest.param(SimpleNamespace(choices=_fake_completion().choices, model=bad, usage=None), None, id=name)
+            for name, bad in [
+                ("invalid-model", {"error": SECRET_REPLY}),
+                ("falsy-model-0", 0),
+                ("falsy-model-false", False),
+                ("falsy-model-list", []),
+                ("falsy-model-dict", {}),
+            ]
+        ),
+        pytest.param(
+            SimpleNamespace(
+                choices=_fake_completion().choices,
+                model="m",
+                usage=SimpleNamespace(prompt_tokens="18", completion_tokens=None),
+            ),
+            None,
+            id="invalid-usage",
+        ),
+        pytest.param(None, JSONDecodeError(SECRET_REPLY, SECRET_REPLY, 0), id="invalid-json"),
+        pytest.param(None, UnicodeDecodeError("utf-8", SECRET_REPLY.encode(), 0, 1, "bad"), id="invalid-encoding"),
     ],
 )
-def test_malformed_response_raises_ai_error(ai_configured, monkeypatch, caplog, resp):
-    _patch_openai(monkeypatch, return_value=resp)
+def test_malformed_response_raises_ai_error(ai_configured, monkeypatch, caplog, resp, error):
+    _patch_openai(monkeypatch, return_value=resp, side_effect=error)
     caplog.set_level(logging.INFO, logger="ai")
     with pytest.raises(AIError) as excinfo:
         ai_client.chat_completion(slot=ModelSlot.REPLIES, messages=MSG, priority=AIPriority.HIGH)
-    assert not isinstance(excinfo.value, AIUnavailableError)
+    assert type(excinfo.value) is AIError
     assert excinfo.value.__cause__ is None
     assert "status=malformed_response" in caplog.text
     assert SECRET_REPLY not in caplog.text
-    assert SECRET_REPLY not in str(excinfo.value)
+    assert SECRET_REPLY not in "".join(format_exception(excinfo.value))
 
 
 def test_require_live_source_and_retry_countdown():
