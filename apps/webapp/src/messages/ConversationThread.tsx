@@ -47,6 +47,21 @@ function replyErrorMessage(error: unknown) {
   return typeof detail === 'string' && detail ? detail : 'Não foi possível enviar a mensagem. Tente novamente.'
 }
 
+const hasStatus = (error: unknown, status: number) => error instanceof ApiError && error.status === status
+
+const CHECK_DELIVERY = 'A mensagem anterior pode já ter sido entregue. Confira no WhatsApp antes de enviar novamente.'
+
+// A timed-out send may have been delivered, so its warning outlives the suggestion it came from.
+function composerAlert(error: unknown, maybeSent: string | null) {
+  if (!error) return maybeSent
+  if (hasStatus(error, 409)) {
+    return maybeSent
+      ? CHECK_DELIVERY
+      : 'Esta sugestão mudou. O texto foi preservado. Envie novamente como resposta manual.'
+  }
+  return hasStatus(error, 504) ? maybeSent : replyErrorMessage(error)
+}
+
 export function ConversationThread(p: {
   conversation: Conversation
   onBack?: () => void
@@ -208,15 +223,37 @@ function AppointmentSummary({ label, appointment }: { label: string; appointment
 function ReplyComposer({ conversation, composerSlot }: { conversation: Conversation; composerSlot?: ReactNode }) {
   const [draft, setDraft] = useState('')
   const [suggestionId, setSuggestionId] = useState<number>()
+  const [maybeSent, setMaybeSent] = useState<string | null>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const sendReply = useSendReply()
   const sendSuggestion = useSendSuggestion()
   const sending = sendReply.isPending || sendSuggestion.isPending
   const canSend = Boolean(conversation.phone && draft.trim() && !sending)
   const suggestionSendError =
-    sendSuggestion.isError && sendSuggestion.variables?.suggestionId === conversation.active_suggestion?.id
+    sendSuggestion.isError &&
+    !hasStatus(sendSuggestion.error, 504) &&
+    sendSuggestion.variables?.suggestionId === conversation.active_suggestion?.id
       ? replyErrorMessage(sendSuggestion.error)
       : null
+
+  function sendFailed(error: unknown) {
+    if (hasStatus(error, 504)) setMaybeSent(replyErrorMessage(error))
+  }
+
+  function sendFromCard(id: number) {
+    sendSuggestion.mutate(
+      { id: conversation.id, suggestionId: id },
+      {
+        onSuccess: () => {
+          setMaybeSent(null)
+          if (suggestionId !== id) return
+          setDraft('')
+          setSuggestionId(undefined)
+        },
+        onError: sendFailed,
+      },
+    )
+  }
 
   function submit() {
     if (!canSend) return
@@ -224,11 +261,13 @@ function ReplyComposer({ conversation, composerSlot }: { conversation: Conversat
       { id: conversation.id, data: { text: draft.trim(), suggestion_id: suggestionId } },
       {
         onSuccess: () => {
+          setMaybeSent(null)
           setDraft('')
           setSuggestionId(undefined)
         },
         onError: (error) => {
-          if (error instanceof ApiError && error.status === 409) setSuggestionId(undefined)
+          sendFailed(error)
+          if (hasStatus(error, 409)) setSuggestionId(undefined)
         },
       },
     )
@@ -253,14 +292,12 @@ function ReplyComposer({ conversation, composerSlot }: { conversation: Conversat
     }
   }
 
-  const editExpired = sendReply.error instanceof ApiError && sendReply.error.status === 409
+  const alert = composerAlert(sendReply.error, maybeSent)
   const composer = (
     <form className={classes.composer} onSubmit={handleSubmit}>
-      {sendReply.isError && (
+      {alert && (
         <p role="alert" className={classes.error}>
-          {editExpired
-            ? 'Esta sugestão mudou. O texto foi preservado. Envie novamente como resposta manual.'
-            : replyErrorMessage(sendReply.error)}
+          {alert}
         </p>
       )}
       <div className={classes.composerRow}>
@@ -296,7 +333,7 @@ function ReplyComposer({ conversation, composerSlot }: { conversation: Conversat
           conversation={conversation}
           sending={sending}
           sendError={suggestionSendError}
-          onSend={(id) => sendSuggestion.mutate({ id: conversation.id, suggestionId: id })}
+          onSend={sendFromCard}
           onEdit={editSuggestion}
         />
       )}
