@@ -321,6 +321,31 @@ describe('session endpoints', () => {
   });
 });
 
+describe('POST /messages reminder flagging', () => {
+  it('passes isReminder: true only for reminder- references', async () => {
+    const stubLedger = {
+      claim: async () => ({ claimed: true as const }),
+      finish: async () => undefined,
+    } as unknown as SendLedger;
+    const localApp = buildApp({ whatsapp, ledger: stubLedger, token: TOKEN });
+    const headers = { 'content-type': 'application/json', authorization: `Bearer ${TOKEN}` };
+    await localApp.request('/messages', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ phone: PHONE, message: 'Lembrete', reference: 'reminder-42' }),
+    });
+    await localApp.request('/messages', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ phone: PHONE, message: 'Manual', reference: 'manual-1' }),
+    });
+    expect(whatsapp.sent).toEqual([
+      { jid: JID, text: 'Lembrete', isReminder: true },
+      { jid: JID, text: 'Manual' },
+    ]);
+  });
+});
+
 describe('GET /openapi.json', () => {
   it('serves the spec without a token', async () => {
     const res = await call('GET', '/openapi.json', { token: null });

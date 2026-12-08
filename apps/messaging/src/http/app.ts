@@ -2,7 +2,7 @@ import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
 import logger from '../logging';
-import { Claim, LedgerEntry, SendLedger, SendResult } from '../store/send-ledger';
+import { Claim, LedgerEntry, SendLedger, SendResult, isReminderReference } from '../store/send-ledger';
 import { WhatsApp } from '../whatsapp/types';
 import { requireToken } from './auth';
 import { normalizePhone } from './phone';
@@ -148,11 +148,12 @@ export function buildApp({ whatsapp, ledger, token, sendTimeoutMs = DEFAULT_SEND
   );
 
   /** Looks up and sends; never throws. */
-  async function attempt(phone: string, message: string): Promise<SendResult> {
+  async function attempt(phone: string, message: string, reference: string): Promise<SendResult> {
     try {
       const jid = await whatsapp.lookup(phone);
       if (!jid) return { status: 'no_whatsapp' };
-      return { status: 'sent', messageId: await whatsapp.sendText(jid, message) };
+      const messageId = await whatsapp.sendText(jid, message, { isReminder: isReminderReference(reference) });
+      return { status: 'sent', messageId };
     } catch (err) {
       logger.error('Failed to send message', { error: String(err) });
       return { status: 'failed', reason: 'send_error' };
@@ -187,7 +188,7 @@ export function buildApp({ whatsapp, ledger, token, sendTimeoutMs = DEFAULT_SEND
 
     let timedOut = false;
     // Keeps running after a timeout, so the final result is still recorded.
-    const recorded = attempt(phone, message).then(async (result) => {
+    const recorded = attempt(phone, message, reference).then(async (result) => {
       const final: SendResult =
         timedOut && result.status === 'failed' ? { status: 'failed', reason: 'timeout' } : result;
       await finish(reference, final);

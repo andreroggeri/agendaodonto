@@ -1,7 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import { WAMessage } from '@whiskeysockets/baileys';
 import Long from 'long';
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PrismaMessageStore, toRow } from '../src/store/message-store';
 
 // Obviously fake chat.
@@ -46,6 +46,26 @@ describe('toRow', () => {
   it('skips status broadcasts and messages without id', () => {
     expect(toRow({ key: { remoteJid: 'status@broadcast', id: 'S' } }, 'live')).toBeNull();
     expect(toRow({ key: { remoteJid: JID } }, 'live')).toBeNull();
+  });
+});
+
+describe('PrismaMessageStore.findByKey', () => {
+  it('queries Message by composite key and returns null when missing', async () => {
+    const findUnique = vi.fn<(...a: unknown[]) => Promise<{ source: 'live'; type: string; raw: unknown } | null>>(
+      async () => ({ source: 'live', type: 'audioMessage', raw: { ok: true } }),
+    );
+    const store = new PrismaMessageStore({ message: { findUnique } } as unknown as PrismaClient);
+    const key = { remoteJid: JID, id: 'AUD_1', fromMe: false };
+    expect(await store.findByKey(key)).toEqual({ source: 'live', type: 'audioMessage', raw: { ok: true } });
+    expect(findUnique).toHaveBeenCalledWith({
+      where: { remoteJid_id_fromMe: key },
+      select: { source: true, type: true, raw: true },
+    });
+
+    const missingStore = new PrismaMessageStore({
+      message: { findUnique: vi.fn<(...a: unknown[]) => Promise<null>>(async () => null) },
+    } as unknown as PrismaClient);
+    expect(await missingStore.findByKey(key)).toBeNull();
   });
 });
 

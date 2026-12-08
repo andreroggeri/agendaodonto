@@ -5,6 +5,7 @@ import { ExtractedMessage, MessageSource, extractMessage } from '../store/messag
 
 const DEFAULT_BATCH_SIZE = 200;
 const DEFAULT_TIMEOUT_MS = 30_000;
+const MAX_KNOWN_REMINDER_IDS = 1_000;
 
 /** Forward-compatible Baileys key fields (v6 `senderPn`/`senderLid`, v7 `remoteJidAlt`). */
 type ExtendedMessageKey = WAMessage['key'] & { remoteJidAlt?: string | null };
@@ -31,6 +32,7 @@ export interface MessageForwarder {
   recordContacts: (contacts: Partial<Contact>[]) => void;
   recordChats: (chats: Partial<Chat>[]) => void;
   recordLidMapping: (lid: string, jid: string) => void;
+  registerReminderMessageId: (messageId: string) => void;
 }
 
 export type FetchFn = (url: string, init: RequestInit) => Promise<Response>;
@@ -99,6 +101,7 @@ function learnLidFromMessage(message: WAMessage, lidMap: LidPhoneMap): void {
 export class HttpMessageForwarder implements MessageForwarder {
   private readonly endpoint: string;
   private readonly lidMap = new LidPhoneMap();
+  private readonly knownReminderIds = new Set<string>();
 
   constructor(private readonly options: ForwarderOptions) {
     const baseUrl = options.backendUrl.replace(/\/+$/, '');
@@ -112,6 +115,14 @@ export class HttpMessageForwarder implements MessageForwarder {
   recordChats = (chats: Partial<Chat>[]): void =>
     chats.forEach((c) => this.lidMap.record(c.lidJid || c.id, c.pnJid || c.id));
   recordLidMapping = (lid: string, jid: string): void => this.lidMap.record(lid, jid);
+  registerReminderMessageId = (messageId: string): void => {
+    if (!messageId) return;
+    this.knownReminderIds.add(messageId);
+    if (this.knownReminderIds.size > MAX_KNOWN_REMINDER_IDS) {
+      const oldest = this.knownReminderIds.values().next().value;
+      if (oldest !== undefined) this.knownReminderIds.delete(oldest);
+    }
+  };
 
   forward = async (messages: WAMessage[], source: MessageSource): Promise<number> => {
     for (const message of messages) learnLidFromMessage(message, this.lidMap);
@@ -152,8 +163,13 @@ export class HttpMessageForwarder implements MessageForwarder {
   private async lookupReminders(messages: ExtractedMessage[], source: MessageSource): Promise<Set<string> | null> {
     const fromMeIds = [...new Set(messages.filter((m) => m.fromMe).map((m) => m.id))];
     if (fromMeIds.length === 0) return new Set();
+    const known = new Set(fromMeIds.filter((id) => this.knownReminderIds.has(id)));
+    const remaining = fromMeIds.filter((id) => !known.has(id));
+    if (remaining.length === 0) return known;
     try {
-      return await this.options.reminderLookup.findReminderMessageIds(fromMeIds);
+      const stored = await this.options.reminderLookup.findReminderMessageIds(remaining);
+      for (const id of stored) known.add(id);
+      return known;
     } catch (err) {
       logger.error('Failed to look up reminder message ids', { source, count: messages.length, error: String(err) });
       return null;
