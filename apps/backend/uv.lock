@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = "==3.13.*"
 
 [[package]]
@@ -49,7 +49,7 @@ requires-dist = [
     { name = "openai", specifier = ">=3.65.0" },
     { name = "pgvector", specifier = ">=0.5.1" },
     { name = "phonenumbers", specifier = ">=9.0" },
-    { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
+    { name = "psycopg", extras = ["binary"], specifier = ">=3.3.9" },
     { name = "requests", specifier = ">=2.32" },
     { name = "whitenoise", specifier = ">=6.9" },
 ]
