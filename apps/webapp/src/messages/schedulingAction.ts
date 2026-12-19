@@ -55,6 +55,8 @@ export function actionHold(action: SuggestedReplyAction) {
   if (action.needs_patient) return 'Paciente não identificado.'
   if (action.type === 'book' && action.patient_id === null && !action.new_patient?.trim())
     return 'Informe o nome do paciente novo.'
+  // "Paciente novo" fills in the contact's name, which can be longer than the backend allows.
+  if ((action.new_patient?.length ?? 0) > 100) return 'Nome do paciente muito longo (máx. 100).'
   if (!isTimed(action)) return null
   if (!action.start) return 'Informe a data e o horário.'
   return durationError(action.duration)
@@ -66,9 +68,12 @@ export type ActionEdit = Partial<Pick<SchedulingActionRequest, 'start' | 'durati
 const sameTime = (a: string | null, b: string | null) =>
   a === b || (a !== null && b !== null && new Date(a).getTime() === new Date(b).getTime())
 
-// A new time or duration: the Draft text may still say the old one, so she reviews it before sending.
-export const isRetimed = (proposed: SuggestedReplyAction, action: SuggestedReplyAction) =>
+const isRetimed = (proposed: SuggestedReplyAction, action: SuggestedReplyAction) =>
   !sameTime(action.start, proposed.start) || action.duration !== proposed.duration
+
+// A new time, duration or Patient: the Draft text may still say the old one, so she reviews it before sending.
+export const isChanged = (p: SuggestedReplyAction, a: SuggestedReplyAction) =>
+  isRetimed(p, a) || a.patient_id !== p.patient_id || a.new_patient !== p.new_patient
 
 // The action with her edits on top. A new time or duration drops the clash (the server checks again on
 // send); picking a Patient settles needs_patient.

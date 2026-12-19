@@ -3,7 +3,7 @@ import { type FormEvent, useState } from 'react'
 import type { Conversation } from '../api/generated/model'
 import { type ActionUnknown, DraftAction, type DraftActionState, DraftActionUnknown } from './DraftAction'
 import { useSuggestionActions } from './queries'
-import { isRetimed } from './schedulingAction'
+import { isChanged } from './schedulingAction'
 import classes from './Messages.module.css'
 
 type SuggestionCardProps = {
@@ -122,7 +122,7 @@ function SuggestionStatus(
   if (suggestion?.status === 'ready') {
     const { id, draft_text: draft } = suggestion
     const canSend = !busy && Boolean(conversation.phone)
-    const retimed = p.action !== null && isRetimed(p.action.proposed, p.action.action)
+    const changed = p.action !== null && isChanged(p.action.proposed, p.action.action)
     return (
       <>
         <Text size="sm" fw={500}>
@@ -135,9 +135,9 @@ function SuggestionStatus(
         <Text size="sm" className={classes.suggestionText}>
           {draft}
         </Text>
-        {retimed && <span className={classes.muted}>O horário mudou. Revise o texto antes de enviar.</span>}
+        {changed && <span className={classes.muted}>A ação mudou. Revise o texto antes de enviar.</span>}
         <Group gap="xs">
-          {!retimed && (
+          {!changed && (
             <Button
               size="xs"
               variant="light"
@@ -149,7 +149,7 @@ function SuggestionStatus(
             </Button>
           )}
           <Button size="xs" variant="default" disabled={!canSend} onClick={() => p.onEdit(id, draft)}>
-            {retimed ? 'Revisar texto' : 'Editar'}
+            {changed ? 'Revisar texto' : 'Editar'}
           </Button>
           <Button size="xs" variant="default" aria-expanded={showHint} disabled={busy} onClick={p.onToggleHint}>
             Regerar

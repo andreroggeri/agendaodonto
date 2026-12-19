@@ -82,13 +82,15 @@ describe('actionHold', () => {
     )
     expect(actionHold(action({ patient_id: null, needs_patient: true }))).toBe('Paciente não identificado.')
     expect(actionHold(action({ patient_id: null, new_patient: ' ' }))).toBe('Informe o nome do paciente novo.')
+    expect(actionHold(action({ patient_id: null, new_patient: 'A'.repeat(101) }))).toMatch(/muito longo \(máx\. 100\)/)
+    expect(actionHold(action({ patient_id: null, new_patient: 'A'.repeat(100) }))).toBeNull()
     expect(actionHold(action({ start: null }))).toBe('Informe a data e o horário.')
     expect(actionHold(action({ duration: 4 }))).toBe('A duração vai de 5 a 480 minutos.')
     expect(actionHold(action({ type: 'cancel', start: null, duration: null }))).toBeNull()
   })
 })
 
-describe('editedAction', () => {
+describe('editing the action', () => {
   it('clears a clash once the time or duration changes, and brings it back when undone', () => {
     const blocked = action({ blocked_reason: 'Conflito: 15:00 já ocupado.' })
     expect(editedAction(blocked, { start: FRI }).blocked_reason).toBe('')
@@ -102,11 +104,9 @@ describe('editedAction', () => {
     expect(editedAction(unsure, { patient_id: 8 }).needs_patient).toBe(false)
     expect(actionHold(editedAction(unsure, { new_patient: '' }))).toBe('Informe o nome do paciente novo.')
   })
-})
 
-describe('patientOptions', () => {
-  const patient = (id: number, name: string) => ({ id, name }) as ConversationPatient
   it('offers the matches and a new Patient, unless there is nothing to pick', () => {
+    const patient = (id: number, name: string) => ({ id, name }) as ConversationPatient
     expect(patientOptions(action(), [patient(7, 'Ana'), patient(8, 'Bia')])).toEqual([
       { value: '7', label: 'Ana' },
       { value: '8', label: 'Bia' },
@@ -117,10 +117,8 @@ describe('patientOptions', () => {
     expect(patientOptions(action({ patient_id: null, new_patient: 'Ana' }), [])).toBeNull()
     expect(patientOptions(action({ type: 'move' }), [patient(7, 'Ana'), patient(8, 'Bia')])).toBeNull()
   })
-})
 
-describe('slotInputs and slotStart', () => {
-  it('round-trip a time through the inputs in São Paulo time', () => {
+  it('round-trips a time through the inputs in São Paulo time', () => {
     expect(slotInputs('2027-01-14T18:00:00Z')).toEqual({ date: '2027-01-14', time: '15:00' })
     expect(slotInputs(null)).toEqual({ date: '', time: '' })
     expect(slotStart('2027-01-14', '15:00')).toBe(THU)
