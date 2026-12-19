@@ -148,8 +148,16 @@ def test_photo_streams_private_bytes_and_never_logs_them(api, s3, matched, caplo
     assert response.content == PHOTO
     assert response["Content-Type"] == "image/jpeg"
     assert response["Cache-Control"] == "private, no-store"
+    assert response["X-Content-Type-Options"] == "nosniff"
     assert "invented card photo" not in caplog.text
     assert repr(PHOTO) not in caplog.text
+
+
+@pytest.mark.parametrize("content_type", ["text/html", "image/svg+xml", "application/octet-stream"])
+def test_photo_404_when_the_stored_object_is_not_a_raster_image(api, s3, matched, content_type):
+    s3.put_object(Bucket=BUCKET, Key=matched.photo_key, Body=b"<script>1</script>", ContentType=content_type)
+
+    assert api.get(f"/api/card-reads/{matched.id}/photo/").status_code == 404
 
 
 def test_photo_404_when_expired_or_missing_and_read_still_works(api, s3, matched):
