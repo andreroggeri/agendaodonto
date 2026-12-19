@@ -88,6 +88,16 @@ it('shows the pending read: photo, Patient, plan, grouped card number and birth 
   expect(screen.queryByText(/Imagem — ver no WhatsApp/)).not.toBeInTheDocument()
 })
 
+it('zooms the photo on click', async () => {
+  serveThread(PENDING)
+  await userEvent.click(await screen.findByRole('button', { name: 'Ampliar foto da carteirinha' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Foto da carteirinha' })
+  expect(within(dialog).getByRole('img', { name: 'Foto da carteirinha ampliada' })).toHaveAttribute(
+    'src',
+    '/api/card-reads/7/photo/',
+  )
+})
+
 it('says the photo expired and still saves', async () => {
   const { requests } = serveThread({ ...PENDING, photo_available: false })
   const card = await screen.findByRole('region', { name: 'Carteirinha detectada' })
