@@ -59,6 +59,7 @@ One line per item: name, what it does, link. Move items between sections as thei
 - **Insurance card capture**: read card data from a photo. Started: private card photo store in Garage with a 30-day cleanup. ([#208](https://github.com/andreroggeri/agendaodonto/issues/208), [#476](https://github.com/andreroggeri/agendaodonto/issues/476))
 - **Style corpus & Clinic FAQ settings**: pgvector style-example indexing, live Dentist-reply capture, `bootstrap_style_corpus` command, and editable Clinic FAQ / reply style settings. ([#410](https://github.com/andreroggeri/agendaodonto/issues/410))
 - **AI suggested replies**: draft WhatsApp replies in the Dentist's style, with automatic and on-demand generation, deterministic style checks, and send, edit, and dismiss outcomes tracked by the inbox API. ([#206](https://github.com/andreroggeri/agendaodonto/issues/206), [#411](https://github.com/andreroggeri/agendaodonto/issues/411))
+- **Patient birth date**: optional birth date on each Patient, not in the future; API and Patients screen. ([#474](https://github.com/andreroggeri/agendaodonto/issues/474))
 - **Suggested replies in `Mensagens`**: review, edit, send, regenerate or dismiss drafts and edit the Clinic FAQ and reply style in Settings. ([#412](https://github.com/andreroggeri/agendaodonto/issues/412))
 
 ## Planned
