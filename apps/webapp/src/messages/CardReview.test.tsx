@@ -30,7 +30,7 @@ const PENDING: CardRead = {
   id: 7,
   status: 'pending',
   match_kind: 'name',
-  patient: { id: 3, name: 'Caio Fictício Souza', birth_date: null },
+  patient: { id: 3, name: 'Caio Fictício Souza', birth_date: null, dental_plan: null, card_number: '' },
   candidates: [],
   beneficiary_name: 'CAIO FICTICIO SOUZA',
   sex_guess: 'M',
@@ -42,6 +42,9 @@ const PENDING: CardRead = {
   expiry: null,
   photo_available: true,
   save_blocked_reason: null,
+  auto_saved: false,
+  expired: false,
+  unreadable: [],
 }
 
 const imageWith = (card_read: CardRead): ChatMessage => ({
@@ -63,8 +66,8 @@ const TIE: CardRead = {
   match_kind: 'tie',
   patient: null,
   candidates: [
-    { id: 4, name: 'Davi Inventado Lima', birth_date: '2012-01-09' },
-    { id: 5, name: 'Davi Inventado Lima', birth_date: '1980-07-22' },
+    { id: 4, name: 'Davi Inventado Lima', birth_date: '2012-01-09', dental_plan: null, card_number: '' },
+    { id: 5, name: 'Davi Inventado Lima', birth_date: '1980-07-22', dental_plan: null, card_number: '' },
   ],
   beneficiary_name: 'DAVI INVENTADO LIMA',
   save_blocked_reason: 'Escolha o paciente.',

@@ -1,8 +1,12 @@
 """The Dentist's review of a pending card read: Salvar writes it to a Patient, Ignorar dismisses it.
 
 Salvar goes to the matched Patient, to a Patient she picks, or to a new Patient made from the card.
-Editing the read values comes later (#208).
+The Dentist may edit the Dental plan, card number and birth date first; edits are checked like the
+Patient form.
 """
+
+import re
+from typing import Any, cast
 
 from django.db import transaction
 from django.shortcuts import get_object_or_404
@@ -12,7 +16,6 @@ from patients.serializers import PatientSerializer
 
 from .models import CardRead
 
-OTHER_PLAN = "outra"
 SINGLE_MATCHES = (CardRead.MatchKind.CARD_NUMBER, CardRead.MatchKind.NAME)
 
 
@@ -51,22 +54,78 @@ def save_refusal(read: CardRead) -> ReviewRefused | None:
 
 
 def _plan_refusal(read: CardRead) -> ReviewRefused | None:
-    if read.plan_name == OTHER_PLAN or read.dental_plan_id is None:
+    """A plan read as "outra" has no Dental plan until the Dentist picks one (values.dental_plan_id)."""
+    if read.dental_plan_id is None:
         return ReviewRefused("unknown_plan", "Convênio não cadastrado.")
     return None
 
 
+def card_key(value: str) -> str:
+    """A card number without formatting: letters and digits only, any case."""
+    return re.sub(r"[\W_]", "", value).casefold()
+
+
+def matches_patient(read: CardRead, patient: Patient) -> bool:
+    """The Patient already has this read's Dental plan, card number and birth date, none of them empty.
+
+    An empty read value never counts as a match, so its warning still reaches the Dentist.
+    """
+    return (
+        read.dental_plan_id is not None
+        and bool(card_key(read.card_number))
+        and read.birth_date is not None
+        and patient.dental_plan_id == read.dental_plan_id
+        and card_key(patient.card_number) == card_key(read.card_number)
+        and patient.birth_date == read.birth_date
+    )
+
+
+EDITABLE = {"dental_plan_id": "dental_plan", "card_number": "card_number", "birth_date": "birth_date"}
+
+
+def _apply_edits(read: CardRead, values: dict[str, Any]) -> list[str]:
+    """Put the Dentist's edits on the read, checked like the Patient form. Returns the changed fields."""
+    data = {EDITABLE[key]: value for key, value in values.items() if key in EDITABLE}
+    serializer = PatientSerializer(data=data, partial=True)
+    if not serializer.is_valid():
+        raise ReviewRefused("invalid_values", _first_error(serializer.errors))
+    edited = cast(dict[str, Any], serializer.validated_data)
+    for field, value in edited.items():
+        setattr(read, field, value)
+    return list(edited)
+
+
+def _first_error(errors: Any) -> str:
+    field, messages = next(iter(errors.items()))
+    label = {
+        "name": "Nome",
+        "phone": "Telefone",
+        "birth_date": "Nascimento",
+        "dental_plan": "Convênio",
+        "card_number": "Carteirinha",
+    }.get(field, field)
+    return f"{label}: {messages[0]}"
+
+
 @transaction.atomic
-def save_to_patient(read_id: int, *, patient_id: int | None = None, new_patient_sex: str | None = None) -> CardRead:
+def save_to_patient(
+    read_id: int,
+    *,
+    patient_id: int | None = None,
+    new_patient_sex: str | None = None,
+    values: dict[str, Any] | None = None,
+) -> CardRead:
     """Write the read to a Patient and mark it saved.
 
     patient_id picks any existing Patient. new_patient_sex creates the Patient from the card and the
-    chat's phone. With neither, the matched Patient is used. An existing Patient gets the Dental plan,
-    card number and birth date; empty read values never overwrite, and the name and sex never change.
+    chat's phone. With neither, the matched Patient is used. values (dental_plan_id, card_number,
+    birth_date) replace what was read, and are kept on the read. An existing Patient gets the Dental
+    plan, card number and birth date; empty values never overwrite, and the name and sex never change.
     """
     read = get_object_or_404(CardRead.objects.select_for_update(), pk=read_id)
     if read.status != CardRead.Status.PENDING:
         raise _not_pending()
+    edited = _apply_edits(read, values) if values else []
     if (refusal := _plan_refusal(read)) is not None:
         raise refusal
     if new_patient_sex is None and patient_id is None:
@@ -86,7 +145,7 @@ def save_to_patient(read_id: int, *, patient_id: int | None = None, new_patient_
 
     read.patient = patient
     read.status = CardRead.Status.SAVED
-    read.save(update_fields=["patient", "status", "updated_at"])
+    read.save(update_fields=["patient", "status", *edited, "updated_at"])
     return read
 
 
@@ -114,9 +173,7 @@ def _create_patient(read: CardRead, sex: str) -> Patient:
     }
     serializer = PatientSerializer(data=data)
     if not serializer.is_valid():
-        field, messages = next(iter(serializer.errors.items()))
-        label = {"name": "Nome", "phone": "Telefone", "birth_date": "Nascimento"}.get(field, field)
-        raise ReviewRefused("invalid_patient", f"Não foi possível criar o paciente. {label}: {messages[0]}")
+        raise ReviewRefused("invalid_patient", f"Não foi possível criar o paciente. {_first_error(serializer.errors)}")
     return serializer.save()
 
 

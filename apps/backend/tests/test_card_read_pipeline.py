@@ -7,7 +7,7 @@ RapidOCR runs for real on a made-up card image.
 import json
 import logging
 from collections.abc import Callable
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import boto3
 import httpx2
@@ -47,6 +47,7 @@ CARD_ANSWER = {
 
 
 CARD_PNG = _synthetic_card()
+Status = CardRead.Status
 
 
 @pytest.fixture
@@ -298,3 +299,52 @@ def test_cleanup_clears_photo_keys_past_retention():
         "OLD": "",
         "RECENT": f"card-photos/{recent.id}",
     }
+
+
+@pytest.mark.parametrize(
+    ("patient_values", "auto_saved"),
+    [
+        ({"card_number": "0123 4567-8901", "birth_date": date(1990, 2, 1)}, True),
+        ({"card_number": "012345678900", "birth_date": date(1990, 2, 1)}, False),
+        ({"card_number": "012345678901", "birth_date": date(1991, 2, 1)}, False),
+        ({"card_number": "012345678901", "birth_date": date(1990, 2, 1), "dental_plan": None}, False),
+    ],
+)
+def test_read_already_on_the_patient_is_saved_as_ja_cadastrado(ai, messaging, eager_celery, patient_values, auto_saved):
+    plan = DentalPlan.objects.create(name="Plano Teste")
+    values = {"name": "Maria Exemplo", "phone": PHONE, "sex": "F", "dental_plan": plan, **patient_values}
+    patient = Patient.objects.create(**values)
+
+    status = _run(_image())
+
+    read = CardRead.objects.get()
+    assert (status, read.status, read.auto_saved) == (
+        (Status.SAVED, Status.SAVED, True) if auto_saved else (Status.PENDING, Status.PENDING, False)
+    )
+    assert read.patient == patient
+    patient.refresh_from_db()
+    assert patient.card_number == values["card_number"]  # never rewritten
+
+
+def test_read_matching_one_of_a_tie_is_left_for_review(ai, messaging, eager_celery):
+    plan = DentalPlan.objects.create(name="Plano Teste")
+    for name in ("Maria Exemplo", "Maria Clara Exemplo"):
+        Patient.objects.create(
+            name=name, phone=PHONE, sex="F", dental_plan=plan, card_number="012345678901", birth_date=date(1990, 2, 1)
+        )
+
+    assert _run(_image()) == CardRead.Status.PENDING
+    read = CardRead.objects.get()
+    assert (read.match_kind, read.auto_saved) == ("tie", False)
+
+
+def test_empty_card_number_and_birth_date_are_never_ja_cadastrado(ai, messaging, eager_celery):
+    _, reply = ai
+    reply({"card_number": "", "birth_date": ""})
+    plan = DentalPlan.objects.create(name="Plano Teste")
+    patient = Patient.objects.create(name="Maria Exemplo", phone=PHONE, sex="F", dental_plan=plan)
+
+    assert _run(_image()) == CardRead.Status.PENDING
+
+    read = CardRead.objects.get()
+    assert (read.patient, read.card_number, read.birth_date, read.auto_saved) == (patient, "", None, False)
