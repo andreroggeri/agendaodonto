@@ -80,7 +80,9 @@ def ai(settings, monkeypatch, s3):
     state: dict[str, Callable[[], httpx2.Response]] = {}
 
     def handler(request: httpx2.Request) -> httpx2.Response:
-        calls.append({"body": json.loads(request.content), "stored": _stored_keys(s3)})
+        calls.append(
+            {"body": json.loads(request.content), "stored": _stored_keys(s3), "priority": request.headers["X-Priority"]}
+        )
         return state["respond"]()
 
     real_client = openai.OpenAI
@@ -249,6 +251,27 @@ def test_busy_ai_retries_then_fails_keeping_the_photo_and_a_retry_reuses_it(ai, 
     read.refresh_from_db()
     assert (read.status, read.match_kind, read.error, read.attempts) == ("pending", "new", "", 2)
     assert len(messaging.calls) == 1
+
+
+@pytest.mark.parametrize(("ai_status", "ends"), [(200, "pending"), (503, "failed")])
+def test_tentar_novamente_runs_the_read_at_high_priority_and_leaves_the_reading_state(
+    api, ai, messaging, eager_celery, s3, django_capture_on_commit_callbacks, ai_status, ends
+):
+    calls, reply = ai
+    message = _image()
+    failed = CardRead.objects.create(message=message, status=Status.FAILED, photo_key=f"card-photos/{message.id}")
+    s3.put_object(Bucket=BUCKET, Key=failed.photo_key, Body=CARD_PNG, ContentType="image/png")
+    reply(status=ai_status)
+
+    with django_capture_on_commit_callbacks(execute=True):
+        assert api.post(f"/api/card-reads/{failed.id}/retry/", {}).status_code == 202
+
+    failed.refresh_from_db()
+    assert (failed.status, failed.retrying) == (ends, False)
+    assert [call["priority"] for call in calls] == ["high"]  # one attempt, no backoff
+    assert len(messaging.calls) == 0  # the stored photo, not a new download
+    awaiting = api.get("/api/conversations/summary/").json()["awaiting_reply_count"]
+    assert awaiting == (1 if ends == "pending" else 0)
 
 
 def test_messaging_down_fails_without_photo_and_not_a_live_image_stops(ai, eager_celery, s3):
