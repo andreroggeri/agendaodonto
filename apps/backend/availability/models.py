@@ -33,7 +33,10 @@ class WorkingHours(models.Model):
 
 
 class TimeOff(models.Model):
-    """A time off ("ausência"): the clinic is closed on these dates, or only between the given times."""
+    """A time off ("ausência"): one continuous block from start_time on start_date to end_time on end_date.
+
+    No time means the whole day.
+    """
 
     start_date = models.DateField()
     end_date = models.DateField()
