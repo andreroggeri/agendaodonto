@@ -141,6 +141,7 @@ function PatientFields({ state, conversation, busy }: DraftActionProps) {
           <TextInput
             size="xs"
             label="Nome do paciente novo"
+            maxLength={100}
             value={action.new_patient ?? ''}
             disabled={busy}
             onChange={(e) => state.edit({ new_patient: e.currentTarget.value })}
@@ -158,24 +159,38 @@ function PatientFields({ state, conversation, busy }: DraftActionProps) {
   )
 }
 
-// None when off. A removed one still shows once it ran: another tab may have run it.
-const shownProposal = (enabled: boolean, action: SuggestedReplyAction | null | undefined, removed: boolean) =>
-  enabled && action && (!removed || actionRan(action)) ? action : null
+// The Draft has an action but the AI scheduling flag isn't known yet, so Enviar waits.
+export type ActionUnknown = { failed: boolean; retry: () => void }
+
+export function DraftActionUnknown({ unknown: p }: { unknown: ActionUnknown | null }) {
+  if (!p) return null
+  if (!p.failed) return <output className={classes.muted}>Carregando opções de agendamento…</output>
+  return (
+    <Group gap="xs">
+      <p className={classes.error}>Não foi possível carregar as opções de agendamento.</p>
+      <Button size="xs" variant="subtle" onClick={p.retry}>
+        Tentar de novo
+      </Button>
+    </Group>
+  )
+}
 
 // The active Draft's action as shown and as sent. Removal and edits are kept per Draft, so a new Draft
 // shows its own.
 export function useDraftAction(active: SuggestedReply | null) {
-  const aiScheduling = useAiScheduling()
+  const flag = useAiScheduling()
+  const aiScheduling = flag.enabled
   const [removedFor, setRemovedFor] = useState<number>()
   const [edits, setEdits] = useState<{ id?: number; edit: ActionEdit }>({ edit: {} })
   const id = active?.id
   const removed = id !== undefined && removedFor === id
   const edit = id !== undefined && edits.id === id ? edits.edit : {}
-  const proposed = shownProposal(aiScheduling, active?.action, removed)
-  const ran = proposed !== null && actionRan(proposed)
-  const action = proposed && (ran ? proposed : editedAction(proposed, edit))
-  const held = action !== null && !ran && actionHold(action) !== null
-  const body = actionSendBody(aiScheduling, active?.action, removed, edit)
+  const proposed = aiScheduling && !removed ? (active?.action ?? null) : null
+  const action = proposed && editedAction(proposed, edit)
+  // Until the flag is known, a Draft with an action waits: sent without it, the backend refuses.
+  const unknown = aiScheduling === undefined && Boolean(active?.action)
+  const held = unknown || (action !== null && actionHold(action) !== null)
+  const body = actionSendBody(aiScheduling === true, active?.action, removed, edit)
   const shown: DraftActionState | null =
     proposed && action
       ? {
@@ -187,6 +202,7 @@ export function useDraftAction(active: SuggestedReply | null) {
       : null
   return {
     shown,
+    unknown: unknown ? ({ failed: flag.failed, retry: flag.retry } satisfies ActionUnknown) : null,
     held,
     body,
     // A send from the composer carries the action only when it edits the active Draft.

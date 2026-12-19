@@ -418,7 +418,8 @@ function ReplyComposer({ conversation, composerSlot }: { conversation: Conversat
         <SuggestionCard
           conversation={conversation}
           sending={sending}
-          action={shownAction}
+          action={draftAction.shown}
+          actionUnknown={draftAction.unknown}
           actionHeld={draftAction.held}
           sendError={cardErrors.sendError}
           actionError={cardErrors.actionError}
