@@ -230,10 +230,15 @@ class TestOfferTimes:
         assert (accepted.action_outcome, accepted.action_appointment) == (Outcome.ACCEPTED, None)
         assert (edited.action_outcome, edited.action_final) == (Outcome.EDITED, final)
 
-    @pytest.mark.parametrize(("times", "flagged"), [([iso(9), iso(16)], True), ([iso(15)], False)])
-    def test_a_taken_time_is_sent_but_flagged(self, consulta, times, flagged):
+    @pytest.mark.parametrize(
+        ("times", "stored", "flagged"),
+        [([iso(9), iso(16)], False, True), ([iso(15)], False, False), ([iso(15)], True, False)],
+        ids=["taken", "free", "free now: generation-time flag cleared"],
+    )
+    def test_a_taken_time_is_sent_but_flagged(self, consulta, times, stored, flagged):
         proposed = action("offer_times", offered_times=times)
         reply = suggestion(proposed)
+        SuggestedReply.objects.filter(pk=reply.pk).update(action_times_unverified=stored)
         assert execute_action(reply, proposed) is None
         reply.refresh_from_db()
         assert (reply.action_outcome, reply.action_times_unverified) == (Outcome.ACCEPTED, flagged)
@@ -246,6 +251,7 @@ class TestRetry:
     def done(self, maria, consulta):
         return {
             "book": action("book", patient_id=maria.pk, start=iso(15)),
+            "book 60": action("book", patient_id=maria.pk, start=iso(15), duration=60),
             "move": action("move", appointment_id=consulta.pk, start=iso(16), duration=60),
             "offer_times": action("offer_times", offered_times=[iso(15)]),
         }
@@ -271,6 +277,7 @@ class TestRetry:
         [
             ("book", lambda a: {**a, "start": iso(16)}, "de Maria Souza em 04/01 às 15:00. Para mudar, use a Agenda"),
             ("book", lambda a: None, None),
+            ("book 60", lambda a: {**a, "duration": None}, "Para mudar"),  # null parses as the default 30
             ("book", lambda a: {**a, "patient_id": float(a["patient_id"])}, None),
             ("move", lambda a: {**a, "appointment_id": float(a["appointment_id"])}, None),
             ("offer_times", lambda a: {**a, "offered_times": 5}, "outra ação"),
