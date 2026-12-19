@@ -686,6 +686,78 @@ export function useApiCardReadsPhoto<TData = Awaited<ReturnType<typeof apiCardRe
 
 
 
+export const getApiCardReadsRetryUrl = (id: number,) => {
+
+
+
+
+  return `/api/card-reads/${id}/retry/`
+}
+
+/**
+ * Dentist-authenticated review of Insurance card reads. Reads are listed in the Mensagens thread.
+ */
+export const apiCardReadsRetry = async (id: number, options?: Parameters<typeof apiFetch>[1]): Promise<CardRead> => {
+
+  return apiFetch<CardRead>(getApiCardReadsRetryUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getApiCardReadsRetryMutationKey = () => ['apiCardReadsRetry'] as const;
+
+export const getApiCardReadsRetryMutationOptions = <TError = ErrorType<CardReviewError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiCardReadsRetry>>, TError,ApiCardReadsRetryMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof apiCardReadsRetry>>, TError,ApiCardReadsRetryMutationVariables, TContext> => {
+
+const mutationKey = getApiCardReadsRetryMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof apiCardReadsRetry>>, ApiCardReadsRetryMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  apiCardReadsRetry(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApiCardReadsRetryMutationResult = NonNullable<Awaited<ReturnType<typeof apiCardReadsRetry>>>
+
+    export type ApiCardReadsRetryMutationError = ErrorType<CardReviewError>
+    export type ApiCardReadsRetryMutationVariables = {id: number}
+
+    /** Dentist-authenticated review of Insurance card reads. Reads are listed in the Mensagens thread. */
+export const useApiCardReadsRetry = <TError = ErrorType<CardReviewError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiCardReadsRetry>>, TError,ApiCardReadsRetryMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof apiCardReadsRetry>>,
+        TError,
+        ApiCardReadsRetryMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApiCardReadsRetryMutationOptions(options), queryClient);
+    }
+
 export const getApiCardReadsSaveUrl = (id: number,) => {
 
 

@@ -39,7 +39,7 @@ class ConversationFilter(django_filters.FilterSet):
     def filter_inbox(self, queryset: QuerySet[Conversation], name: str, value: str) -> QuerySet[Conversation]:
         criteria = {
             InboxFilter.MUTED: {"muted": True},
-            InboxFilter.AWAITING_REPLY: {"muted": False, "awaiting_reply": True},
+            InboxFilter.AWAITING_REPLY: {"needs_reply": True},  # aliased by queries.with_needs_reply
         }
         return queryset.filter(**criteria.get(value, {"muted": False}))
 

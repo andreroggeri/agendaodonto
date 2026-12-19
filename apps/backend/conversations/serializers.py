@@ -126,7 +126,9 @@ class ConversationSerializer(serializers.Serializer):
     phone = serializers.CharField(read_only=True)
     push_name = serializers.CharField(read_only=True)
     muted = serializers.BooleanField(read_only=True)
-    awaiting_reply = serializers.BooleanField(read_only=True)
+    awaiting_reply = serializers.BooleanField(
+        read_only=True, help_text="Awaiting the Dentist's reply, or holding a card read to Salvar or Ignorar."
+    )
     last_message_at = serializers.DateTimeField(allow_null=True, read_only=True)
     last_message = ConversationLastMessageSerializer(allow_null=True, read_only=True)
     patients = ConversationPatientSerializer(many=True, read_only=True)

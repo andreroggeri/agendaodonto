@@ -29,7 +29,7 @@ from .models import (
     Conversation,
     SuggestedReply,
 )
-from .queries import enrich_conversations
+from .queries import enrich_conversations, with_needs_reply
 from .scheduling_execute import ActionError, execute_action
 from .services import ReplyError, ReplyNoWhatsAppError, send_reply
 from .style_lint import normalized_edit_distance
@@ -203,7 +203,9 @@ class InternalMessageIngestView(InternalAPIView):
 class ConversationViewSet(viewsets.GenericViewSet):
     """Dentist-authenticated inbox endpoints for 1:1 WhatsApp conversations."""
 
-    queryset = Conversation.objects.order_by("-awaiting_reply", F("last_message_at").desc(nulls_last=True), "-id")
+    queryset = with_needs_reply(Conversation.objects.all()).order_by(
+        "-needs_reply", F("last_message_at").desc(nulls_last=True), "-id"
+    )
     serializer_class = s.ConversationSerializer
     filterset_class = ConversationFilter
     pagination_class = None
@@ -240,7 +242,8 @@ class ConversationViewSet(viewsets.GenericViewSet):
     @extend_schema(operation_id="api_conversations_summary", responses=s.ConversationSummarySerializer)
     @action(detail=False, methods=["get"], url_path="summary")
     def summary(self, request: Request) -> Response:
-        return Response({"awaiting_reply_count": Conversation.objects.filter(muted=False, awaiting_reply=True).count()})
+        count = with_needs_reply(Conversation.objects.all()).filter(needs_reply=True).count()
+        return Response({"awaiting_reply_count": count})
 
     @extend_schema(operation_id="api_conversations_messages_list", responses=s.ChatMessageSerializer(many=True))
     @action(detail=True, methods=["get"], url_path="messages", filter_backends=[])

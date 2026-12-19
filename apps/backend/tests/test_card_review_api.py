@@ -8,11 +8,13 @@ from datetime import UTC, date, datetime, timedelta
 
 import boto3
 import pytest
+from celery.exceptions import OperationalError
 from django.db import DatabaseError, connection
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from moto import mock_aws
 
+from cards import tasks as card_tasks
 from cards.models import CardRead
 from conversations.models import IMAGE_MESSAGE_TYPE, ChatMessage, Conversation
 from dental_plans.models import DentalPlan
@@ -137,6 +139,8 @@ def test_thread_returns_card_read_per_image_without_extra_queries(api, conversat
         "auto_saved": False,
         "expired": False,
         "unreadable": ["beneficiary_name"],
+        "retrying": False,
+        "retry_available": False,
     }
     tie = messages["IMG2"]["card_read"]
     assert (tie["patient"], tie["photo_available"]) == (None, False)
@@ -543,3 +547,147 @@ def test_expired_card_can_still_be_saved(api, matched, patient, plan):
     assert (response.status_code, response.json()["status"], response.json()["expired"]) == (200, "saved", True)
     patient.refresh_from_db()
     assert (patient.dental_plan, patient.card_number) == (plan, "987654321")
+
+
+@pytest.fixture
+def ai_on(settings, s3):
+    settings.AI_BASE_URL, settings.AI_MODEL, settings.AI_MODEL_VISION = "http://ai.test/v1", "m", "vl"
+
+
+@pytest.fixture
+def failed(conversation, s3):
+    read = make_read(conversation, status=Status.FAILED, error="AIUnavailableError", attempts=1)
+    read.photo_key = f"card-photos/{read.message_id}"
+    read.save()
+    s3.put_object(Bucket=BUCKET, Key=read.photo_key, Body=PHOTO, ContentType="image/jpeg")
+    return read
+
+
+@pytest.fixture
+def queued(monkeypatch):
+    calls: list[tuple[int, str]] = []
+    monkeypatch.setattr(card_tasks.read_insurance_card, "delay", lambda *args: calls.append(args))
+    return calls
+
+
+def _thread_read(api, conversation):
+    return api.get(f"/api/conversations/{conversation.id}/messages/").json()[0]["card_read"]
+
+
+def test_retry_queues_a_failed_read_at_high_priority_once(
+    api, ai_on, conversation, failed, queued, django_capture_on_commit_callbacks
+):
+    before = _thread_read(api, conversation)
+    assert (before["retry_available"], before["retrying"]) == (True, False)
+    url = f"/api/card-reads/{failed.id}/retry/"
+
+    with django_capture_on_commit_callbacks(execute=True):
+        response = api.post(url, {})
+        again = api.post(url, {})  # a double tap queues nothing more
+
+    assert (response.status_code, again.status_code) == (202, 202)
+    assert (response.json()["status"], response.json()["retrying"], response.json()["retry_available"]) == (
+        "failed",
+        True,
+        False,
+    )
+    assert queued == [(failed.message_id, "high")]
+
+
+def test_retry_run_that_is_skipped_or_cannot_be_queued_shows_the_failure_again(
+    api, ai_on, settings, conversation, failed, monkeypatch, django_capture_on_commit_callbacks
+):
+    def broker_down(*_args):
+        raise OperationalError("broker down")
+
+    monkeypatch.setattr(card_tasks.read_insurance_card, "delay", broker_down)
+    with django_capture_on_commit_callbacks(execute=True):
+        assert api.post(f"/api/card-reads/{failed.id}/retry/", {}).status_code == 202
+    assert _thread_read(api, conversation)["retry_available"] is True
+
+    CardRead.objects.filter(pk=failed.pk).update(retrying=True)
+    settings.AI_BASE_URL = ""  # AI switched off before the queued run starts
+    assert card_tasks.read_insurance_card.apply(args=(failed.message_id, "high")).get() == "skipped"
+    failed.refresh_from_db()
+    assert (failed.status, failed.retrying) == (Status.FAILED, False)
+
+
+def test_a_lost_retry_run_can_be_retried_again(api, ai_on, conversation, failed, queued):
+    # The worker restarted mid-run, so nothing cleared the flag.
+    queued_a_while_ago = timezone.now() - timedelta(minutes=29)
+    CardRead.objects.filter(pk=failed.pk).update(retrying=True, updated_at=queued_a_while_ago)
+    assert _thread_read(api, conversation)["retrying"] is True  # still waiting behind a backlog
+    stale = timezone.now() - timedelta(minutes=31)
+    CardRead.objects.filter(pk=failed.pk).update(retrying=True, updated_at=stale)
+    read = _thread_read(api, conversation)
+    assert (read["retrying"], read["retry_available"]) == (False, True)
+
+    response = api.post(f"/api/card-reads/{failed.id}/retry/", {})
+
+    assert (response.status_code, response.json()["retrying"]) == (202, True)
+
+
+@pytest.mark.parametrize(
+    ("change", "status_code", "code"),
+    [
+        ({"status": Status.PENDING}, 409, "not_failed"),
+        ({"photo_key": ""}, 400, "photo_expired"),
+        ({"photo_key": "card-photos/gone"}, 400, "photo_expired"),
+    ],
+)
+def test_retry_refused_when_not_failed_or_photo_expired(api, ai_on, failed, queued, change, status_code, code):
+    CardRead.objects.filter(pk=failed.pk).update(**change)
+
+    response = api.post(f"/api/card-reads/{failed.id}/retry/", {})
+
+    assert (response.status_code, response.json()["code"]) == (status_code, code)
+    assert response.json()["detail"]
+    assert queued == []
+
+
+def test_retry_refused_in_a_muted_chat(api, ai_on, conversation, failed, queued):
+    Conversation.objects.filter(pk=conversation.pk).update(muted=True)
+    assert api.post(f"/api/card-reads/{failed.id}/retry/", {}).json()["code"] == "muted"
+    assert queued == []
+
+
+def test_ai_off_hides_retry_and_refuses_it_without_errors(api, conversation, failed, queued, settings):
+    settings.AI_BASE_URL = ""
+
+    read = _thread_read(api, conversation)
+    response = api.post(f"/api/card-reads/{failed.id}/retry/", {})
+
+    assert (read["status"], read["retry_available"]) == ("failed", False)
+    assert (response.status_code, response.json()["code"]) == (400, "card_reading_off")
+    assert queued == []
+
+
+def test_retry_needs_auth(client, failed):
+    assert client.post(f"/api/card-reads/{failed.id}/retry/").status_code == 401
+
+
+def _awaiting(api):
+    count = api.get("/api/conversations/summary/").json()["awaiting_reply_count"]
+    listed = api.get("/api/conversations/?filter=awaiting_reply").json()
+    return count, [(c["id"], c["awaiting_reply"]) for c in listed]
+
+
+@pytest.mark.parametrize("review", ["save", "ignore"])
+def test_pending_card_read_keeps_the_chat_awaiting_reply_until_reviewed(api, conversation, matched, review):
+    assert conversation.awaiting_reply is False
+    assert _awaiting(api) == (1, [(conversation.id, True)])
+    assert api.get("/api/conversations/").json()[0]["awaiting_reply"] is True
+
+    assert api.post(f"/api/card-reads/{matched.id}/{review}/", {}).status_code == 200
+
+    assert _awaiting(api) == (0, [])
+
+
+def test_auto_saved_failed_and_muted_card_reads_do_not_count(api, conversation, plan):
+    make_read(conversation, "IMG_AUTO", status=Status.SAVED, auto_saved=True, dental_plan=plan)
+    make_read(conversation, "IMG_FAILED", status=Status.FAILED)
+    muted = Conversation.objects.create(remote_jid="5511911112222@s.whatsapp.net", phone="+5511911112222", muted=True)
+    make_read(muted, "IMG_MUTED", dental_plan=plan)
+
+    assert _awaiting(api) == (0, [])
+    assert api.get(f"/api/conversations/{muted.id}/").json()["awaiting_reply"] is False
