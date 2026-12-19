@@ -244,6 +244,14 @@ describe.each(['laptop', 'phone'] as const)('card review (%s)', (kind) => {
     await waitFor(() => expect(savedBodies).toEqual([{ new_patient: { sex: 'M' } }]))
   })
 
+  it('tie: an unknown plan still blocks Salvar after a pick', async () => {
+    serveThread({ ...TIE, plan_name: 'outra', dental_plan: null, save_blocked_reason: 'Convênio não cadastrado.' })
+    const card = await screen.findByRole('region', { name: 'Carteirinha detectada' })
+    await choosePatient(card, 'Davi Inventado Lima · 09/01/2012')
+    expect(within(card).getByText('Convênio não cadastrado.')).toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: 'Salvar' })).toBeDisabled()
+  })
+
   it('new Patient: an unknown plan is said before asking for the sex', async () => {
     serveThread({ ...NEW_PATIENT, sex_guess: '', plan_name: 'outra', dental_plan: null })
     const card = await screen.findByRole('region', { name: 'Carteirinha detectada' })
