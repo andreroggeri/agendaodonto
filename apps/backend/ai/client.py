@@ -190,7 +190,10 @@ def _extract_result(
     return AICompletionResult(content, actual_model, pt, ct, latency_ms)
 
 
-def _reasoning_options() -> dict[str, int] | None:
+def _reasoning_options(thinking: bool) -> dict[str, object] | None:
+    if not thinking:
+        # llama.cpp passes these to the chat template; Qwen templates skip the reasoning block.
+        return {"chat_template_kwargs": {"enable_thinking": False}}
     budget = settings.AI_THINKING_BUDGET_TOKENS
     return {"thinking_budget_tokens": budget} if budget else None
 
@@ -204,6 +207,7 @@ def chat_completion(
     temperature: float | None = None,
     max_tokens: int | None = None,
     timeout: openai.Timeout | None = None,
+    thinking: bool = True,
 ) -> AICompletionResult:
     """Run a non-streaming chat completion against the configured internal AI service."""
     model = resolve_model(slot)
@@ -219,7 +223,7 @@ def chat_completion(
                 max_tokens=max_tokens if max_tokens is not None else openai.omit,
                 stream=False,
                 extra_headers={"X-Priority": priority.value},
-                extra_body=_reasoning_options(),
+                extra_body=_reasoning_options(thinking),
                 timeout=effective_timeout,
             )
     except openai.OpenAIError as exc:

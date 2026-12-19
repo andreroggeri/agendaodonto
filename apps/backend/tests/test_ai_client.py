@@ -257,3 +257,10 @@ def test_thinking_budget_is_sent_only_when_configured(ai_configured, monkeypatch
     _, create = _patch_openai(monkeypatch, return_value=_fake_completion())
     ai_client.chat_completion(slot=ModelSlot.REPLIES, messages=MSG, priority=AIPriority.HIGH)
     assert create.call_args.kwargs["extra_body"] == expected
+
+
+def test_thinking_off_disables_the_reasoning_block(ai_configured, monkeypatch, settings):
+    settings.AI_THINKING_BUDGET_TOKENS = 256
+    _, create = _patch_openai(monkeypatch, return_value=_fake_completion())
+    ai_client.chat_completion(slot=ModelSlot.VISION, messages=MSG, priority=AIPriority.LOW, thinking=False)
+    assert create.call_args.kwargs["extra_body"] == {"chat_template_kwargs": {"enable_thinking": False}}

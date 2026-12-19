@@ -16,6 +16,8 @@ dependencies = [
     "phonenumbers>=9.0",
     "openai>=3.65.0",
     "pgvector>=0.5.1",
+    "rapidocr>=3.10.1",
+    "onnxruntime>=1.32.0",
     "boto3>=1.45.5",
     "botocore>=1.45.5",
 ]
@@ -59,7 +61,7 @@ testpaths = ["tests"]
 filterwarnings = ["ignore:No directory at:UserWarning"]
 
 [tool.deptry.per_rule_ignores]
-DEP002 = ["django-cors-headers", "whitenoise", "gunicorn"]
+DEP002 = ["django-cors-headers", "whitenoise", "gunicorn", "onnxruntime"]  # onnxruntime: RapidOCR's engine
 
 [tool.ruff]
 line-length = 120                     # matches the existing code
