@@ -16,6 +16,7 @@ from ai import client as ai_client
 from ai.client import AIError, AIPriority, AIUnavailableError
 from ai.tasks import AI_TASK_MAX_RETRIES, require_live_source, run_ai_task
 from conversations.models import IMAGE_MESSAGE_TYPE, ChatMessage
+from conversations.tasks import on_card_read_finished
 from core.messaging import MessagingError, MessagingUnavailable, fetch_image
 from dental_plans.models import DentalPlan
 
@@ -81,7 +82,10 @@ def read_insurance_card(
         return _finish_failed(message, photo.key, type(cause).__name__)
 
     max_retries = 0 if priority == AIPriority.HIGH else AI_TASK_MAX_RETRIES
-    return run_ai_task(self, work, max_retries=max_retries, on_exhausted=on_exhausted)
+    result = run_ai_task(self, work, max_retries=max_retries, on_exhausted=on_exhausted)
+    if result == CardRead.Status.PENDING:
+        on_card_read_finished(message.id)  # The photo is a card: draft a reply that knows it arrived.
+    return result
 
 
 def _read(message: ChatMessage, photo: _Photo, priority: AIPriority, *, had_row: bool) -> str:

@@ -9,6 +9,7 @@ import json
 import logging
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from unittest.mock import MagicMock
 
 import boto3
 import httpx2
@@ -23,7 +24,8 @@ from ai.tasks import AI_TASK_MAX_RETRIES
 from cards import tasks as card_tasks
 from cards.models import CardRead
 from config.celery import app as celery_app
-from conversations.models import IMAGE_MESSAGE_TYPE, ChatMessage, Conversation
+from conversations import tasks as conversation_tasks
+from conversations.models import IMAGE_MESSAGE_TYPE, ChatMessage, Conversation, SuggestedReply
 from dental_plans.models import DentalPlan
 from patients.models import Patient
 
@@ -301,3 +303,30 @@ def test_cleanup_clears_photo_keys_past_retention():
         "OLD": "",
         "RECENT": f"card-photos/{recent.id}",
     }
+
+
+def test_a_card_on_the_latest_message_queues_a_draft_and_other_images_do_not(
+    ai, messaging, eager_celery, monkeypatch, django_capture_on_commit_callbacks
+):
+    queued = MagicMock()
+    monkeypatch.setattr(conversation_tasks.generate_suggested_reply, "apply_async", queued)
+    _, reply = ai
+    start = datetime(2026, 12, 6, 12, 0, tzinfo=UTC)
+
+    reply({"is_card": False})
+    with django_capture_on_commit_callbacks(execute=True):
+        assert _run(_image("PHOTO", timestamp=start)) == "not_a_card"
+    assert not SuggestedReply.objects.exists()
+
+    reply()
+    card = _image("CARD", timestamp=start + timedelta(minutes=1))
+    with django_capture_on_commit_callbacks(execute=True):
+        assert _run(card) == CardRead.Status.PENDING
+    suggestion = SuggestedReply.objects.get()
+    assert (suggestion.trigger_message, suggestion.status) == (card, SuggestedReply.Status.PENDING)
+    queued.assert_called_once_with(args=(suggestion.id, "low"), countdown=25, retry=False)
+
+    # A card read that finishes after a newer message arrived does not draft.
+    with django_capture_on_commit_callbacks(execute=True):
+        assert _run(_image("OLDER_CARD", timestamp=start - timedelta(minutes=1))) == CardRead.Status.PENDING
+    assert SuggestedReply.objects.count() == 1
