@@ -5,6 +5,7 @@ import {
   getApiConversationsRetrieveQueryKey,
   getApiConversationsSummaryQueryKey,
   useApiCardReadsIgnore,
+  useApiCardReadsRetry,
   useApiCardReadsSave,
   useApiConversationsList,
   useApiConversationsMessagesCreate,
@@ -117,7 +118,8 @@ export function useRetryTranscription() {
   })
 }
 
-// Salvar and Ignorar write the answer into the thread at once, then refetch: the Patient's plan may have changed too.
+// Salvar, Ignorar and Tentar novamente write the answer into the thread at once, then refetch: the Patient's plan
+// may have changed, and a pending read counts as awaiting reply, so the badge and the list change too.
 export function useCardReview(conversationId: number) {
   const qc = useQueryClient()
   const messagesKey = getApiConversationsMessagesListQueryKey(conversationId)
@@ -126,6 +128,7 @@ export function useCardReview(conversationId: number) {
       qc.invalidateQueries({ queryKey: messagesKey }),
       qc.invalidateQueries({ queryKey: getApiConversationsRetrieveQueryKey(conversationId) }),
       qc.invalidateQueries({ queryKey: getApiConversationsListQueryKey() }),
+      qc.invalidateQueries({ queryKey: getApiConversationsSummaryQueryKey() }),
     ])
   const options = {
     mutation: {
@@ -140,5 +143,9 @@ export function useCardReview(conversationId: number) {
       },
     },
   }
-  return { save: useApiCardReadsSave(options), ignore: useApiCardReadsIgnore(options) }
+  return {
+    save: useApiCardReadsSave(options),
+    ignore: useApiCardReadsIgnore(options),
+    retry: useApiCardReadsRetry(options),
+  }
 }
