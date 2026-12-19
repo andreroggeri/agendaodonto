@@ -1,7 +1,7 @@
 import { Button, Select, Stack, TextInput } from '@mantine/core'
 import { Plus } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { ApiError } from '../api/fetcher'
+import { parseApiErrors } from '../api/form-errors'
 import { useApiDentalPlansCreate, useApiDentalPlansList } from '../api/generated/endpoints'
 import type { CardRead, CardReadPatient, CardValuesRequest, DentalPlan } from '../api/generated/model'
 import { useRefreshDentalPlans } from '../dental-plans/queries'
@@ -178,8 +178,8 @@ function ValueRow({ label, shown, input, change: diff, hint }: RowProps) {
 
 function createError(error: unknown) {
   if (!error) return undefined
-  const name = error instanceof ApiError ? (error.data as { name?: string[] } | undefined)?.name?.[0] : undefined
-  return name ?? 'Não foi possível criar o convênio.'
+  const { fieldErrors, formError } = parseApiErrors(error, ['name'])
+  return fieldErrors.name ?? formError
 }
 
 type PlanInputProps = {
