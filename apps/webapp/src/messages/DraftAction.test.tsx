@@ -233,6 +233,32 @@ describe('Draft scheduling action', () => {
     )
   })
 
+  it('pre-selects the proposed Patient and switches to a new one named after the contact', async () => {
+    const received = serveDraft(book, true, [patient(7, 'Ana Exemplo'), patient(8, 'Bia Exemplo')])
+    const card = await findCard()
+    const picker = await card.findByRole('combobox', { name: 'Paciente' })
+    expect(picker).toHaveValue('Ana Exemplo')
+    expect(card.queryByLabelText('Nome do paciente novo')).not.toBeInTheDocument()
+    await userEvent.click(picker)
+    await userEvent.click(await screen.findByRole('option', { name: 'Paciente novo' }))
+    expect(card.getByLabelText('Nome do paciente novo')).toHaveValue('Contato Exemplo')
+    expect(card.getByLabelText('Telefone')).toHaveAttribute('readonly')
+    await userEvent.click(card.getByRole('button', { name: 'Enviar sugestão' }))
+    await waitFor(() =>
+      expect(received.sends).toEqual([
+        {
+          action: {
+            ...ACTION_KEYS,
+            patient_id: null,
+            new_patient: 'Contato Exemplo',
+            start: book.start,
+            offered_times: [],
+          },
+        },
+      ]),
+    )
+  })
+
   it('books a new Patient with the edited name and the conversation phone', async () => {
     const received = serveDraft({ ...book, patient_id: null, new_patient: 'Carla' })
     const card = await findCard()

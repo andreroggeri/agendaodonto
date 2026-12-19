@@ -14,7 +14,17 @@ import { FormError } from '../components/FormError'
 import { formatPhone } from '../patients/phone'
 import { media } from '../tokens'
 import { AppointmentReminders } from './AppointmentReminders'
-import { DEFAULT_DURATION, STATUS_LABEL, durationOf, startOf, statusOf, type Status } from './appointments'
+import {
+  DEFAULT_DURATION,
+  MAX_DURATION,
+  MIN_DURATION,
+  STATUS_LABEL,
+  durationError,
+  durationOf,
+  startOf,
+  statusOf,
+  type Status,
+} from './appointments'
 import classes from './Agenda.module.css'
 import { useRefreshAppointments } from './queries'
 
@@ -58,8 +68,6 @@ type Values = {
   status: Status
 }
 
-const MIN_DURATION = 5
-const MAX_DURATION = 480
 const SEARCH_DEBOUNCE_MS = 300
 const PATIENT_OPTIONS = 20
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -86,10 +94,7 @@ function AppointmentForm({ appointment, start, duration, onDone }: FormProps) {
       patient: (v) => (v ? null : 'Escolha o paciente.'),
       date: (v) => (v ? null : 'Informe a data.'),
       time: (v) => (v ? null : 'Informe o horário.'),
-      duration: (v) =>
-        typeof v === 'number' && v >= MIN_DURATION && v <= MAX_DURATION
-          ? null
-          : `A duração vai de ${MIN_DURATION} a ${MAX_DURATION} minutos.`,
+      duration: durationError,
     },
     transformValues: (v) => ({
       patient: Number(v.patient),

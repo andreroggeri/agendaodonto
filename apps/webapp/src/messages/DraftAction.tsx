@@ -1,6 +1,7 @@
 import { Button, Group, NumberInput, Select, Text, TextInput } from '@mantine/core'
 import { useState } from 'react'
 import type { Conversation, SuggestedReply, SuggestedReplyAction } from '../api/generated/model'
+import { MAX_DURATION, MIN_DURATION } from '../agenda/appointments'
 import { formatPhone } from '../patients/phone'
 import { useAiScheduling } from './queries'
 import {
@@ -97,9 +98,9 @@ function SlotFields({ state, busy }: { state: DraftActionState; busy: boolean })
       <NumberInput
         size="xs"
         label="Duração (min)"
-        min={5}
-        max={480}
-        step={5}
+        min={MIN_DURATION}
+        max={MAX_DURATION}
+        step={MIN_DURATION}
         allowDecimal={false}
         value={state.action.duration ?? ''}
         disabled={busy}
