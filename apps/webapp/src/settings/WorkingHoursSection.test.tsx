@@ -3,7 +3,7 @@ import { act, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse, type PathParams } from 'msw'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ClinicSettings, WorkingWeek, WorkingWeekRequest } from '../api/generated/model'
+import type { ClinicSettings, WorkingHours, WorkingWeek, WorkingWeekRequest } from '../api/generated/model'
 import { mockScreen, renderApp } from '../test/render'
 import { server } from '../test/server'
 
@@ -15,18 +15,24 @@ const SETTINGS: ClinicSettings = {
   style_profile_edited_by_user: false,
   updated_at: '2026-12-07T12:00:00Z',
 }
-const WEEK: WorkingWeek = {
-  ranges: [
-    { weekday: 0, start_time: '08:00:00', end_time: '12:00:00' },
-    { weekday: 0, start_time: '13:00:00', end_time: '18:00:00' },
-    { weekday: 5, start_time: '08:00:00', end_time: '12:00:00' },
-  ],
-}
+// week('0 08:00-12:00') is Monday 08:00 to 12:00.
+const week = (...rows: string[]): WorkingWeek => ({
+  ranges: rows.map((row) => {
+    const [weekday, start_time, end_time] = row.split(/[ -]/)
+    return { weekday: Number(weekday) as WorkingHours['weekday'], start_time, end_time }
+  }),
+})
+const WEEK = week('0 08:00:00-12:00:00', '0 13:00:00-18:00:00', '5 08:00:00-12:00:00')
 
-function dayRow(name: string) {
-  const row = screen.getByText(name, { selector: 'p' }).closest('li')
-  if (!row) throw new Error(`No row for ${name}`)
-  return within(row)
+const field = (label: string) => screen.getByLabelText(label)
+const button = (name: string) => screen.getByRole('button', { name })
+const dayRow = (name: string) => within(screen.getByText(name, { selector: 'p' }).closest('li')!)
+
+async function openSettings() {
+  const user = userEvent.setup()
+  renderApp('/configuracoes')
+  await screen.findByLabelText('Início do 1º horário de Segunda')
+  return user
 }
 
 describe('Horário de atendimento', () => {
@@ -40,11 +46,11 @@ describe('Horário de atendimento', () => {
 
   it.each(['laptop', 'phone'] as const)('shows the saved week on %s, closed days included', async (device) => {
     mockScreen(device)
-    renderApp('/configuracoes')
+    await openSettings()
 
-    expect(await screen.findByLabelText('Início do 1º horário de Segunda')).toHaveValue('08:00')
-    expect(screen.getByLabelText('Fim do 2º horário de Segunda')).toHaveValue('18:00')
-    expect(screen.getByLabelText('Início do 1º horário de Sábado')).toHaveValue('08:00')
+    expect(field('Início do 1º horário de Segunda')).toHaveValue('08:00')
+    expect(field('Fim do 2º horário de Segunda')).toHaveValue('18:00')
+    expect(field('Início do 1º horário de Sábado')).toHaveValue('08:00')
     expect(dayRow('Domingo').getByText('Fechado')).toBeInTheDocument()
     expect(dayRow('Segunda').queryByText('Fechado')).not.toBeInTheDocument()
   })
@@ -55,53 +61,36 @@ describe('Horário de atendimento', () => {
       http.put<PathParams, WorkingWeekRequest>(URL, async ({ request }) => {
         const body = await request.json()
         put(body)
-        return HttpResponse.json<WorkingWeek>({
-          ranges: body.ranges.map((r) => ({ ...r, start_time: `${r.start_time}:00`, end_time: `${r.end_time}:00` })),
-        })
+        return HttpResponse.json(week(...body.ranges.map((r) => `${r.weekday} ${r.start_time}:00-${r.end_time}:00`)))
       }),
     )
-
-    const user = userEvent.setup()
-    renderApp('/configuracoes')
-    await screen.findByLabelText('Início do 1º horário de Segunda')
-    const save = screen.getByRole('button', { name: 'Salvar horário' })
+    const user = await openSettings()
+    const save = button('Salvar horário')
     expect(save).toBeDisabled()
 
-    await user.click(screen.getByRole('button', { name: 'Adicionar horário em Terça' }))
-    await user.click(screen.getByRole('button', { name: 'Adicionar horário em Terça' }))
-    await user.click(screen.getByRole('button', { name: 'Adicionar horário em Segunda' }))
-    expect(screen.getByLabelText('Início do 3º horário de Segunda')).toHaveValue('20:00')
-    expect(screen.getByLabelText('Fim do 3º horário de Segunda')).toHaveValue('23:55')
-    await user.click(screen.getByRole('button', { name: 'Remover 1º horário de Sábado' }))
+    for (const day of ['Terça', 'Terça', 'Segunda']) await user.click(button(`Adicionar horário em ${day}`))
+    expect(field('Início do 3º horário de Segunda')).toHaveValue('20:00')
+    expect(field('Fim do 3º horário de Segunda')).toHaveValue('23:55')
+    await user.click(button('Remover 1º horário de Sábado'))
     expect(dayRow('Sábado').getByText('Fechado')).toBeInTheDocument()
     await user.click(save)
 
     expect(await screen.findByText('Horário salvo.')).toBeInTheDocument()
-    expect(put).toHaveBeenCalledExactlyOnceWith({
-      ranges: [
-        { weekday: 0, start_time: '08:00', end_time: '12:00' },
-        { weekday: 0, start_time: '13:00', end_time: '18:00' },
-        { weekday: 0, start_time: '20:00', end_time: '23:55' },
-        { weekday: 1, start_time: '08:00', end_time: '12:00' },
-        { weekday: 1, start_time: '14:00', end_time: '18:00' },
-      ],
-    })
-    expect(screen.getByLabelText('Fim do 2º horário de Terça')).toHaveValue('18:00')
+    expect(put).toHaveBeenCalledExactlyOnceWith(
+      week('0 08:00-12:00', '0 13:00-18:00', '0 20:00-23:55', '1 08:00-12:00', '1 14:00-18:00'),
+    )
+    expect(field('Fim do 2º horário de Terça')).toHaveValue('18:00')
     expect(save).toBeDisabled()
   })
 
   it('stops adding ranges once the day is full', async () => {
-    const user = userEvent.setup()
-    renderApp('/configuracoes')
-    await screen.findByLabelText('Início do 1º horário de Segunda')
-    const add = screen.getByRole('button', { name: 'Adicionar horário em Segunda' })
-    const end = screen.getByLabelText('Fim do 2º horário de Segunda')
-    await user.clear(end)
-    await user.type(end, '18:02')
+    const user = await openSettings()
+    const add = button('Adicionar horário em Segunda')
+    await user.clear(field('Fim do 2º horário de Segunda'))
+    await user.type(field('Fim do 2º horário de Segunda'), '18:02')
     await user.click(add)
-
-    expect(screen.getByLabelText('Início do 3º horário de Segunda')).toHaveValue('20:05')
-    expect(screen.getByLabelText('Fim do 3º horário de Segunda')).toHaveValue('23:55')
+    expect(field('Início do 3º horário de Segunda')).toHaveValue('20:05')
+    expect(field('Fim do 3º horário de Segunda')).toHaveValue('23:55')
     expect(add).toBeDisabled()
     expect(add).toHaveAccessibleDescription('Não há mais horário livre neste dia.')
     expect(dayRow('Terça').queryByText('Não há mais horário livre neste dia.')).not.toBeInTheDocument()
@@ -110,13 +99,10 @@ describe('Horário de atendimento', () => {
   it('blocks overlapping ranges before saving', async () => {
     const put = vi.fn()
     server.use(http.put(URL, put))
-
-    const user = userEvent.setup()
-    renderApp('/configuracoes')
-    const start = await screen.findByLabelText('Início do 2º horário de Segunda')
-    await user.clear(start)
-    await user.type(start, '11:00')
-    await user.click(screen.getByRole('button', { name: 'Salvar horário' }))
+    const user = await openSettings()
+    await user.clear(field('Início do 2º horário de Segunda'))
+    await user.type(field('Início do 2º horário de Segunda'), '11:00')
+    await user.click(button('Salvar horário'))
 
     expect(await screen.findAllByText('Este horário se sobrepõe a outro do mesmo dia.')).toHaveLength(2)
     expect(put).not.toHaveBeenCalled()
@@ -127,26 +113,19 @@ describe('Horário de atendimento', () => {
   it('saves a time that is off the 5-minute grid', async () => {
     const put = vi.fn(() => HttpResponse.json(WEEK))
     server.use(http.put(URL, put))
-
-    const user = userEvent.setup()
-    renderApp('/configuracoes')
-    const start = await screen.findByLabelText('Início do 1º horário de Segunda')
+    const user = await openSettings()
     // fireEvent, not user.type: jsdom only runs the step check on a value set this way.
-    fireEvent.change(start, { target: { value: '08:02' } })
-    await user.click(screen.getByRole('button', { name: 'Salvar horário' }))
+    fireEvent.change(field('Início do 1º horário de Segunda'), { target: { value: '08:02' } })
+    await user.click(button('Salvar horário'))
 
     expect(await screen.findByText('Horário salvo.')).toBeInTheDocument()
     expect(put).toHaveBeenCalledOnce()
   })
 
   it('shows a week refetched during edits once the edits are undone', async () => {
-    const user = userEvent.setup()
-    renderApp('/configuracoes')
-    await user.click(await screen.findByRole('button', { name: 'Adicionar horário em Terça' }))
-
-    const refetch = vi.fn(() =>
-      HttpResponse.json<WorkingWeek>({ ranges: [{ weekday: 0, start_time: '07:00:00', end_time: '12:00:00' }] }),
-    )
+    const user = await openSettings()
+    await user.click(button('Adicionar horário em Terça'))
+    const refetch = vi.fn(() => HttpResponse.json(week('0 07:00:00-12:00:00')))
     server.use(http.get(URL, refetch))
     act(() => {
       focusManager.setFocused(false)
@@ -154,48 +133,34 @@ describe('Horário de atendimento', () => {
     })
     await vi.waitFor(() => expect(refetch).toHaveBeenCalled())
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
-    expect(screen.getByLabelText('Início do 1º horário de Segunda')).toHaveValue('08:00')
+    expect(field('Início do 1º horário de Segunda')).toHaveValue('08:00')
 
-    await user.click(screen.getByRole('button', { name: 'Remover 1º horário de Terça' }))
-    expect(await screen.findByLabelText('Início do 1º horário de Segunda')).toHaveValue('07:00')
+    await user.click(button('Remover 1º horário de Terça'))
+    await vi.waitFor(() => expect(field('Início do 1º horário de Segunda')).toHaveValue('07:00'))
     expect(screen.queryByLabelText('Início do 2º horário de Segunda')).not.toBeInTheDocument()
   })
 
-  it('hides the save error once the ranges change', async () => {
-    server.use(http.put(URL, () => HttpResponse.json({ detail: 'Erro ao salvar.' }, { status: 500 })))
+  it.each([
+    [500, { detail: 'Erro ao salvar.' }, 'Erro ao salvar.'],
+    [400, { ranges: ['Os horários de Terça se sobrepõem.'] }, 'Os horários de Terça se sobrepõem.'],
+  ])('shows a %i save error until the ranges change', async (status, body, message) => {
+    server.use(http.put(URL, () => HttpResponse.json(body, { status })))
+    const user = await openSettings()
+    await user.click(button('Adicionar horário em Terça'))
+    await user.click(button('Salvar horário'))
+    expect(await screen.findByRole('alert')).toHaveTextContent(message)
+    expect(field('Início do 1º horário de Terça')).toHaveValue('08:00')
 
-    const user = userEvent.setup()
-    renderApp('/configuracoes')
-    await user.click(await screen.findByRole('button', { name: 'Adicionar horário em Terça' }))
-    await user.click(screen.getByRole('button', { name: 'Salvar horário' }))
-    expect(await screen.findByRole('alert')).toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: 'Remover 1º horário de Terça' }))
+    await user.click(button('Remover 1º horário de Terça'))
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-  })
-
-  it("shows the server's validation message", async () => {
-    server.use(
-      http.put(URL, () => HttpResponse.json({ ranges: ['Os horários de Terça se sobrepõem.'] }, { status: 400 })),
-    )
-
-    const user = userEvent.setup()
-    renderApp('/configuracoes')
-    await user.click(await screen.findByRole('button', { name: 'Adicionar horário em Terça' }))
-    await user.click(screen.getByRole('button', { name: 'Salvar horário' }))
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('Os horários de Terça se sobrepõem.')
-    expect(screen.getByLabelText('Início do 1º horário de Terça')).toHaveValue('08:00')
   })
 
   it('lets the dentist retry when the week cannot load', async () => {
     server.use(http.get(URL, () => new HttpResponse(null, { status: 403 }), { once: true }))
-
     const user = userEvent.setup()
     renderApp('/configuracoes')
     expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar o horário de atendimento.')
-    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }))
-
+    await user.click(button('Tentar de novo'))
     expect(await screen.findByLabelText('Início do 1º horário de Segunda')).toHaveValue('08:00')
   })
 })
