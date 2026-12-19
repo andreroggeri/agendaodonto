@@ -1,6 +1,7 @@
-import { Button, Group, Modal, Paper, SegmentedControl, Select, Stack, Text, UnstyledButton } from '@mantine/core'
+import { Button, Group, Modal, Paper, SegmentedControl, Stack, Text, UnstyledButton } from '@mantine/core'
 import { Check, IdCard, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
+import { PatientPicker } from '../agenda/AppointmentFormModal'
 import { ApiError } from '../api/fetcher'
 import { getApiCardReadsPhotoUrl } from '../api/generated/endpoints'
 import { SexEnum, type CardRead, type CardReadSaveRequest, type CardReviewError } from '../api/generated/model'
@@ -31,15 +32,16 @@ function defaultChoice(read: CardRead): Choice {
   return read.patient?.id ?? null
 }
 
-// A tie lists the candidates; otherwise the matched Patient. Both end with "Novo paciente".
-function patientOptions(read: CardRead) {
+// Pinned above the Patient search: a tie's candidates, or the matched Patient, then "Novo paciente".
+function pinnedOptions(read: CardRead) {
   const patients = read.match_kind === 'tie' ? read.candidates : read.patient ? [read.patient] : []
+  const name = read.beneficiary_name.trim()
   return [
     ...patients.map((p) => ({
       value: String(p.id),
       label: p.birth_date ? `${p.name} · ${formatBirthDate(p.birth_date)}` : p.name,
     })),
-    { value: NEW, label: 'Novo paciente' },
+    { value: NEW, label: name ? `Novo paciente — ${name}` : 'Novo paciente' },
   ]
 }
 
@@ -85,21 +87,21 @@ export function CardReview({ read, conversationId }: { read: CardRead; conversat
   const busy = save.isPending || ignore.isPending
   const error = save.error ?? ignore.error
   const blocked = blockedReason(read, choice, sex)
-  const patient =
-    read.match_kind === 'new' ? (
-      `Novo — ${read.beneficiary_name || '—'}`
-    ) : (
-      <Select
-        aria-label="Paciente"
-        size="xs"
-        placeholder="Escolha o paciente"
-        data={patientOptions(read)}
-        value={choice === null ? null : String(choice)}
-        onChange={(v) => setChoice(v === null || v === NEW ? v : Number(v))}
-        allowDeselect={false}
-        className={classes.cardReadPicker}
-      />
-    )
+  const patient = (
+    <PatientPicker
+      lazy
+      label={undefined}
+      aria-label="Paciente"
+      size="xs"
+      placeholder="Buscar paciente"
+      initial={null}
+      pinned={pinnedOptions(read)}
+      value={choice === null ? null : String(choice)}
+      onChange={(v) => setChoice(v === null || v === NEW ? v : Number(v))}
+      allowDeselect={false}
+      className={classes.cardReadPicker}
+    />
+  )
   const fields: [string, ReactNode][] = [
     ['Paciente', patient],
     ['Convênio', read.dental_plan?.name || read.plan_text_read || '—'],
