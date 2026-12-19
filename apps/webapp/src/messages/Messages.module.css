@@ -190,3 +190,8 @@
   display: inline;
   margin: 0;
 }
+.cardReadPicker {
+  display: inline-block;
+  width: min(18rem, 100%);
+  vertical-align: middle;
+}
