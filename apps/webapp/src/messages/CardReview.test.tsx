@@ -373,6 +373,10 @@ it.each(LAYOUTS)('Editar: a birth date in the future blocks Salvar (%s)', async 
   const card = await screen.findByRole('region', { name: 'Carteirinha detectada' })
   await userEvent.click(within(card).getByRole('button', { name: 'Editar' }))
   fireEvent.change(within(card).getByLabelText('Data de nascimento'), { target: { value: '2999-01-01' } })
+  // Inline with their labels, like the Convênio select.
+  const number = within(card).getByRole('textbox', { name: 'Número da carteirinha' })
+  expect(number.closest('[class*="cardReadPicker"]')).not.toBeNull()
+  expect(within(card).getByLabelText('Data de nascimento').closest('[class*="cardReadPicker"]')).not.toBeNull()
   expect(within(card).getByText('A data de nascimento não pode ser no futuro.')).toBeInTheDocument()
   expect(within(card).getByRole('button', { name: 'Salvar' })).toBeDisabled()
 })

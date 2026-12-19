@@ -114,6 +114,7 @@ export function CardValueRows({ read, values, onChange, editing, patient }: Rows
             <TextInput
               size="xs"
               aria-label="Número da carteirinha"
+              className={classes.cardReadPicker}
               maxLength={50}
               autoComplete="off"
               value={values.number}
@@ -133,6 +134,7 @@ export function CardValueRows({ read, values, onChange, editing, patient }: Rows
               size="xs"
               type="date"
               aria-label="Data de nascimento"
+              className={classes.cardReadPicker}
               max={today()}
               value={values.birth}
               error={valueErrors(values).birth}
