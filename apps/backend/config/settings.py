@@ -3,6 +3,7 @@
 import os
 from pathlib import Path
 
+from celery.schedules import crontab
 from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -48,6 +49,14 @@ AI_MODEL_EMBEDDINGS = os.environ.get("AI_MODEL_EMBEDDINGS", "").strip()
 AI_THINKING_BUDGET_TOKENS = int(os.environ.get("AI_THINKING_BUDGET_TOKENS", "").strip() or 0) or None
 AI_MODEL_WHISPER = os.environ.get("AI_MODEL_WHISPER", "whisper-1").strip() or "whisper-1"
 
+# Optional private store for Insurance card photos (Garage S3). Card capture is off unless the
+# endpoint and both keys are set. See cards/photo_store.py.
+CARD_PHOTOS_S3_ENDPOINT = os.environ.get("CARD_PHOTOS_S3_ENDPOINT", "").strip().rstrip("/")
+CARD_PHOTOS_S3_BUCKET = os.environ.get("CARD_PHOTOS_S3_BUCKET", "").strip() or "agendaodonto-card-photos"
+CARD_PHOTOS_S3_REGION = os.environ.get("CARD_PHOTOS_S3_REGION", "").strip() or "garage"
+CARD_PHOTOS_S3_ACCESS_KEY_ID = os.environ.get("CARD_PHOTOS_S3_ACCESS_KEY_ID", "").strip()
+CARD_PHOTOS_S3_SECRET_ACCESS_KEY = os.environ.get("CARD_PHOTOS_S3_SECRET_ACCESS_KEY", "").strip()
+
 WEBAPP_ORIGIN = os.environ.get("WEBAPP_ORIGIN", "")
 CORS_ALLOWED_ORIGINS = [WEBAPP_ORIGIN] if WEBAPP_ORIGIN else []
 CORS_ALLOW_CREDENTIALS = True
@@ -72,6 +81,7 @@ INSTALLED_APPS = [
     "reminders",
     "ai",
     "conversations",
+    "cards",
 ]
 
 MIDDLEWARE = [
@@ -175,6 +185,11 @@ CELERY_TASK_ROUTES = {
 }
 CELERY_BEAT_SCHEDULE = {
     "send-due-reminders": {"task": "reminders.tasks.send_due_reminders", "schedule": 5 * 60},
+    # Default queue, not `ai`.
+    "delete-expired-card-photos": {
+        "task": "cards.tasks.delete_expired_card_photos",
+        "schedule": crontab(hour=4, minute=0),
+    },
 }
 
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
