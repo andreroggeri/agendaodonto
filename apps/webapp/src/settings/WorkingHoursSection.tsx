@@ -81,6 +81,7 @@ function WorkingHoursForm({ week }: { week: WorkingWeek }) {
       <ul className={classes.days}>
         {form.values.days.map((ranges, d) => {
           const day = WEEKDAYS[d]
+          const next = nextRange(ranges)
           return (
             <li key={day} className={classes.day}>
               <Text fw={500} className={classes.dayName}>
@@ -132,11 +133,17 @@ function WorkingHoursForm({ week }: { week: WorkingWeek }) {
                   className={classes.add}
                   leftSection={<Plus size={iconSize.sm} aria-hidden />}
                   aria-label={`Adicionar horário em ${day}`}
-                  disabled={form.submitting}
-                  onClick={() => form.insertListItem(`days.${d}`, nextRange(ranges))}
+                  aria-describedby={next ? undefined : `full-${d}`}
+                  disabled={form.submitting || !next}
+                  onClick={() => next && form.insertListItem(`days.${d}`, next)}
                 >
                   Adicionar horário
                 </Button>
+                {!next && (
+                  <Text id={`full-${d}`} size="sm" c="dimmed">
+                    Não há mais horário livre neste dia.
+                  </Text>
+                )}
               </Stack>
             </li>
           )
