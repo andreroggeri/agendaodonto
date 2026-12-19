@@ -9,6 +9,7 @@ import { useApiSubmit } from '../api/use-api-submit'
 import { FormError } from '../components/FormError'
 import { media } from '../tokens'
 import classes from './Patients.module.css'
+import { localToday } from './birth-date'
 import { formatPhone } from './phone'
 import { useRefreshPatients } from './queries'
 
@@ -43,7 +44,11 @@ type Values = {
   sex: string
   dental_plan: string | null
   card_number: string
+  birth_date: string // YYYY-MM-DD, or '' for none
 }
+
+// Same text as the API's check, so both read alike.
+const FUTURE_BIRTH_DATE = 'A data de nascimento não pode ser no futuro.'
 
 function PatientForm({ patient, onDone }: { patient: Patient | null; onDone: () => void }) {
   const refresh = useRefreshPatients()
@@ -59,11 +64,14 @@ function PatientForm({ patient, onDone }: { patient: Patient | null; onDone: () 
       sex: patient?.sex ?? '',
       dental_plan: patient?.dental_plan != null ? String(patient.dental_plan) : null,
       card_number: patient?.card_number ?? '',
+      birth_date: patient?.birth_date ?? '',
     },
     validate: {
       name: (v) => (v.trim() ? null : 'Informe o nome do paciente.'),
       phone: (v) => (v.trim() ? null : 'Informe o telefone.'),
       sex: (v) => (v ? null : 'Informe o sexo.'),
+      // ISO dates compare as strings.
+      birth_date: (v) => (v && v > localToday() ? FUTURE_BIRTH_DATE : null),
     },
     transformValues: (v) => ({
       name: v.name.trim(),
@@ -71,6 +79,7 @@ function PatientForm({ patient, onDone }: { patient: Patient | null; onDone: () 
       sex: v.sex as SexEnum,
       dental_plan: v.dental_plan === null ? null : Number(v.dental_plan),
       card_number: v.card_number.trim(),
+      birth_date: v.birth_date || null,
     }),
   })
 
@@ -125,6 +134,13 @@ function PatientForm({ patient, onDone }: { patient: Patient | null; onDone: () 
         autoComplete="off"
         key={form.key('card_number')}
         {...form.getInputProps('card_number')}
+      />
+      <TextInput
+        label="Data de nascimento"
+        type="date"
+        max={localToday()}
+        key={form.key('birth_date')}
+        {...form.getInputProps('birth_date')}
       />
       {formError && <FormError message={formError} />}
       <div className={classes.formActions}>

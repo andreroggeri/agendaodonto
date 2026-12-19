@@ -7,6 +7,7 @@ import { useState } from 'react'
 import { useApiPatientsList } from '../api/generated/endpoints'
 import type { Patient } from '../api/generated/model'
 import { iconSize } from '../tokens'
+import { formatBirthDate } from './birth-date'
 import { PatientFormModal, type PatientFormTarget } from './PatientFormModal'
 import classes from './Patients.module.css'
 import { formatPhone } from './phone'
@@ -108,7 +109,8 @@ function pageLabel(control: 'first' | 'previous' | 'last' | 'next') {
 }
 
 function PatientRow({ patient, onEdit }: { patient: Patient; onEdit: () => void }) {
-  const details = [formatPhone(patient.phone), patient.dental_plan_name].filter(Boolean).join(' · ')
+  const birthDate = patient.birth_date ? `Nasc. ${formatBirthDate(patient.birth_date)}` : null
+  const details = [formatPhone(patient.phone), patient.dental_plan_name, birthDate].filter(Boolean).join(' · ')
   return (
     <li className={classes.rowItem}>
       <button type="button" className={classes.row} onClick={onEdit} aria-label={`Editar ${patient.name}`}>
