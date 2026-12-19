@@ -161,14 +161,29 @@ type MediaResult =
   | { ok: false; status: 404 | 422 | 500 | 502 | 503 | 504; error: string; detail?: string };
 
 const VIEW_ONCE_WRAPPERS = ['viewOnceMessage', 'viewOnceMessageV2', 'viewOnceMessageV2Extension'];
+/** Wrappers Baileys' `normalizeMessageContent` unwraps, in its order, at most 5 levels deep. */
+const CONTENT_WRAPPERS = [
+  'ephemeralMessage',
+  'viewOnceMessage',
+  'documentWithCaptionMessage',
+  'viewOnceMessageV2',
+  'viewOnceMessageV2Extension',
+  'editedMessage',
+  'associatedChildMessage',
+  'pollCreationOptionImageMessage',
+  'groupStatusMessage',
+  'groupStatusMessageV2',
+];
+const MAX_UNWRAPS = 5;
 
 /** True when a stored message is view-once: in a view-once envelope, or flagged on the image itself. */
 function isViewOnce(raw: unknown): boolean {
   let content = (raw as { message?: unknown } | null)?.message;
-  for (let depth = 0; depth < 5 && content && typeof content === 'object'; depth++) {
+  // One check per unwrap, plus one for the content after the last unwrap.
+  for (let depth = 0; depth <= MAX_UNWRAPS && content && typeof content === 'object'; depth++) {
     const record = content as Record<string, { message?: unknown; viewOnce?: unknown } | undefined>;
     if (VIEW_ONCE_WRAPPERS.some((w) => record[w]) || record.imageMessage?.viewOnce === true) return true;
-    content = record.ephemeralMessage?.message;
+    content = CONTENT_WRAPPERS.map((w) => record[w]).find(Boolean)?.message;
   }
   return false;
 }

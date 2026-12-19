@@ -478,6 +478,26 @@ describe('POST /messages/image', () => {
       live('imageMessage', { message: { ephemeralMessage: { message: { imageMessage: { viewOnce: true } } } } }),
       'view_once',
     ],
+    [
+      'view-once images (flag, in a document with caption)',
+      live('imageMessage', {
+        message: { documentWithCaptionMessage: { message: { imageMessage: { viewOnce: true } } } },
+      }),
+      'view_once',
+    ],
+    [
+      'view-once images (flag, after five unwraps)',
+      live('imageMessage', {
+        message: [
+          'ephemeralMessage',
+          'editedMessage',
+          'documentWithCaptionMessage',
+          'ephemeralMessage',
+          'editedMessage',
+        ].reduceRight<object>((inner, w) => ({ [w]: { message: inner } }), { imageMessage: { viewOnce: true } }),
+      }),
+      'view_once',
+    ],
   ])('returns 422 and never downloads %s', async (_label, record, error) => {
     store.put(IMAGE_KEY, record);
     const res = await callImage(IMAGE_KEY);
