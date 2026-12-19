@@ -4,10 +4,16 @@
  * Agenda Odonto API
  * OpenAPI spec version: 1.0.0
  */
+import type { CardReadDentalPlan } from './cardReadDentalPlan';
 
+/**
+ * A Patient with their current values, so the card can show "Atual → Novo" where they differ.
+ */
 export interface CardReadPatient {
   readonly id: number;
   readonly name: string;
   /** @nullable */
   readonly birth_date: string | null;
+  readonly dental_plan: CardReadDentalPlan | null;
+  readonly card_number: string;
 }

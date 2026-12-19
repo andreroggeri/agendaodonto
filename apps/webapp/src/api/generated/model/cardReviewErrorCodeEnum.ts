@@ -12,6 +12,7 @@
  * * `sex_required` - sex_required
  * * `unknown_patient` - unknown_patient
  * * `invalid_patient` - invalid_patient
+ * * `invalid_values` - invalid_values
  * * `invalid_request` - invalid_request
  */
 export type CardReviewErrorCodeEnum = typeof CardReviewErrorCodeEnum[keyof typeof CardReviewErrorCodeEnum];
@@ -24,5 +25,6 @@ export const CardReviewErrorCodeEnum = {
   sex_required: 'sex_required',
   unknown_patient: 'unknown_patient',
   invalid_patient: 'invalid_patient',
+  invalid_values: 'invalid_values',
   invalid_request: 'invalid_request',
 } as const;

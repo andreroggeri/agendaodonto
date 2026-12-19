@@ -26,6 +26,8 @@ class CardRead(models.Model):
 
     message = models.OneToOneField(ChatMessage, on_delete=models.CASCADE, related_name="card_read")
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING, db_index=True)
+    # Saved by the pipeline because the matched Patient already had these values ("já cadastrado").
+    auto_saved = models.BooleanField(default=False)
 
     # Read from the card. plan_name is one of the Dental plan names, or "outra".
     plan_name = models.CharField(max_length=100, blank=True)
