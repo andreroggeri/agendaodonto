@@ -25,6 +25,7 @@ x-backend: &backend
     AI_MODEL_VISION: ${AI_MODEL_VISION:-}
     AI_MODEL_ASSISTANT: ${AI_MODEL_ASSISTANT:-}
     AI_MODEL_EMBEDDINGS: ${AI_MODEL_EMBEDDINGS:-}
+    AI_SCHEDULING_ENABLED: ${AI_SCHEDULING_ENABLED:-false}
   volumes:
     - ./apps/backend:/app
   depends_on:

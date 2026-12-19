@@ -139,6 +139,10 @@ def _close_attempt(suggestion: SuggestedReply, draft: ReplyDraft | None) -> None
             latency_ms=draft.latency_ms,
             prompt_tokens=draft.prompt_tokens,
             completion_tokens=draft.completion_tokens,
+            action_proposed=draft.action_proposed,
+            action_outcome=SuggestedReply.ActionOutcome.BLOCKED if draft.action_check.blocked else "",
+            action_blocked_reason=draft.action_check.blocked_reason,
+            action_times_unverified=draft.action_times_unverified,
             updated_at=timezone.now(),
         )
 
