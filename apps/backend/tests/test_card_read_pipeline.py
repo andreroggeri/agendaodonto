@@ -268,6 +268,13 @@ def test_messaging_down_fails_without_photo_and_not_a_live_image_stops(ai, eager
     assert _stored_keys(s3) == []
 
 
+def test_photo_store_down_retries_then_fails_without_photo(ai, messaging, eager_celery, s3):
+    s3.delete_bucket(Bucket=BUCKET)  # every get/put now fails with a botocore ClientError
+    assert _run(_image()) == CardRead.Status.FAILED
+    read = CardRead.objects.get()
+    assert (read.photo_key, read.error, len(ai[0])) == ("", "NoSuchBucket", 0)
+
+
 def test_task_skips_ineligible_messages(ai, eager_celery):
     calls, _ = ai
     assert _run(_image("OUT", from_me=True)) == "skipped"
