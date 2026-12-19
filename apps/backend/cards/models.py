@@ -1,8 +1,15 @@
+from datetime import timedelta
+
 from django.db import models
+from django.utils import timezone
 
 from conversations.models import ChatMessage
 from dental_plans.models import DentalPlan
 from patients.models import Patient
+
+# A retry run is one OCR pass and one vision call, but may wait behind a backlog on the one-at-a-time
+# ai worker. One still "retrying" after this was lost.
+RETRY_STALE_AFTER = timedelta(minutes=30)
 
 
 class CardRead(models.Model):
@@ -51,6 +58,8 @@ class CardRead(models.Model):
     # Key in the card photo store. Cleared when the photo is deleted or expires.
     photo_key = models.CharField(max_length=255, blank=True)
     attempts = models.PositiveSmallIntegerField(default=0)
+    # Tentar novamente queued a failed read again; cleared when that run ends.
+    retrying = models.BooleanField(default=False)
     # Metadata only (an error class or code), never card content.
     error = models.CharField(max_length=200, blank=True)
 
@@ -62,3 +71,8 @@ class CardRead(models.Model):
 
     def __str__(self) -> str:
         return f"CardRead {self.pk} ({self.status})"
+
+    @property
+    def is_retrying(self) -> bool:
+        """A retry is queued or running. A lost run (worker restart) stops counting after RETRY_STALE_AFTER."""
+        return self.retrying and self.updated_at > timezone.now() - RETRY_STALE_AFTER

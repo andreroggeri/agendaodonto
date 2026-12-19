@@ -14,6 +14,11 @@
  * * `invalid_patient` - invalid_patient
  * * `invalid_values` - invalid_values
  * * `invalid_request` - invalid_request
+ * * `not_failed` - not_failed
+ * * `card_reading_off` - card_reading_off
+ * * `muted` - muted
+ * * `photo_expired` - photo_expired
+ * * `photo_unavailable` - photo_unavailable
  */
 export type CardReviewErrorCodeEnum = typeof CardReviewErrorCodeEnum[keyof typeof CardReviewErrorCodeEnum];
 
@@ -27,4 +32,9 @@ export const CardReviewErrorCodeEnum = {
   invalid_patient: 'invalid_patient',
   invalid_values: 'invalid_values',
   invalid_request: 'invalid_request',
+  not_failed: 'not_failed',
+  card_reading_off: 'card_reading_off',
+  muted: 'muted',
+  photo_expired: 'photo_expired',
+  photo_unavailable: 'photo_unavailable',
 } as const;

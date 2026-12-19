@@ -48,4 +48,8 @@ export interface CardRead {
   readonly expired: boolean;
   /** Fields that came back empty from the read: plan (no Dental plan and no text), card_number, beneficiary_name, birth_date, expiry. */
   readonly unreadable: readonly string[];
+  /** Tentar novamente is running: show the reading state, not the failure. */
+  readonly retrying: boolean;
+  /** Show Tentar novamente: the read failed, its photo is still kept and card reading is on. */
+  readonly retry_available: boolean;
 }
