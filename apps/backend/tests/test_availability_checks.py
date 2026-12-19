@@ -10,15 +10,15 @@ from appointments.models import Appointment
 from availability.checks import Blocker, Range, check_slot, free_ranges
 from availability.models import TimeOff, WorkingHours
 from patients.models import Patient
+from reminders.messages import PRACTICE_TIMEZONE
 
 pytestmark = pytest.mark.django_db
 
-SP = ZoneInfo("America/Sao_Paulo")
 MONDAY = date(2027, 1, 4)
 
 
 def at(day: date, hour: int, minute: int = 0) -> datetime:
-    return datetime(day.year, day.month, day.day, hour, minute, tzinfo=SP)
+    return datetime(day.year, day.month, day.day, hour, minute, tzinfo=PRACTICE_TIMEZONE)
 
 
 def plus(day: date, days: int) -> date:
@@ -123,7 +123,7 @@ class TestFreeRanges:
             ("11:00", "12:00"),
             ("14:00", "18:00"),
         ]
-        assert {x.start.tzinfo for x in ranges} | {x.end.tzinfo for x in ranges} == {SP}
+        assert {x.start.tzinfo for x in ranges} | {x.end.tzinfo for x in ranges} == {PRACTICE_TIMEZONE}
 
     def test_days_fully_in_the_past_are_empty(self, now):
         now(at(plus(MONDAY, 2), 12))

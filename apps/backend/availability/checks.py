@@ -10,15 +10,14 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from enum import StrEnum
-from zoneinfo import ZoneInfo
 
 from django.utils import timezone
 
 from appointments.models import MAX_DURATION, Appointment
+from reminders.messages import PRACTICE_TIMEZONE
 
 from .models import TimeOff, WorkingHours
 
-SP = ZoneInfo("America/Sao_Paulo")
 ROUND_MINUTES = 5  # the free time left today starts on a whole 5 minutes
 
 
@@ -58,7 +57,7 @@ def free_ranges(start_date: date, days: int = 14) -> list[Range]:
     busy += [_time_off_range(t) for t in _time_off_in(window)]
     busy += [_appointment_range(a) for a in _appointments_in(window)]
     free = _subtract(_open_ranges(window), busy)
-    return [Range(r.start.astimezone(SP), r.end.astimezone(SP)) for r in free]
+    return [Range(r.start.astimezone(PRACTICE_TIMEZONE), r.end.astimezone(PRACTICE_TIMEZONE)) for r in free]
 
 
 def check_slot(start: datetime, duration: int, ignore_appointment: Appointment | None = None) -> SlotCheck:
@@ -78,17 +77,17 @@ def check_slot(start: datetime, duration: int, ignore_appointment: Appointment |
 
 def _now_rounded_up() -> datetime:
     """Now, rounded up to a whole ROUND_MINUTES, so the first free range today starts at a time worth offering."""
-    now = timezone.now().astimezone(SP)
+    now = timezone.now().astimezone(PRACTICE_TIMEZONE)
     floor = now.replace(minute=now.minute - now.minute % ROUND_MINUTES, second=0, microsecond=0)
     return floor if floor == now else floor + timedelta(minutes=ROUND_MINUTES)
 
 
 def _at(day: date, at: time) -> datetime:
-    return datetime.combine(day, at, tzinfo=SP)
+    return datetime.combine(day, at, tzinfo=PRACTICE_TIMEZONE)
 
 
 def _days(window: Range) -> list[date]:
-    first, last = window.start.astimezone(SP).date(), window.end.astimezone(SP).date()
+    first, last = window.start.astimezone(PRACTICE_TIMEZONE).date(), window.end.astimezone(PRACTICE_TIMEZONE).date()
     return [first + timedelta(days=n) for n in range((last - first).days + 1)]
 
 
