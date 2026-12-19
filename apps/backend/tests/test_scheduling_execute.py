@@ -61,32 +61,40 @@ def suggestion(proposed: dict[str, Any] | None, outcome: str = "") -> SuggestedR
     return SuggestedReply.objects.create(conversation=conversation, action_proposed=proposed, action_outcome=outcome)
 
 
+def rows() -> list[list[dict[str, Any]]]:
+    return [list(m.objects.order_by("pk").values()) for m in (Patient, Appointment, SuggestedReply)]
+
+
+def assert_refused(reply: SuggestedReply, final: dict[str, Any] | None, error: str | None = None) -> None:
+    """Sending `final` raises `ActionError` and writes nothing."""
+    before = rows()
+    with pytest.raises(ActionError, match=error):
+        execute_action(reply, final)
+    assert rows() == before
+
+
 class TestBook:
-    def test_accepted_books_a_pending_appointment(self, maria):
+    @pytest.mark.parametrize("start", [iso(15), "2027-01-04T18:00Z"], ids=["as proposed", "same time in another form"])
+    def test_accepted_books_a_pending_appointment(self, maria, start):
         proposed = action("book", patient_id=maria.pk, start=iso(15))
         reply = suggestion(proposed)
 
-        appointment = execute_action(reply, proposed)
+        appointment = execute_action(reply, {**proposed, "start": start})
 
         assert appointment is not None
         assert (appointment.patient, appointment.start, appointment.duration) == (maria, at(15), 30)
         assert appointment.status == Appointment.Status.PENDING
         assert appointment.reminders.get().due_at == at(14)
         reply.refresh_from_db()
-        assert reply.action_outcome == Outcome.ACCEPTED
-        assert (reply.action_appointment, reply.action_final) == (appointment, proposed)
-
-    def test_same_values_in_another_form_count_as_accepted(self, maria):
-        reply = suggestion(action("book", patient_id=maria.pk, start=iso(15)))
-
-        execute_action(reply, action("book", patient_id=maria.pk, start="2027-01-04T18:00Z"))
-
-        assert reply.action_outcome == Outcome.ACCEPTED
+        assert (reply.action_outcome, reply.action_appointment, reply.action_final) == (
+            Outcome.ACCEPTED,
+            appointment,
+            proposed,
+        )
 
     def test_edited_time_duration_and_patient(self, maria):
         ana = Patient.objects.create(name="Ana Souza", phone=PHONE, sex="F")
         reply = suggestion(action("book", patient_id=maria.pk, start=iso(15)))
-
         final = action("book", patient_id=ana.pk, start=iso(16), duration=60)
 
         appointment = execute_action(reply, final)
@@ -94,127 +102,41 @@ class TestBook:
         assert appointment is not None
         assert (appointment.patient, appointment.start, appointment.duration) == (ana, at(16), 60)
         reply.refresh_from_db()
-        assert reply.action_outcome == Outcome.EDITED
-        assert reply.action_final == final
+        assert (reply.action_outcome, reply.action_final) == (Outcome.EDITED, final)
 
     def test_new_patient_gets_name_and_conversation_phone_only(self):
         proposed = action("book", new_patient="João Pereira", start=iso(15))
-
         appointment = execute_action(suggestion(proposed), proposed)
-
-        joao = Patient.objects.get()
         assert appointment is not None
-        assert appointment.patient == joao
-        assert (joao.name, joao.phone, joao.sex, joao.dental_plan, joao.card_number) == (
-            "João Pereira",
-            PHONE,
-            "",
-            None,
-            "",
-        )
-
-    def test_too_long_new_patient_name_writes_nothing(self):
-        proposed = action("book", new_patient="J" * 101, start=iso(15))
-
-        with pytest.raises(ActionError, match="nome do paciente é longo demais"):
-            execute_action(suggestion(proposed), proposed)
-
-        assert not Patient.objects.exists()
-        assert not Appointment.objects.exists()
+        assert list(Patient.objects.values_list("pk", "name", "phone", "sex", "dental_plan", "card_number")) == [
+            (appointment.patient_id, "João Pereira", PHONE, "", None, "")
+        ]
 
     def test_takes_the_scheduling_lock(self, maria):
         proposed = action("book", patient_id=maria.pk, start=iso(15))
-
         with CaptureQueriesContext(connection) as queries:
             execute_action(suggestion(proposed), proposed)
-
         assert any("pg_advisory_xact_lock" in q["sql"] for q in queries)
 
-    def test_no_patient_picked_writes_nothing(self):
-        proposed = action("book", start=iso(15))
-        reply = suggestion(proposed)
-
-        with pytest.raises(ActionError, match="Escolha o paciente"):
-            execute_action(reply, proposed)
-
-        assert not Appointment.objects.exists()
-        reply.refresh_from_db()
-        assert reply.action_outcome == ""
-
-    def test_clash_at_send_time_writes_nothing(self, consulta):
-        proposed = action("book", new_patient="João Pereira", start=iso(9))
-        reply = suggestion(proposed)
-
-        with pytest.raises(ActionError, match="Conflita com a consulta de Maria Souza às 09:00"):
-            execute_action(reply, proposed)
-
-        assert Patient.objects.count() == 1
-        assert Appointment.objects.count() == 1
-        reply.refresh_from_db()
-        assert (reply.action_outcome, reply.action_final) == ("", None)
+    @pytest.mark.parametrize(
+        ("fields", "error"),
+        [
+            ({"new_patient": "J" * 101}, "nome do paciente é longo demais"),
+            ({}, "Escolha o paciente"),
+            ({"new_patient": "João", "start": iso(9)}, "Conflita com a consulta de Maria Souza às 09:00"),
+        ],
+        ids=["name too long", "no patient picked", "clash"],
+    )
+    def test_refused_writes_nothing(self, consulta, fields, error):
+        proposed = action("book", **{"start": iso(15), **fields})
+        assert_refused(suggestion(proposed), proposed, error)
 
     def test_blocked_at_draft_time_can_be_sent_with_a_free_time(self, maria, consulta):
         reply = suggestion(action("book", patient_id=maria.pk, start=iso(9)), Outcome.BLOCKED)
-
         appointment = execute_action(reply, action("book", patient_id=maria.pk, start=iso(15)))
-
         assert appointment is not None
         assert appointment.start == at(15)
         assert reply.action_outcome == Outcome.EDITED
-
-    def test_runs_once(self, maria):
-        proposed = action("book", patient_id=maria.pk, start=iso(15))
-        reply = suggestion(proposed)
-
-        first = execute_action(reply, proposed)
-        again = execute_action(SuggestedReply.objects.get(pk=reply.pk), {**proposed, "start": "2027-01-04T18:00Z"})
-
-        assert again == first
-        assert Appointment.objects.count() == 1
-
-    def test_retry_with_other_values_is_refused(self, maria):
-        proposed = action("book", patient_id=maria.pk, start=iso(15))
-        reply = suggestion(proposed)
-        execute_action(reply, proposed)
-
-        with pytest.raises(ActionError, match="consulta de Maria Souza em 04/01 às 15:00. Para mudar, use a Agenda"):
-            execute_action(reply, action("book", patient_id=maria.pk, start=iso(16)))
-        with pytest.raises(ActionError):
-            execute_action(reply, None)
-
-        assert Appointment.objects.get().start == at(15)
-
-    def test_retry_ignores_fields_the_type_does_not_use(self, maria, consulta):
-        book = action("book", patient_id=maria.pk, start=iso(15))
-        move = action("move", appointment_id=consulta.pk, start=iso(16), duration=60)
-        booked, moved = suggestion(book), suggestion(move)
-        execute_action(booked, {**book, "new_patient": "Maria"})
-        execute_action(moved, {**move, "patient_id": maria.pk})
-
-        assert execute_action(booked, {**book, "new_patient": "Maria", "duration": None}) == booked.action_appointment
-        assert execute_action(moved, {**move, "patient_id": maria.pk, "offered_times": [iso(17)]}) == consulta
-
-    def test_retry_with_non_integer_ids_is_refused(self, maria, consulta):
-        book = action("book", patient_id=maria.pk, start=iso(15))
-        move = action("move", appointment_id=consulta.pk, start=iso(16), duration=60)
-        booked, moved = suggestion(book), suggestion(move)
-        execute_action(booked, book)
-        execute_action(moved, move)
-
-        with pytest.raises(ActionError):
-            execute_action(booked, {**book, "patient_id": float(maria.pk)})
-        with pytest.raises(ActionError):
-            execute_action(moved, {**move, "appointment_id": float(consulta.pk)})
-
-    def test_retry_with_an_action_after_removing_it_is_refused(self, maria):
-        reply = suggestion(action("book", patient_id=maria.pk, start=iso(15)))
-        execute_action(reply, None)
-
-        with pytest.raises(ActionError, match="outra ação"):
-            execute_action(reply, action("book", patient_id=maria.pk, start=iso(15)))
-
-        assert execute_action(reply, None) is None
-        assert not Appointment.objects.exists()
 
     @pytest.mark.parametrize(
         "final",
@@ -225,12 +147,7 @@ class TestBook:
         ],
     )
     def test_invalid_final_values_write_nothing(self, maria, final):
-        reply = suggestion(action("book", patient_id=maria.pk, start=iso(15)))
-
-        with pytest.raises(ActionError, match="inválida"):
-            execute_action(reply, final)
-
-        assert not Appointment.objects.exists()
+        assert_refused(suggestion(action("book", patient_id=maria.pk, start=iso(15))), final, "inválida")
 
 
 class TestMove:
@@ -250,9 +167,7 @@ class TestMove:
 
     def test_overlapping_its_own_time_is_fine(self, consulta):
         proposed = action("move", appointment_id=consulta.pk, start="2027-01-04T09:30", duration=60)
-
         execute_action(suggestion(proposed), proposed)
-
         consulta.refresh_from_db()
         assert consulta.start == at(9) + timedelta(minutes=30)
 
@@ -260,44 +175,30 @@ class TestMove:
         other = Appointment.objects.create(patient=maria, start=at(16))
         reply = suggestion(action("move", appointment_id=consulta.pk, start=iso(15), duration=60))
 
-        with pytest.raises(ActionError):
-            execute_action(reply, action("move", appointment_id=other.pk, start=iso(15), duration=60))
+        assert_refused(reply, action("move", appointment_id=other.pk, start=iso(15), duration=60))
 
-        other.refresh_from_db()
-        assert other.start == at(16)
-
-    def test_clash_writes_nothing(self, maria, consulta):
-        Appointment.objects.create(patient=maria, start=at(15))
-        proposed = action("move", appointment_id=consulta.pk, start=iso(15), duration=60)
-
-        with pytest.raises(ActionError, match="Conflita"):
-            execute_action(suggestion(proposed), proposed)
-
-        consulta.refresh_from_db()
-        assert (consulta.start, consulta.status) == (at(9), Appointment.Status.CONFIRMED)
-
-    def test_appointment_cancelled_since_the_draft_says_so(self, consulta):
-        proposed = action("move", appointment_id=consulta.pk, start=iso(15), duration=60)
-        reply = suggestion(proposed)
-        Appointment.objects.filter(pk=consulta.pk).update(status=Appointment.Status.CANCELLED)
-
-        with pytest.raises(ActionError, match="Essa consulta foi cancelada ou não existe mais"):
-            execute_action(reply, proposed)
-
-        consulta.refresh_from_db()
-        assert consulta.start == at(9)
-
-    def test_appointment_given_to_another_patient_since_the_draft_is_refused(self, consulta):
+    @pytest.mark.parametrize(
+        ("change", "error"),
+        [
+            (lambda c: Appointment.objects.create(patient=c.patient, start=at(15)), "Conflita"),
+            (
+                lambda c: Appointment.objects.filter(pk=c.pk).update(status=Appointment.Status.CANCELLED),
+                "Essa consulta foi cancelada ou não existe mais",
+            ),
+            (
+                lambda c: Appointment.objects.filter(pk=c.pk).update(
+                    patient=Patient.objects.create(name="Ana Lima", phone="+5511900000000", sex="F")
+                ),
+                "Essa consulta não é mais deste paciente",
+            ),
+        ],
+        ids=["clash", "cancelled since the Draft", "given to another patient since the Draft"],
+    )
+    def test_refused_writes_nothing(self, consulta, change, error):
         proposed = action("move", appointment_id=consulta.pk, start=iso(15), duration=60)
         reply = suggestion(proposed)
-        ana = Patient.objects.create(name="Ana Lima", phone="+5511900000000", sex="F")
-        Appointment.objects.filter(pk=consulta.pk).update(patient=ana)
-
-        with pytest.raises(ActionError, match="Essa consulta não é mais deste paciente"):
-            execute_action(reply, proposed)
-
-        consulta.refresh_from_db()
-        assert consulta.start == at(9)
+        change(consulta)
+        assert_refused(reply, proposed, error)
 
 
 class TestCancel:
@@ -318,59 +219,85 @@ class TestCancel:
 class TestOfferTimes:
     def test_records_the_outcome_and_books_nothing(self):
         proposed = action("offer_times", offered_times=[iso(15), iso(16)])
+        final = {**proposed, "offered_times": [iso(17)]}
         accepted, edited = suggestion(proposed), suggestion(proposed)
 
-        assert execute_action(accepted, proposed) is None
-        assert execute_action(edited, {**proposed, "offered_times": [iso(17)]}) is None
+        assert (execute_action(accepted, proposed), execute_action(edited, final)) == (None, None)
 
         assert not Appointment.objects.exists()
         accepted.refresh_from_db()
         edited.refresh_from_db()
         assert (accepted.action_outcome, accepted.action_appointment) == (Outcome.ACCEPTED, None)
-        assert edited.action_outcome == Outcome.EDITED
-        assert edited.action_final == {**proposed, "offered_times": [iso(17)]}
+        assert (edited.action_outcome, edited.action_final) == (Outcome.EDITED, final)
 
-    def test_a_taken_time_is_sent_but_flagged(self, consulta):
-        proposed = action("offer_times", offered_times=[iso(9), iso(16)])
+    @pytest.mark.parametrize(("times", "flagged"), [([iso(9), iso(16)], True), ([iso(15)], False)])
+    def test_a_taken_time_is_sent_but_flagged(self, consulta, times, flagged):
+        proposed = action("offer_times", offered_times=times)
         reply = suggestion(proposed)
-
         assert execute_action(reply, proposed) is None
-
         reply.refresh_from_db()
-        assert (reply.action_outcome, reply.action_times_unverified) == (Outcome.ACCEPTED, True)
+        assert (reply.action_outcome, reply.action_times_unverified) == (Outcome.ACCEPTED, flagged)
 
-    def test_free_times_are_not_flagged(self):
-        proposed = action("offer_times", offered_times=[iso(15)])
-        reply = suggestion(proposed)
 
-        execute_action(reply, proposed)
+class TestRetry:
+    """A reply already carried out is not carried out again."""
 
-        reply.refresh_from_db()
-        assert reply.action_times_unverified is False
+    @pytest.fixture
+    def done(self, maria, consulta):
+        return {
+            "book": action("book", patient_id=maria.pk, start=iso(15)),
+            "move": action("move", appointment_id=consulta.pk, start=iso(16), duration=60),
+            "offer_times": action("offer_times", offered_times=[iso(15)]),
+        }
 
-    def test_retry_with_offered_times_not_a_list_is_refused(self):
-        proposed = action("offer_times", offered_times=[iso(15)])
-        reply = suggestion(proposed)
-        execute_action(reply, proposed)
+    @pytest.mark.parametrize(
+        ("kind", "retry"),
+        [
+            pytest.param("book", lambda a: {**a, "start": "2027-01-04T18:00Z"}, id="same time in another form"),
+            pytest.param("book", lambda a: {**a, "new_patient": "Maria", "duration": None}, id="book unused fields"),
+            pytest.param("move", lambda a: {**a, "patient_id": 1, "offered_times": [iso(17)]}, id="move unused fields"),
+        ],
+    )
+    def test_same_values_return_the_appointment_again(self, done, kind, retry):
+        reply = suggestion(done[kind])
+        first = execute_action(reply, done[kind])
+        before = rows()
 
-        with pytest.raises(ActionError, match="outra ação"):
-            execute_action(reply, {**proposed, "offered_times": 5})
+        assert execute_action(SuggestedReply.objects.get(pk=reply.pk), retry(done[kind])) == first
+        assert rows() == before
+
+    @pytest.mark.parametrize(
+        ("kind", "retry", "error"),
+        [
+            ("book", lambda a: {**a, "start": iso(16)}, "de Maria Souza em 04/01 às 15:00. Para mudar, use a Agenda"),
+            ("book", lambda a: None, None),
+            ("book", lambda a: {**a, "patient_id": float(a["patient_id"])}, None),
+            ("move", lambda a: {**a, "appointment_id": float(a["appointment_id"])}, None),
+            ("offer_times", lambda a: {**a, "offered_times": 5}, "outra ação"),
+        ],
+    )
+    def test_other_values_are_refused(self, done, kind, retry, error):
+        reply = suggestion(done[kind])
+        execute_action(reply, done[kind])
+        assert_refused(reply, retry(done[kind]), error)
+
+    def test_an_action_after_removing_it_is_refused(self, done):
+        reply = suggestion(done["book"])
+        execute_action(reply, None)
+
+        assert_refused(reply, done["book"], "outra ação")
+        assert execute_action(reply, None) is None
 
 
 class TestRemoved:
-    def test_removed_writes_only_the_outcome(self, maria):
-        reply = suggestion(action("book", patient_id=maria.pk, start=iso(15)))
-
+    @pytest.mark.parametrize(
+        ("proposed", "outcome"),
+        [(action("book", patient_id=1, start="2027-01-04T15:00"), Outcome.REMOVED), (None, "")],
+        ids=["removed: writes only the outcome", "none proposed and none sent: records nothing"],
+    )
+    def test_sent_without_an_action(self, proposed, outcome):
+        reply = suggestion(proposed)
         assert execute_action(reply, None) is None
-
         assert not Appointment.objects.exists()
         reply.refresh_from_db()
-        assert (reply.action_outcome, reply.action_final, reply.action_appointment) == (Outcome.REMOVED, None, None)
-
-    def test_no_action_proposed_and_none_sent_records_nothing(self):
-        reply = suggestion(None)
-
-        assert execute_action(reply, None) is None
-
-        reply.refresh_from_db()
-        assert reply.action_outcome == ""
+        assert (reply.action_outcome, reply.action_final, reply.action_appointment) == (outcome, None, None)

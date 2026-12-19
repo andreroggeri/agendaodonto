@@ -88,7 +88,10 @@ def model(monkeypatch):
     queued: list[dict[str, Any]] = []
 
     def create(**_kwargs):
-        content = json.dumps(queued.pop(0))
+        item = queued.pop(0)
+        if isinstance(item, Exception):
+            raise item
+        content = json.dumps(item)
         usage = SimpleNamespace(prompt_tokens=100, completion_tokens=20)
         message = SimpleNamespace(message=SimpleNamespace(content=content))
         return SimpleNamespace(choices=[message], model="chat-model", usage=usage)
@@ -202,6 +205,16 @@ def test_regenerated_draft_breaking_style_keeps_the_first_unverified(model, sugg
     assert stored.draft_text == "Oi, Maria! Tenho segunda às 15h, pode ser?"
     assert (stored.action_proposed, stored.action_times_unverified) == ({**busy, "duration": 30}, True)
     assert (stored.prompt_tokens, stored.completion_tokens) == (300, 60)
+
+
+def test_unavailable_regeneration_keeps_the_first_unverified(model, suggestion, consulta):
+    busy = action("offer_times", offered_times=[at(9)])
+    model.queue([reply(busy), openai.APITimeoutError(request=MagicMock())])
+    stored = run(suggestion)
+    assert model.call_count == 2
+    assert stored.status == SuggestedReply.Status.READY
+    assert stored.draft_text == "Oi, Maria! Tenho segunda às 15h, pode ser?"
+    assert (stored.action_proposed, stored.action_times_unverified) == ({**busy, "duration": 30}, True)
 
 
 def test_unknown_ids_drop_the_action_but_keep_the_draft(model, suggestion, maria, caplog):
