@@ -3314,9 +3314,10 @@ export const apiSettingsTimeOffList = async ( options?: Parameters<typeof apiFet
 
 
 export const getApiSettingsTimeOffListQueryKey = () => {
-    return [
+    const queryKey = [
     `/api/settings/time-off/`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof apiSettingsTimeOffList>>, ErrorType<unknown>>;
     }
 
 
@@ -3335,7 +3336,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof apiSettingsTimeOffList>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof apiSettingsTimeOffList>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof apiSettingsTimeOffList>>, TError> }
 }
 
 export type ApiSettingsTimeOffListQueryResult = NonNullable<Awaited<ReturnType<typeof apiSettingsTimeOffList>>>
@@ -3351,7 +3352,7 @@ export function useApiSettingsTimeOffList<TData = Awaited<ReturnType<typeof apiS
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof apiSettingsTimeOffList>>, TError> }
 export function useApiSettingsTimeOffList<TData = Awaited<ReturnType<typeof apiSettingsTimeOffList>>, TError = ErrorType<unknown>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiSettingsTimeOffList>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -3361,19 +3362,19 @@ export function useApiSettingsTimeOffList<TData = Awaited<ReturnType<typeof apiS
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof apiSettingsTimeOffList>>, TError> }
 export function useApiSettingsTimeOffList<TData = Awaited<ReturnType<typeof apiSettingsTimeOffList>>, TError = ErrorType<unknown>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiSettingsTimeOffList>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof apiSettingsTimeOffList>>, TError> }
 export function useApiSettingsTimeOffList<TData = Awaited<ReturnType<typeof apiSettingsTimeOffList>>, TError = ErrorType<unknown>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiSettingsTimeOffList>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof apiSettingsTimeOffList>>, TError> } {
 
   const queryOptions = getApiSettingsTimeOffListQueryOptions(options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof apiSettingsTimeOffList>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -3476,9 +3477,10 @@ export const apiSettingsTimeOffRetrieve = async (id: number, options?: Parameter
 
 
 export const getApiSettingsTimeOffRetrieveQueryKey = (id: number,) => {
-    return [
+    const queryKey = [
     `/api/settings/time-off/${id}/`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof apiSettingsTimeOffRetrieve>>, ErrorType<unknown>>;
     }
 
 
@@ -3497,7 +3499,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof apiSettingsTimeOffRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof apiSettingsTimeOffRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof apiSettingsTimeOffRetrieve>>, TError> }
 }
 
 export type ApiSettingsTimeOffRetrieveQueryResult = NonNullable<Awaited<ReturnType<typeof apiSettingsTimeOffRetrieve>>>
@@ -3513,7 +3515,7 @@ export function useApiSettingsTimeOffRetrieve<TData = Awaited<ReturnType<typeof 
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof apiSettingsTimeOffRetrieve>>, TError> }
 export function useApiSettingsTimeOffRetrieve<TData = Awaited<ReturnType<typeof apiSettingsTimeOffRetrieve>>, TError = ErrorType<unknown>>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiSettingsTimeOffRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -3523,19 +3525,19 @@ export function useApiSettingsTimeOffRetrieve<TData = Awaited<ReturnType<typeof 
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof apiSettingsTimeOffRetrieve>>, TError> }
 export function useApiSettingsTimeOffRetrieve<TData = Awaited<ReturnType<typeof apiSettingsTimeOffRetrieve>>, TError = ErrorType<unknown>>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiSettingsTimeOffRetrieve>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof apiSettingsTimeOffRetrieve>>, TError> }
 export function useApiSettingsTimeOffRetrieve<TData = Awaited<ReturnType<typeof apiSettingsTimeOffRetrieve>>, TError = ErrorType<unknown>>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiSettingsTimeOffRetrieve>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof apiSettingsTimeOffRetrieve>>, TError> } {
 
   const queryOptions = getApiSettingsTimeOffRetrieveQueryOptions(id,options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof apiSettingsTimeOffRetrieve>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -3779,9 +3781,10 @@ export const apiSettingsWorkingHoursRetrieve = async ( options?: Parameters<type
 
 
 export const getApiSettingsWorkingHoursRetrieveQueryKey = () => {
-    return [
+    const queryKey = [
     `/api/settings/working-hours/`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof apiSettingsWorkingHoursRetrieve>>, ErrorType<unknown>>;
     }
 
 
@@ -3800,7 +3803,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof apiSettingsWorkingHoursRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof apiSettingsWorkingHoursRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof apiSettingsWorkingHoursRetrieve>>, TError> }
 }
 
 export type ApiSettingsWorkingHoursRetrieveQueryResult = NonNullable<Awaited<ReturnType<typeof apiSettingsWorkingHoursRetrieve>>>
@@ -3817,7 +3820,7 @@ export function useApiSettingsWorkingHoursRetrieve<TData = Awaited<ReturnType<ty
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof apiSettingsWorkingHoursRetrieve>>, TError> }
 /** The clinic's working hours for the whole week, read and replaced in one call. */
 export function useApiSettingsWorkingHoursRetrieve<TData = Awaited<ReturnType<typeof apiSettingsWorkingHoursRetrieve>>, TError = ErrorType<unknown>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiSettingsWorkingHoursRetrieve>>, TError, TData>> & Pick<
@@ -3828,21 +3831,21 @@ export function useApiSettingsWorkingHoursRetrieve<TData = Awaited<ReturnType<ty
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof apiSettingsWorkingHoursRetrieve>>, TError> }
 /** The clinic's working hours for the whole week, read and replaced in one call. */
 export function useApiSettingsWorkingHoursRetrieve<TData = Awaited<ReturnType<typeof apiSettingsWorkingHoursRetrieve>>, TError = ErrorType<unknown>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiSettingsWorkingHoursRetrieve>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof apiSettingsWorkingHoursRetrieve>>, TError> }
 /** The clinic's working hours for the whole week, read and replaced in one call. */
 export function useApiSettingsWorkingHoursRetrieve<TData = Awaited<ReturnType<typeof apiSettingsWorkingHoursRetrieve>>, TError = ErrorType<unknown>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiSettingsWorkingHoursRetrieve>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof apiSettingsWorkingHoursRetrieve>>, TError> } {
 
   const queryOptions = getApiSettingsWorkingHoursRetrieveQueryOptions(options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof apiSettingsWorkingHoursRetrieve>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
