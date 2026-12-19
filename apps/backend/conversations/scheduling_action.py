@@ -191,13 +191,14 @@ def _time(value: object) -> datetime:
     if not isinstance(value, str):
         raise _Invalid("missing time")
     try:
-        parsed = datetime.fromisoformat(value).replace(second=0, microsecond=0)
+        parsed = datetime.fromisoformat(value)
     except ValueError:
         raise _Invalid("bad time") from None
     parsed = parsed if parsed.tzinfo else parsed.replace(tzinfo=PRACTICE_TIMEZONE)
     try:  # check_slot adds the duration and converts zones: a slot at the edge of datetime's range overflows
-        for edge in (parsed, parsed + timedelta(minutes=MAX_DURATION)):
-            edge.astimezone(PRACTICE_TIMEZONE)
+        # Drop seconds in practice time, so an offset with seconds can't make the checked and stored times differ.
+        parsed = parsed.astimezone(PRACTICE_TIMEZONE).replace(second=0, microsecond=0)
+        (parsed + timedelta(minutes=MAX_DURATION)).astimezone(PRACTICE_TIMEZONE)
     except OverflowError:
         raise _Invalid("time out of range") from None
     return parsed

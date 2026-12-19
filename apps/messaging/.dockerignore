@@ -3,3 +3,4 @@ dist/
 .env
 whatsapp-session/
 baileys_auth_info*/
+src/generated/

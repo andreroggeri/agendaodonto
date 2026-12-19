@@ -105,8 +105,9 @@ class TestParse:
 
         assert result.invalid_reason == "time out of range"
 
-    def test_times_are_kept_to_the_minute(self):
-        result = check(raw("book", new_patient="João", start="2027-01-04T15:00:59.5"))
+    @pytest.mark.parametrize("start", ["2027-01-04T15:00:59.5", "2027-01-04T15:00:59.5-02:59:30"])
+    def test_times_are_kept_to_the_minute(self, start):
+        result = check(raw("book", new_patient="João", start=start))
 
         assert result.action is not None
         assert result.action.start == at(15)

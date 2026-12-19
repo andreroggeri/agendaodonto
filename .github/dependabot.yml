@@ -1,33 +1,65 @@
 version: 2
 
-# Dev tools (linters, type checkers, test runners) are grouped so each app
-# gets one dev-dependency PR per week instead of one PR per tool.
+# How updates are grouped, per app:
+# - Packages that must move together (Mantine, Prisma, Vitest, TanStack
+#   Router) always share one PR of their own, for every update type.
+#   Prisma spans dev and runtime deps, so it can't ride in either group.
+# - All other minor and patch updates come in at most two PRs a week:
+#   one for dev tools, one for runtime dependencies.
+# - All other major updates come one PR per package, because each can
+#   break things and needs its own review.
+# Groups are matched in order: a package joins the first group it fits.
+#
+# cooldown: wait a few days after a release before proposing it, so a
+# hijacked or broken release has time to be pulled first.
 updates:
   - package-ecosystem: "npm"
     directory: "/apps/messaging"
     schedule:
       interval: "weekly"
     target-branch: "main"
+    cooldown:
+      default-days: 3
     labels:
       - "dependencies"
       - "backend"
       - "javascript"
     groups:
+      prisma:
+        patterns: ["prisma", "@prisma/*"]
+      vitest:
+        patterns: ["vitest", "@vitest/*"]
       dev-dependencies:
         dependency-type: "development"
+        update-types: ["minor", "patch"]
+      production:
+        dependency-type: "production"
+        update-types: ["minor", "patch"]
 
   - package-ecosystem: "npm"
     directory: "/apps/webapp"
     schedule:
       interval: "weekly"
     target-branch: "main"
+    cooldown:
+      default-days: 3
     labels:
       - "dependencies"
       - "frontend"
       - "javascript"
     groups:
+      mantine:
+        patterns: ["@mantine/*"]
+      vitest:
+        patterns: ["vitest", "@vitest/*"]
+      tanstack-router:
+        patterns: ["@tanstack/react-router", "@tanstack/router-*"]
       dev-dependencies:
         dependency-type: "development"
+        update-types: ["minor", "patch"]
+      production:
+        dependency-type: "production"
+        update-types: ["minor", "patch"]
 
   # Dependabot does not support `dependency-type` in groups for uv,
   # so the dev group lists the tools by name. Add new dev tools here.
@@ -36,6 +68,8 @@ updates:
     schedule:
       interval: "weekly"
     target-branch: "main"
+    cooldown:
+      default-days: 3
     labels:
       - "dependencies"
       - "backend"
@@ -52,15 +86,37 @@ updates:
           - "responses"
           - "ruff"
           - "ty"
+        update-types: ["minor", "patch"]
+      production:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: "docker"
+    directories:
+      - "/apps/backend"
+      - "/apps/messaging"
+      - "/apps/webapp"
+    schedule:
+      interval: "weekly"
+    target-branch: "main"
+    cooldown:
+      default-days: 3
+    labels:
+      - "dependencies"
+    groups:
+      docker-images:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
     target-branch: "main"
+    cooldown:
+      default-days: 3
     labels:
       - "dependencies"
     groups:
       github-actions:
-        patterns:
-          - "*"
+        patterns: ["*"]
