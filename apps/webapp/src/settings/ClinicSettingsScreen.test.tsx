@@ -25,7 +25,11 @@ describe('Configurações', () => {
   })
 
   it.each(['laptop', 'phone'] as const)('opens from the header on %s', async (device) => {
-    server.use(http.get<PathParams, never, Appointment[]>('/api/appointments/', () => HttpResponse.json([])))
+    server.use(
+      http.get<PathParams, never, Appointment[]>('/api/appointments/', () => HttpResponse.json([])),
+      http.get('/api/settings/working-hours/', () => HttpResponse.json({ ranges: [] })),
+      http.get('/api/settings/time-off/', () => HttpResponse.json([])),
+    )
     mockScreen(device)
     const user = userEvent.setup()
     renderApp()

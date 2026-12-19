@@ -28,6 +28,7 @@ spec:
           command: ["celery", "-A", "config", "worker", "--loglevel", "info", "--queues", "celery", "--concurrency", {{ .Values.backend.worker.concurrency | quote }}]
           env:
             {{- include "agendaodonto.backendEnv" . | nindent 12 }}
+            {{- include "agendaodonto.cardPhotosEnv" . | nindent 12 }}
           resources:
             {{- toYaml .Values.backend.worker.resources | nindent 12 }}
       {{- with .Values.nodeSelector }}
