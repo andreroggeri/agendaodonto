@@ -52,3 +52,12 @@ class SuggestedReplyAdmin(SuggestedReplyAdminBase):
     list_display = ["created_at", "conversation", "status", "category", "model"]
     list_filter = ["status", "category"]
     raw_id_fields = ["conversation", "trigger_message"]
+    # Written by the Draft pipeline and the Dentist's decision, not by staff.
+    readonly_fields = [
+        "action_proposed",
+        "action_final",
+        "action_outcome",
+        "action_blocked_reason",
+        "action_times_unverified",
+        "action_appointment",
+    ]

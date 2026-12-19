@@ -9,7 +9,7 @@ import makeWASocket, {
   generateMessageIDV2,
   normalizeMessageContent,
 } from '@whiskeysockets/baileys';
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient } from '../generated/prisma/client';
 import pino from 'pino';
 import { MessageForwarder } from '../ingest/forwarder';
 import logger from '../logging';
