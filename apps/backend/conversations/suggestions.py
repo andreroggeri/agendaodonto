@@ -223,6 +223,14 @@ def _prompt_content(message: ChatMessage) -> str:
     return f"{content}\n{_card_line(read)}" if content else _card_line(read)
 
 
+def _thread_entry(message: ChatMessage, content: str) -> dict[str, str]:
+    speaker = "Dentista" if message.from_me else "Paciente"
+    if message.is_reminder:
+        speaker = "Lembrete automático"
+    sent_at = timezone.localtime(message.timestamp).isoformat(timespec="minutes")
+    return {"autor": speaker, "enviada_em": sent_at, "texto": content}
+
+
 def _thread_and_burst(conversation: Conversation) -> tuple[list[dict[str, str]], list[str]]:
     """Recent messages for the prompt, and the Patient's current turn (texts since the last manual reply)."""
     # Same order as is_latest_live_message: receipt order within each second.
@@ -235,11 +243,7 @@ def _thread_and_burst(conversation: Conversation) -> tuple[list[dict[str, str]],
             burst.clear()  # Any manual reply, even an uncaptioned photo, ends the Patient's turn.
         content = _prompt_content(message)
         if content:
-            speaker = "Dentista" if message.from_me else "Paciente"
-            if message.is_reminder:
-                speaker = "Lembrete automático"
-            sent_at = timezone.localtime(message.timestamp).isoformat(timespec="minutes")
-            thread.append({"autor": speaker, "enviada_em": sent_at, "texto": content})
+            thread.append(_thread_entry(message, content))
             if not message.from_me and (text := message_content(message)):
                 burst.append(text)  # Style retrieval matches what the Patient wrote, not the card line.
     return thread, burst
