@@ -1,4 +1,3 @@
-import { ApiError } from '../api/fetcher'
 import type {
   ConversationAppointment,
   ConversationPatient,
@@ -7,6 +6,7 @@ import type {
   SendSuggestionRequest,
   SuggestedReplyAction,
 } from '../api/generated/model'
+import { ApiError } from '../api/fetcher'
 
 const TIME_ZONE = 'America/Sao_Paulo'
 const weekday = new Intl.DateTimeFormat('pt-BR', {
@@ -43,49 +43,6 @@ export function actionLine(action: SuggestedReplyAction) {
     case 'offer_times':
       return `Oferecer horários: ${action.offered_times.map((t) => formatSlot(t)).join(', ')}`
   }
-}
-
-// Booked, moved or cancelled by a send whose message then failed: shown as done, resent as is.
-export const actionRan = (a: SuggestedReplyAction) => a.outcome === 'accepted' || a.outcome === 'edited'
-
-// The line once the action ran: "Agendado: qui 15/01, 15:00".
-export function doneLine(action: SuggestedReplyAction) {
-  switch (action.type) {
-    case 'book':
-      return `Agendado: ${formatSlot(action.start, ', ')}`
-    case 'move':
-      return `Remarcado para ${formatSlot(action.start, ', ')}`
-    case 'cancel':
-      return `Cancelado: ${formatSlot(action.appointment?.start, ', ')}`
-    case 'offer_times':
-      return actionLine(action)
-  }
-}
-
-// What a failed send tells about the action: why it couldn't run (nothing was booked or sent), or the
-// Appointment it booked, moved or cancelled before the message failed.
-export function sendFailure(error: unknown) {
-  const data = error instanceof ApiError ? (error.data as Partial<ReplyError> | undefined) : undefined
-  return {
-    actionError: data?.code === 'action_failed' && data.detail ? data.detail : null,
-    appointment: data?.appointment ?? null,
-  }
-}
-
-// Said after a send that ran the action but whose message failed (or may not have gone, on a timeout).
-export function appointmentNotice(
-  type: SuggestedReplyAction['type'] | undefined,
-  appointment: ConversationAppointment,
-  maybeSent: boolean,
-) {
-  const slot = formatSlot(appointment.start, ', ')
-  const done =
-    appointment.status === 'cancelled'
-      ? `Consulta de ${slot} cancelada.`
-      : type === 'move'
-        ? `Consulta remarcada para ${slot}.`
-        : `Consulta agendada para ${slot}.`
-  return maybeSent ? done : `${done} A mensagem não foi enviada.`
 }
 
 const MIN_DURATION = 5
@@ -182,4 +139,47 @@ export function actionSendBody(
   // The backend takes the same values again without booking twice.
   if (actionRan(proposed)) return { action: toActionRequest(proposed) }
   return { action: removed ? null : toActionRequest(editedAction(proposed, edit)) }
+}
+
+// Booked, moved or cancelled by a send whose message then failed: shown as done, resent as is.
+export const actionRan = (a: SuggestedReplyAction) => a.outcome === 'accepted' || a.outcome === 'edited'
+
+// The line once the action ran: "Agendado: qui 15/01, 15:00".
+export function doneLine(action: SuggestedReplyAction) {
+  switch (action.type) {
+    case 'book':
+      return `Agendado: ${formatSlot(action.start, ', ')}`
+    case 'move':
+      return `Remarcado para ${formatSlot(action.start, ', ')}`
+    case 'cancel':
+      return `Cancelado: ${formatSlot(action.appointment?.start, ', ')}`
+    case 'offer_times':
+      return actionLine(action)
+  }
+}
+
+// What a failed send tells about the action: why it couldn't run (nothing was booked or sent), or the
+// Appointment it booked, moved or cancelled before the message failed.
+export function sendFailure(error: unknown) {
+  const data = error instanceof ApiError ? (error.data as Partial<ReplyError> | undefined) : undefined
+  return {
+    actionError: data?.code === 'action_failed' && data.detail ? data.detail : null,
+    appointment: data?.appointment ?? null,
+  }
+}
+
+// Said after a send that ran the action but whose message failed (or may not have gone, on a timeout).
+export function appointmentNotice(
+  type: SuggestedReplyAction['type'] | undefined,
+  appointment: ConversationAppointment,
+  maybeSent: boolean,
+) {
+  const slot = formatSlot(appointment.start, ', ')
+  const done =
+    appointment.status === 'cancelled'
+      ? `Consulta de ${slot} cancelada.`
+      : type === 'move'
+        ? `Consulta remarcada para ${slot}.`
+        : `Consulta agendada para ${slot}.`
+  return maybeSent ? done : `${done} A mensagem não foi enviada.`
 }
