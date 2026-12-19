@@ -18,6 +18,13 @@ from .scheduling_action import ActionType, SchedulingAction, _duration, _Invalid
 
 _Outcome = SuggestedReply.ActionOutcome
 _DONE = (_Outcome.ACCEPTED, _Outcome.EDITED, _Outcome.REMOVED)
+# A superseded or answered-elsewhere Draft drops its action with it: it is never run later.
+_CLOSED = (SuggestedReply.Status.SUPERSEDED, SuggestedReply.Status.REPLIED_ELSEWHERE)
+
+
+def action_ran(reply: SuggestedReply) -> bool:
+    """Whether the action was booked, moved or cancelled; a send retry must then repeat the same values."""
+    return reply.action_outcome in (_Outcome.ACCEPTED, _Outcome.EDITED)
 
 
 class ActionError(Exception):
@@ -38,6 +45,8 @@ def execute_action(reply: SuggestedReply, final: dict[str, Any] | None) -> Appoi
             if not _same(final, locked.action_final):
                 raise ActionError(_already_done(locked.action_appointment))
             return locked.action_appointment
+        if locked.status in _CLOSED:
+            raise ActionError("Esta sugestão não está mais disponível.")
         proposed = locked.action_proposed
         if final is None:
             if proposed is not None:

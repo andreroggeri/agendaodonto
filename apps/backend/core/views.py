@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import DatabaseError, connection
 from django.http import HttpRequest, JsonResponse
 from drf_spectacular.utils import extend_schema
@@ -23,6 +24,7 @@ def health(request: HttpRequest) -> JsonResponse:
 class MeSerializer(serializers.Serializer):
     email = serializers.EmailField()
     name = serializers.CharField(allow_blank=True, help_text="Display name from tinyauth. Empty if unknown.")
+    ai_scheduling_enabled = serializers.BooleanField(help_text="Drafts may carry a scheduling action (#472).")
 
 
 class MeView(APIView):
@@ -30,7 +32,13 @@ class MeView(APIView):
 
     @extend_schema(responses=MeSerializer)
     def get(self, request: Request) -> Response:
-        return Response(MeSerializer({"email": request.user.email, "name": request.user.get_full_name()}).data)
+        user = request.user
+        me = {
+            "email": user.email,
+            "name": user.get_full_name(),
+            "ai_scheduling_enabled": settings.AI_SCHEDULING_ENABLED,
+        }
+        return Response(MeSerializer(me).data)
 
 
 @extend_schema(exclude=True)  # the schema is for the webapp; it can't call these

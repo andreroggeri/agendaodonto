@@ -18,7 +18,7 @@ class TestRemoteEmailHeader:
         response = client.get(ME_URL, headers=as_dentist)
 
         assert response.status_code == 200
-        assert response.json() == {"email": DENTIST_EMAIL, "name": ""}
+        assert response.json() == {"email": DENTIST_EMAIL, "name": "", "ai_scheduling_enabled": False}
 
     def test_email_is_lowercased_and_trimmed(self, client):
         response = client.get(ME_URL, headers={"Remote-Email": "  Dentist@Example.COM "})
@@ -41,7 +41,7 @@ class TestRemoteEmailHeader:
         response = client.get(ME_URL, headers=as_other_user)
 
         assert response.status_code == 200
-        assert response.json() == {"email": OTHER_EMAIL, "name": ""}
+        assert response.json() == {"email": OTHER_EMAIL, "name": "", "ai_scheduling_enabled": False}
         users = get_user_model().objects.order_by("username")
         assert [u.username for u in users] == [OTHER_EMAIL, DENTIST_EMAIL]
         assert all(u.is_staff and u.is_superuser for u in users)
@@ -92,7 +92,7 @@ class TestRemoteNameHeader:
     def test_name_is_saved_and_returned(self, client):
         response = client.get(ME_URL, headers=self.name_header(self.NAME))
 
-        assert response.json() == {"email": DENTIST_EMAIL, "name": self.NAME}
+        assert response.json() == {"email": DENTIST_EMAIL, "name": self.NAME, "ai_scheduling_enabled": False}
         assert self.stored_name() == ("Andre", "Roggeri Campos")
 
     def test_accent_stripped_by_tinyauth_is_saved_as_sent(self, client):

@@ -207,6 +207,8 @@ class SuggestedReply(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    # Not a column: the inbox query loads the Appointment a move/cancel action is about.
+    action_target: Appointment | None
 
     class Meta:
         ordering = ["-created_at", "-id"]
