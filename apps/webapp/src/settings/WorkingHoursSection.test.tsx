@@ -41,6 +41,7 @@ describe('Horário de atendimento', () => {
     server.use(
       http.get('/api/settings/clinic/', () => HttpResponse.json(SETTINGS)),
       http.get(URL, () => HttpResponse.json(WEEK)),
+      http.get('/api/settings/time-off/', () => HttpResponse.json([])),
     )
   })
 
