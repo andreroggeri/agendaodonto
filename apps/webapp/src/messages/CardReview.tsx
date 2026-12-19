@@ -87,27 +87,7 @@ export function CardReview({ read, conversationId }: { read: CardRead; conversat
   const busy = save.isPending || ignore.isPending
   const error = save.error ?? ignore.error
   const blocked = blockedReason(read, choice, sex)
-  const patient = (
-    <PatientPicker
-      lazy
-      label={undefined}
-      aria-label="Paciente"
-      size="xs"
-      placeholder="Buscar paciente"
-      initial={null}
-      pinned={pinnedOptions(read)}
-      value={choice === null ? null : String(choice)}
-      onChange={(v) => setChoice(v === null || v === NEW ? v : Number(v))}
-      allowDeselect={false}
-      className={classes.cardReadPicker}
-    />
-  )
-  const fields: [string, ReactNode][] = [
-    ['Paciente', patient],
-    ['Convênio', read.dental_plan?.name || read.plan_text_read || '—'],
-    ['Nº', read.card_number ? formatCardNumber(read.card_number) : '—'],
-    ['Nascimento', read.birth_date ? formatBirthDate(read.birth_date) : '—'],
-  ]
+  const fields = readFields(read, <CardPatientPicker read={read} choice={choice} onChange={setChoice} />)
   return (
     <Paper component="section" aria-label="Carteirinha detectada" withBorder radius="lg" className={classes.cardRead}>
       <Stack gap="xs">
@@ -124,21 +104,7 @@ export function CardReview({ read, conversationId }: { read: CardRead; conversat
             ))}
           </dl>
         </div>
-        {choice === NEW && (
-          <Group gap="xs">
-            <span className={classes.muted} id={`card-read-${read.id}-sex`}>
-              Sexo:
-            </span>
-            <SegmentedControl
-              size="xs"
-              radius="xl"
-              aria-labelledby={`card-read-${read.id}-sex`}
-              value={sex}
-              data={SEX_OPTIONS}
-              onChange={setSex}
-            />
-          </Group>
-        )}
+        {choice === NEW && <SexToggle id={`card-read-${read.id}-sex`} value={sex} onChange={setSex} />}
         <Group gap="xs" justify="flex-end">
           {blocked && <span className={classes.muted}>{blocked}</span>}
           <Button
@@ -175,6 +141,51 @@ export function CardReview({ read, conversationId }: { read: CardRead; conversat
         )}
       </Stack>
     </Paper>
+  )
+}
+
+function readFields(read: CardRead, patient: ReactNode): [string, ReactNode][] {
+  return [
+    ['Paciente', patient],
+    ['Convênio', read.dental_plan?.name || read.plan_text_read || '—'],
+    ['Nº', read.card_number ? formatCardNumber(read.card_number) : '—'],
+    ['Nascimento', read.birth_date ? formatBirthDate(read.birth_date) : '—'],
+  ]
+}
+
+function CardPatientPicker(p: { read: CardRead; choice: Choice; onChange: (choice: Choice) => void }) {
+  return (
+    <PatientPicker
+      lazy
+      label={undefined}
+      aria-label="Paciente"
+      size="xs"
+      placeholder="Buscar paciente"
+      initial={null}
+      pinned={pinnedOptions(p.read)}
+      value={p.choice === null ? null : String(p.choice)}
+      onChange={(v) => p.onChange(v === null || v === NEW ? v : Number(v))}
+      allowDeselect={false}
+      className={classes.cardReadPicker}
+    />
+  )
+}
+
+function SexToggle({ id, value, onChange }: { id: string; value: string; onChange: (sex: string) => void }) {
+  return (
+    <Group gap="xs">
+      <span className={classes.muted} id={id}>
+        Sexo:
+      </span>
+      <SegmentedControl
+        size="xs"
+        radius="xl"
+        aria-labelledby={id}
+        value={value}
+        data={SEX_OPTIONS}
+        onChange={onChange}
+      />
+    </Group>
   )
 }
 
