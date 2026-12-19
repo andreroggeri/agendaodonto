@@ -8,7 +8,9 @@ import {
   NEW_PATIENT,
   actionHold,
   actionLine,
+  actionRan,
   actionSendBody,
+  doneLine,
   editedAction,
   isTimed,
   patientOptions,
@@ -28,9 +30,24 @@ export type DraftActionState = {
 type DraftActionProps = { state: DraftActionState; conversation: Conversation; busy: boolean }
 
 // The Draft's scheduling action, above its text: what Enviar will do, its time and Patient to edit,
-// and a way to send the text alone.
-export function DraftAction({ state, conversation, busy }: DraftActionProps) {
+// and a way to send the text alone. `error`: why the last Enviar couldn't run it.
+export function DraftAction({ state, conversation, busy, error }: DraftActionProps & { error?: string | null }) {
   const { action } = state
+  const failed = error && (
+    <p role="alert" className={classes.error}>
+      {error} Nada foi enviado.
+    </p>
+  )
+  if (actionRan(action)) {
+    return (
+      <div className={classes.draftAction}>
+        <Text size="sm" fw={500} className="ao-num">
+          {doneLine(action)}
+        </Text>
+        {failed}
+      </div>
+    )
+  }
   const hold = actionHold(action)
   return (
     <div className={classes.draftAction}>
@@ -44,6 +61,7 @@ export function DraftAction({ state, conversation, busy }: DraftActionProps) {
       </Group>
       {isTimed(action) && <SlotFields state={state} busy={busy} />}
       {action.type === 'book' && <PatientFields state={state} conversation={conversation} busy={busy} />}
+      {failed}
       {hold && <p className={classes.error}>{hold} Remova a ação para enviar só o texto.</p>}
       {action.times_unverified && <p className={classes.warning}>Alguns horários não foram conferidos na agenda.</p>}
     </div>
@@ -149,8 +167,9 @@ export function useDraftAction(active: SuggestedReply | null) {
   const removed = id !== undefined && removedFor === id
   const edit = id !== undefined && edits.id === id ? edits.edit : {}
   const proposed = aiScheduling && !removed ? (active?.action ?? null) : null
-  const action = proposed && editedAction(proposed, edit)
-  const held = action !== null && actionHold(action) !== null
+  const ran = proposed !== null && actionRan(proposed)
+  const action = proposed && (ran ? proposed : editedAction(proposed, edit))
+  const held = action !== null && !ran && actionHold(action) !== null
   const body = actionSendBody(aiScheduling, active?.action, removed, edit)
   const shown: DraftActionState | null =
     proposed && action

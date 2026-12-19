@@ -43,8 +43,14 @@ const sent: ChatMessage = {
   timestamp: '2027-01-10T10:00:00Z',
 }
 
-function serveDraft(action: SuggestedReplyAction | null, aiScheduling = true, patients: ConversationPatient[] = []) {
-  const conversation: Conversation = {
+function serveDraft(
+  action: SuggestedReplyAction | null,
+  aiScheduling = true,
+  patients: ConversationPatient[] = [],
+  // Answers the card's send instead of a 201; may change what the inbox shows next.
+  reply?: (conversation: Conversation) => { response: Response; next?: Conversation },
+) {
+  let conversation: Conversation = {
     id: 1,
     remote_jid: '5511900000001@s.whatsapp.net',
     phone: '+5511900000001',
@@ -82,7 +88,10 @@ function serveDraft(action: SuggestedReplyAction | null, aiScheduling = true, pa
     http.post('/api/conversations/:id/suggestions/:suggestionId/send/', async ({ request }) => {
       const body = await request.text()
       received.sends.push(body ? (JSON.parse(body) as SendSuggestionRequest) : undefined)
-      return HttpResponse.json(sent, { status: 201 })
+      if (!reply) return HttpResponse.json(sent, { status: 201 })
+      const { response, next } = reply(conversation)
+      conversation = next ?? conversation
+      return response
     }),
     http.post('/api/conversations/:id/messages/', async ({ request }) => {
       received.replies.push((await request.json()) as SendMessageRequest)
@@ -167,14 +176,17 @@ describe('Draft scheduling action', () => {
     )
   })
 
-  it('hides the action and sends without it when AI scheduling is off', async () => {
-    const received = serveDraft(book, false)
-    const card = await findCard()
-    await userEvent.click(await card.findByRole('button', { name: 'Enviar sugestão' }))
-    await waitFor(() => expect(received.sends).toHaveLength(1))
-    expect(card.queryByText(/Agendar/)).not.toBeInTheDocument()
-    expect(received.sends[0]).not.toHaveProperty('action')
-  })
+  it.each([book, { ...book, outcome: 'accepted' as const }])(
+    'hides $outcome action, sends none when off',
+    async (a) => {
+      const received = serveDraft(a, false)
+      const card = await findCard()
+      await userEvent.click(await card.findByRole('button', { name: 'Enviar sugestão' }))
+      await waitFor(() => expect(received.sends).toHaveLength(1))
+      expect(card.queryByText(/Agendar|Agendado/)).not.toBeInTheDocument()
+      expect(received.sends[0]).not.toHaveProperty('action')
+    },
+  )
 
   it('sends the edited time and duration, and lifts a clash once the time changes', async () => {
     const received = serveDraft({ ...book, blocked_reason: 'Conflito: 15:00 já ocupado.' })
@@ -240,5 +252,62 @@ describe('Draft scheduling action', () => {
         },
       ]),
     )
+  })
+
+  const appointment = { id: 3, start: book.start ?? '', duration: 30, status: 'pending' } as const
+  const unavailable = { code: 'messaging_unavailable', detail: 'WhatsApp indisponível.', appointment }
+
+  it('keeps the card and her edits with the reason when booking fails', async () => {
+    serveDraft(book, true, [], () => ({
+      response: HttpResponse.json({ code: 'action_failed', detail: 'Conflito: 15:00 já ocupado' }, { status: 400 }),
+    }))
+    const card = await findCard()
+    await userEvent.clear(await card.findByLabelText('Duração (min)'))
+    await userEvent.type(card.getByLabelText('Duração (min)'), '45')
+    await userEvent.click(card.getByRole('button', { name: 'Enviar sugestão' }))
+    expect(await card.findByText('Conflito: 15:00 já ocupado Nada foi enviado.')).toBeInTheDocument()
+    expect(card.getByLabelText('Duração (min)')).toHaveValue('45')
+    expect(card.getByText(DRAFT)).toBeInTheDocument()
+    await userEvent.clear(card.getByLabelText('Horário'))
+    await userEvent.type(card.getByLabelText('Horário'), '16:30')
+    expect(card.queryByText(/Conflito/)).not.toBeInTheDocument()
+  })
+
+  it('says the Appointment was booked when the message fails, even once the Draft is gone', async () => {
+    serveDraft(book, true, [], (conversation) => ({
+      response: HttpResponse.json(unavailable, { status: 503 }),
+      next: { ...conversation, active_suggestion: null },
+    }))
+    const card = await findCard()
+    await userEvent.click(await card.findByRole('button', { name: 'Enviar sugestão' }))
+    expect(
+      await screen.findByText('Consulta agendada para qui 14/01, 15:00. A mensagem não foi enviada.'),
+    ).toBeInTheDocument()
+    await waitFor(() => expect(card.queryByText(DRAFT)).not.toBeInTheDocument())
+    expect(screen.getByText(/Consulta agendada para/)).toBeInTheDocument()
+  })
+
+  it('shows a booked action as done and retries the send with it on phone', async () => {
+    mockScreen('phone')
+    const received = serveDraft(book, true, [], (conversation) => ({
+      response: HttpResponse.json(unavailable, { status: 503 }),
+      next: {
+        ...conversation,
+        active_suggestion: conversation.active_suggestion && {
+          ...conversation.active_suggestion,
+          action: { ...book, outcome: 'accepted', appointment },
+        },
+      },
+    }))
+    const card = await findCard()
+    await userEvent.click(await card.findByRole('button', { name: 'Enviar sugestão' }))
+    expect(await card.findByText('Agendado: qui 14/01, 15:00')).toBeInTheDocument()
+    expect(card.getByText('WhatsApp indisponível.')).toBeInTheDocument()
+    expect(screen.getByText(/Consulta agendada para qui 14\/01, 15:00\./)).toBeInTheDocument()
+    expect(card.queryByRole('button', { name: 'Remover ação' })).not.toBeInTheDocument()
+    expect(card.queryByLabelText('Horário')).not.toBeInTheDocument()
+    await userEvent.click(card.getByRole('button', { name: 'Enviar sugestão' }))
+    const action = { ...ACTION_KEYS, start: book.start, offered_times: [] }
+    await waitFor(() => expect(received.sends).toEqual([{ action }, { action }]))
   })
 })

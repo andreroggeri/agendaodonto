@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import type { ConversationPatient, SuggestedReplyAction } from '../api/generated/model'
+import { ApiError } from '../api/fetcher'
 import {
   actionHold,
   actionLine,
   actionSendBody,
+  appointmentNotice,
+  doneLine,
   editedAction,
   formatSlot,
   patientOptions,
+  sendFailure,
   slotInputs,
   slotStart,
 } from './schedulingAction'
@@ -145,5 +149,49 @@ describe('actionSendBody', () => {
       start: FRI,
       duration: 60,
     })
+  })
+})
+
+const appointment = { id: 3, start: THU, duration: 30, status: 'pending' } as const
+
+describe('once the action ran', () => {
+  it('says what was done, in the past tense', () => {
+    expect(doneLine(action({ outcome: 'accepted' }))).toBe('Agendado: qui 14/01, 15:00')
+    expect(doneLine(action({ type: 'move', start: FRI, outcome: 'edited' }))).toBe('Remarcado para sex 15/01, 10:00')
+    expect(
+      doneLine(action({ type: 'cancel', start: null, appointment: { ...appointment, status: 'cancelled' } })),
+    ).toBe('Cancelado: qui 14/01, 15:00')
+  })
+
+  it('resends the values that ran, ignoring edits', () => {
+    expect(actionSendBody(true, action({ outcome: 'edited' }), false, { start: FRI })).toEqual({
+      action: expect.objectContaining({ start: THU, patient_id: 7 }) as unknown,
+    })
+  })
+})
+
+describe('sendFailure', () => {
+  it('reads a booking error or the Appointment an action touched', () => {
+    expect(sendFailure(new ApiError(400, { code: 'action_failed', detail: 'Conflito: 15:00 já ocupado' }))).toEqual({
+      actionError: 'Conflito: 15:00 já ocupado',
+      appointment: null,
+    })
+    expect(sendFailure(new ApiError(503, { code: 'messaging_unavailable', detail: 'x', appointment }))).toEqual({
+      actionError: null,
+      appointment,
+    })
+    expect(sendFailure(new Error('network'))).toEqual({ actionError: null, appointment: null })
+  })
+})
+
+describe('appointmentNotice', () => {
+  it('says the Appointment changed and whether the message went', () => {
+    expect(appointmentNotice('book', appointment, false)).toBe(
+      'Consulta agendada para qui 14/01, 15:00. A mensagem não foi enviada.',
+    )
+    expect(appointmentNotice('move', appointment, true)).toBe('Consulta remarcada para qui 14/01, 15:00.')
+    expect(appointmentNotice('cancel', { ...appointment, status: 'cancelled' }, false)).toBe(
+      'Consulta de qui 14/01, 15:00 cancelada. A mensagem não foi enviada.',
+    )
   })
 })
