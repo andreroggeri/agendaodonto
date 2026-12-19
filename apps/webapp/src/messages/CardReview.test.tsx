@@ -116,6 +116,16 @@ describe.each(['laptop', 'phone'] as const)('Carteirinha detectada (%s)', (kind)
     expect(within(card).getByRole('button', { name: 'Salvar' })).toBeEnabled()
   })
 
+  it('closes the zoom and says the photo expired when the zoomed photo fails to load', async () => {
+    serveThread(PENDING, kind)
+    await userEvent.click(await screen.findByRole('button', { name: 'Ampliar foto da carteirinha' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Foto da carteirinha' })
+    fireEvent.error(within(dialog).getByRole('img', { name: 'Foto da carteirinha ampliada' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    const card = screen.getByRole('region', { name: 'Carteirinha detectada' })
+    expect(within(card).getByText('Foto expirada')).toBeInTheDocument()
+  })
+
   it('Salvar sends the request and collapses to a note', async () => {
     const { requests } = serveThread(PENDING, kind)
     await userEvent.click(await screen.findByRole('button', { name: 'Salvar' }))

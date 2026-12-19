@@ -114,7 +114,15 @@ function CardPhoto({ read }: { read: CardRead }) {
         <img src={src} alt="Foto da carteirinha" className={classes.cardReadThumb} onError={() => setFailed(true)} />
       </UnstyledButton>
       <Modal opened={zoomed} onClose={() => setZoomed(false)} title="Foto da carteirinha" size="xl" centered>
-        <img src={src} alt="Foto da carteirinha ampliada" className={classes.cardReadZoom} />
+        <img
+          src={src}
+          alt="Foto da carteirinha ampliada"
+          className={classes.cardReadZoom}
+          onError={() => {
+            setZoomed(false)
+            setFailed(true)
+          }}
+        />
       </Modal>
     </>
   )
