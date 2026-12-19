@@ -3,3 +3,5 @@ dist/
 .env
 whatsapp-session/
 baileys_auth_info*/
+# Prisma Client, written by `prisma generate` (runs on npm install).
+src/generated/

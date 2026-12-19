@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import { serve } from '@hono/node-server';
-import db from './database';
+import { createPrismaClient } from './database';
 import { buildApp } from './http/app';
 import { HttpMessageForwarder } from './ingest/forwarder';
 import logger from './logging';
@@ -11,6 +11,7 @@ import { BaileysWhatsApp } from './whatsapp/baileys';
 
 void (async () => {
   const settings = loadSettings();
+  const db = createPrismaClient();
   const ledger = new SendLedger(db);
   let forwarder: HttpMessageForwarder | undefined;
   if (settings.backendUrl && settings.serviceToken) {
