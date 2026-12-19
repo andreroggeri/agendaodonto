@@ -167,13 +167,19 @@ describe('Draft scheduling action', () => {
     const card = await findCard()
     await card.findByText('Agendar qui 14/01, 15:00')
     await userEvent.click(card.getByRole('button', { name: 'Editar' }))
+    // Retimed after Editar, her untouched Draft text waits like the card's Enviar.
+    await userEvent.clear(card.getByLabelText('Horário'))
+    await userEvent.type(card.getByLabelText('Horário'), '16:30')
+    expect(screen.getAllByText('O horário mudou. Revise o texto antes de enviar.')).toHaveLength(2)
+    await userEvent.type(screen.getByRole('textbox', { name: 'Escreva uma resposta' }), '{Enter}')
+    expect(screen.getByRole('button', { name: 'Enviar' })).toBeDisabled()
     await userEvent.type(screen.getByRole('textbox', { name: 'Escreva uma resposta' }), ' Até lá!{Enter}')
     await waitFor(() =>
       expect(received.replies).toEqual([
         {
           text: `${DRAFT} Até lá!`,
           suggestion_id: 75,
-          action: { ...ACTION_KEYS, start: book.start, offered_times: [] },
+          action: { ...ACTION_KEYS, start: '2027-01-14T16:30:00-03:00', offered_times: [] },
         },
       ]),
     )
