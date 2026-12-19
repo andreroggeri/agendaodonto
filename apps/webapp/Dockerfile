@@ -1,6 +1,6 @@
 # Build the SPA with Node, then serve the static files with unprivileged nginx on port 8080.
 # Build on the runner's own platform: the output is static files, so no slow arm64 emulation.
-FROM --platform=$BUILDPLATFORM node:25-alpine AS build
+FROM --platform=$BUILDPLATFORM node:24-alpine AS build
 
 WORKDIR /app
 COPY package.json package-lock.json ./
