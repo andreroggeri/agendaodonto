@@ -103,7 +103,8 @@ def test_thread_returns_card_read_per_image_without_extra_queries(api, conversat
     with CaptureQueriesContext(connection) as one:
         api.get(url)
     for i in range(3):
-        make_read(conversation, f"IMG{i + 2}", match_kind=Match.TIE).candidates.add(patient)
+        tie = make_read(conversation, f"IMG{i + 2}", match_kind=Match.TIE, plan_name=plan.name, dental_plan=plan)
+        tie.candidates.add(patient)
     with CaptureQueriesContext(connection) as four:
         messages = {m["external_id"]: m for m in api.get(url).json()}
     assert len(four) == len(one)
@@ -393,3 +394,16 @@ def test_choice_still_refused_for_unknown_plan(api, new_read, patient):
     assert api.post(url, {"new_patient": {"sex": "M"}}).json()["code"] == "unknown_plan"
     assert api.post(url, {"patient_id": patient.id}).json()["code"] == "unknown_plan"
     assert Patient.objects.count() == 1
+
+
+@pytest.mark.parametrize(
+    "change",
+    [{"match_kind": Match.TIE}, {"match_kind": Match.NEW, "beneficiary_name": ""}, {}],
+)
+def test_unknown_plan_is_the_blocked_reason_before_picking(api, conversation, change):
+    read = make_read(conversation, **{"plan_name": "outra", "beneficiary_name": "Lia Inventada", **change})
+
+    payload = api.get(f"/api/conversations/{conversation.id}/messages/").json()[0]["card_read"]
+
+    assert payload["save_blocked_reason"] == "Convênio não cadastrado."
+    assert api.post(f"/api/card-reads/{read.id}/save/", {}).json()["code"] == "unknown_plan"

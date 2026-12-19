@@ -33,10 +33,13 @@ def _not_pending() -> ReviewRefused:
 def save_refusal(read: CardRead) -> ReviewRefused | None:
     """Why Salvar is not allowed as the review card offers it, or None when it is.
 
-    For a new Patient the card always sends the sex, so a new Patient is savable here.
+    For a new Patient the card always sends the sex, so a new Patient is savable here. The plan is
+    checked first: picking a Patient doesn't help when the plan is unknown.
     """
     if read.status != CardRead.Status.PENDING:
         return _not_pending()
+    if (refusal := _plan_refusal(read)) is not None:
+        return refusal
     if read.match_kind == CardRead.MatchKind.TIE:
         return ReviewRefused("no_single_patient", "Escolha o paciente.")
     if read.match_kind == CardRead.MatchKind.NEW:
@@ -44,7 +47,7 @@ def save_refusal(read: CardRead) -> ReviewRefused | None:
             return ReviewRefused("no_single_patient", "Nome não lido na carteirinha. Escolha o paciente.")
     elif read.match_kind not in SINGLE_MATCHES or read.patient_id is None:
         return ReviewRefused("no_single_patient", "Nenhum paciente encontrado para esta carteirinha.")
-    return _plan_refusal(read)
+    return None
 
 
 def _plan_refusal(read: CardRead) -> ReviewRefused | None:
@@ -64,14 +67,14 @@ def save_to_patient(read_id: int, *, patient_id: int | None = None, new_patient_
     read = get_object_or_404(CardRead.objects.select_for_update(), pk=read_id)
     if read.status != CardRead.Status.PENDING:
         raise _not_pending()
+    if (refusal := _plan_refusal(read)) is not None:
+        raise refusal
     if new_patient_sex is None and patient_id is None:
         if read.match_kind == CardRead.MatchKind.NEW:
             raise ReviewRefused("sex_required", "Escolha o sexo do novo paciente.")
         if (refusal := save_refusal(read)) is not None:
             raise refusal
         patient_id = read.patient_id
-    if (refusal := _plan_refusal(read)) is not None:
-        raise refusal
 
     if new_patient_sex is not None:
         patient = _create_patient(read, new_patient_sex)
