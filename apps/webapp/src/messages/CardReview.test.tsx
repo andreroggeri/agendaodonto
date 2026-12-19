@@ -480,6 +480,13 @@ it.each(LAYOUTS)('marks an unreadable field and asks for another photo (%s)', as
   expect(within(card).getByText('peça outra foto')).toBeInTheDocument()
 })
 
+it.each(LAYOUTS)('an unreadable plan shows "ilegível", not the picker (%s)', async (kind) => {
+  serveThread({ ...PENDING, plan_name: '', dental_plan: null, plan_text_read: '', unreadable: ['plan'] }, kind)
+  const card = await screen.findByRole('region', { name: 'Carteirinha detectada' })
+  expect(within(card).getByText('ilegível')).toBeInTheDocument()
+  expect(within(card).queryByRole('textbox', { name: 'Convênio' })).not.toBeInTheDocument()
+})
+
 it.each(LAYOUTS)('highlights an empty card number (%s)', async (kind) => {
   serveThread({ ...PENDING, card_number: '', unreadable: ['card_number'] }, kind)
   const card = await screen.findByRole('region', { name: 'Carteirinha detectada' })

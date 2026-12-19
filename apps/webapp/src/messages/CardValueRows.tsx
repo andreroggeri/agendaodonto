@@ -25,6 +25,8 @@ export type CardValues = { plan: string | null; number: string; birth: string }
 
 // A plan read as "outra" (or not on file) has no Dental plan until she picks or creates one.
 export const planUnknown = (read: CardRead) => !read.dental_plan || read.plan_name === 'outra'
+// A plan read as "outra" with its text: she can pick or create the Dental plan without Editar.
+const otherPlanText = (read: CardRead) => (read.plan_name === 'outra' ? read.plan_text_read.trim() : '')
 
 export const valuesOf = (read: CardRead): CardValues => ({
   plan: read.dental_plan && !planUnknown(read) ? String(read.dental_plan.id) : null,
@@ -96,7 +98,7 @@ type RowsProps = {
 
 // The plan, card number and birth date rows: the read values, or inputs while editing.
 export function CardValueRows({ read, values, onChange, editing, patient }: RowsProps) {
-  const plans = useApiDentalPlansList({ query: { enabled: editing || planUnknown(read) } }).data ?? []
+  const plans = useApiDentalPlansList({ query: { enabled: editing || !!otherPlanText(read) } }).data ?? []
   const set = (patch: Partial<CardValues>) => onChange({ ...values, ...patch })
   const planName = planNameOf(read, values.plan, plans)
   const changes = changesFor(patient, values, planName)
@@ -107,7 +109,7 @@ export function CardValueRows({ read, values, onChange, editing, patient }: Rows
         label="Convênio"
         shown={planName || read.plan_text_read || emptyText(read, 'plan')}
         input={
-          (editing || planUnknown(read)) && (
+          (editing || !!otherPlanText(read)) && (
             <PlanInput read={read} value={values.plan} plans={plans} onChange={(plan) => set({ plan })} />
           )
         }
@@ -193,7 +195,7 @@ type PlanInputProps = {
 function PlanInput({ read, value, plans, onChange }: PlanInputProps) {
   const create = useApiDentalPlansCreate()
   const refresh = useRefreshDentalPlans()
-  const text = planUnknown(read) ? read.plan_text_read.trim() : ''
+  const text = otherPlanText(read)
   return (
     <Stack gap={4} className={classes.cardReadPicker}>
       <Select
