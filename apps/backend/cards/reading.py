@@ -182,10 +182,13 @@ def parse_card_date(value: str, *, month_end: bool = False) -> date | None:
 def parse_birth_date(value: str) -> date | None:
     """Like parse_card_date, but a two-digit year that lands in the future means the last century."""
     parsed = parse_card_date(value)
-    if parsed is not None and parsed > timezone.localdate():
+    today = timezone.localdate()
+    if parsed is not None and parsed > today:
         try:
-            return parsed.replace(year=parsed.year - 100)
+            parsed = parsed.replace(year=parsed.year - 100)
         except ValueError:  # 29/02 of a leap year whose century earlier is not one (2400 -> 2300)
+            return None
+        if parsed > today:  # still in the future: a misread, not a birth date
             return None
     return parsed
 
