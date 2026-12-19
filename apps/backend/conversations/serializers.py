@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from appointments.models import Appointment
+from cards.serializers import CardReadSerializer
 from patients.models import Patient
 
 from .models import ChatMessage, ClinicSettings, SuggestedReply
@@ -69,6 +70,8 @@ class ConversationSummarySerializer(serializers.Serializer):
 
 
 class ChatMessageSerializer(serializers.ModelSerializer):
+    card_read = CardReadSerializer(allow_null=True, read_only=True, help_text="Insurance card read from this image.")
+
     class Meta:
         model = ChatMessage
         fields = [
@@ -82,6 +85,7 @@ class ChatMessageSerializer(serializers.ModelSerializer):
             "source",
             "is_reminder",
             "timestamp",
+            "card_read",
         ]
         read_only_fields = fields
 
