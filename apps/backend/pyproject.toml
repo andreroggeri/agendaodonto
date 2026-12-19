@@ -16,6 +16,8 @@ dependencies = [
     "phonenumbers>=9.0",
     "openai>=3.65.0",
     "pgvector>=0.5.1",
+    "boto3>=1.45.5",
+    "botocore>=1.45.5",
 ]
 
 [dependency-groups]
@@ -31,6 +33,8 @@ dev = [
     "ty>=1.2,<1.3", # minor bumps can add errors: bump on purpose
     "django-types>=0.25",
     "celery-types>=0.26",
+    "moto>=5.2.7",
+    "boto3-stubs[s3]>=1.45.5",
 ]
 
 [tool.uv]

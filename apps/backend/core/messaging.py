@@ -142,17 +142,29 @@ def session_logout() -> None:
     _ok(_call("POST", "/session/logout", timeout=SESSION_TIMEOUT))
 
 
-def fetch_audio(remote_jid: str, external_id: str, *, from_me: bool = False) -> tuple[bytes, str]:
-    """Fetch decrypted audio bytes transiently in memory from messaging (never written to disk)."""
+def _fetch_media(
+    path: str, remote_jid: str, external_id: str, *, from_me: bool, default_type: str
+) -> tuple[bytes, str]:
+    """Fetch a stored live message's decrypted bytes and mimetype, in memory only. Never log the bytes."""
     response = _call(
         "POST",
-        "/messages/audio",
+        path,
         timeout=SEND_TIMEOUT,
         json={"remoteJid": remote_jid, "id": external_id, "fromMe": from_me},
     )
     if response.status_code != 200:
-        raise MessagingError(f"POST /messages/audio: {response.status_code} {response.text[:200]}")
+        raise MessagingError(f"POST {path}: {response.status_code} {response.text[:200]}")
     if not response.content:
-        raise MessagingError("POST /messages/audio: empty audio response")
-    mimetype = response.headers.get("Content-Type", "audio/ogg").split(";", 1)[0].strip() or "audio/ogg"
+        raise MessagingError(f"POST {path}: empty response")
+    mimetype = response.headers.get("Content-Type", default_type).split(";", 1)[0].strip() or default_type
     return response.content, mimetype
+
+
+def fetch_audio(remote_jid: str, external_id: str, *, from_me: bool = False) -> tuple[bytes, str]:
+    """Bytes and mimetype of a stored live voice note (`audioMessage`)."""
+    return _fetch_media("/messages/audio", remote_jid, external_id, from_me=from_me, default_type="audio/ogg")
+
+
+def fetch_image(remote_jid: str, external_id: str, *, from_me: bool = False) -> tuple[bytes, str]:
+    """Bytes and mimetype of a stored live image (`imageMessage`). Messaging refuses anything else (422)."""
+    return _fetch_media("/messages/image", remote_jid, external_id, from_me=from_me, default_type="image/jpeg")
