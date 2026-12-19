@@ -10,7 +10,7 @@ from typing import Any
 from django.db import connection, transaction
 from django.utils import timezone
 
-from appointments.models import Appointment
+from appointments.models import DEFAULT_DURATION, Appointment
 from patients.models import Patient
 from reminders.services import plan_for_appointment
 
@@ -53,8 +53,7 @@ def execute_action(reply: SuggestedReply, final: dict[str, Any] | None) -> Appoi
         action, failed_offers = _check(final, proposed, locked.conversation)
         appointment = _apply(action, locked)
         outcome = _Outcome.ACCEPTED if action.to_json() == proposed else _Outcome.EDITED
-        if failed_offers:  # offers reserve nothing: sent anyway, but flagged
-            locked.action_times_unverified = True
+        locked.action_times_unverified = bool(failed_offers)  # offers reserve nothing: sent anyway, but flagged
         _record(locked, action, outcome, appointment)
     reply.action_final, reply.action_outcome = locked.action_final, locked.action_outcome
     reply.action_appointment, reply.action_times_unverified = locked.action_appointment, locked.action_times_unverified
@@ -139,8 +138,13 @@ def _same(final: dict[str, Any] | None, done: dict[str, Any] | None) -> bool:
 
 
 def _normalized(final: dict[str, Any], duration: int) -> dict[str, Any]:
-    """`final` in `to_json()` form, keeping only what its type uses, as parsing does. Reads no rows."""
+    """`final` in `to_json()` form, keeping only what its type uses, as parsing does. Reads no rows.
+
+    A missing duration falls back as parsing does: the Appointment's (`duration`) for move/cancel, else the default.
+    """
     kind = ActionType(final.get("type"))
+    if kind in (ActionType.BOOK, ActionType.OFFER_TIMES):
+        duration = DEFAULT_DURATION
     start = _time(final.get("start")) if kind in (ActionType.BOOK, ActionType.MOVE) else None
     patient_id = final.get("patient_id") if kind == ActionType.BOOK else None
     new_patient = final.get("new_patient") if kind == ActionType.BOOK and patient_id is None else None
