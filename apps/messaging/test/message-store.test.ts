@@ -1,4 +1,5 @@
-import { PrismaClient } from '@prisma/client';
+import { createPrismaClient } from '../src/database';
+import { PrismaClient } from '../src/generated/prisma/client';
 import { WAMessage } from '@whiskeysockets/baileys';
 import Long from 'long';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -70,7 +71,7 @@ describe('PrismaMessageStore.findByKey', () => {
 });
 
 describe.skipIf(!process.env.DATABASE_URL)('PrismaMessageStore (needs DATABASE_URL)', () => {
-  const db = new PrismaClient();
+  const db = createPrismaClient();
   const store = new PrismaMessageStore(db);
 
   beforeEach(async () => {
@@ -108,9 +109,8 @@ describe.skipIf(!process.env.DATABASE_URL)('PrismaMessageStore (needs DATABASE_U
   });
 
   it('stores UTC timestamps whatever the session time zone', async () => {
-    const url = new URL(process.env.DATABASE_URL as string);
-    url.searchParams.set('connection_limit', '1');
-    const tzDb = new PrismaClient({ datasources: { db: { url: url.toString() } } });
+    // One connection, so the SET TIME ZONE below applies to the save.
+    const tzDb = createPrismaClient({ max: 1 });
     try {
       await tzDb.$executeRawUnsafe("SET TIME ZONE 'America/Sao_Paulo'");
       const before = Date.now();

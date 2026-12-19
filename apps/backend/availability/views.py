@@ -1,6 +1,6 @@
 from typing import Any, cast
 
-from django.db import transaction
+from django.db import connection, transaction
 from drf_spectacular.utils import extend_schema
 from rest_framework import viewsets
 from rest_framework.request import Request
@@ -9,6 +9,8 @@ from rest_framework.views import APIView
 
 from .models import TimeOff, WorkingHours
 from .serializers import TimeOffSerializer, WorkingWeekSerializer
+
+WORKING_HOURS_LOCK_KEY = 470_001  # Arbitrary, unique per lock in this app.
 
 
 class WorkingHoursView(APIView):
@@ -24,9 +26,12 @@ class WorkingHoursView(APIView):
         serializer.is_valid(raise_exception=True)
         ranges = cast(dict[str, Any], serializer.validated_data)["ranges"]
         with transaction.atomic():
+            # Serialize concurrent PUTs so two replacements can't both delete, then both insert.
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT pg_advisory_xact_lock(%s)", [WORKING_HOURS_LOCK_KEY])
             WorkingHours.objects.all().delete()
-            WorkingHours.objects.bulk_create(WorkingHours(**r) for r in ranges)
-        return Response(WorkingWeekSerializer({"ranges": WorkingHours.objects.all()}).data)
+            saved = WorkingHours.objects.bulk_create(WorkingHours(**r) for r in ranges)
+        return Response(WorkingWeekSerializer({"ranges": saved}).data)
 
 
 class TimeOffViewSet(viewsets.ModelViewSet):
