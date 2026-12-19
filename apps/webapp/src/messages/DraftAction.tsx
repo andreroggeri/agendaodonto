@@ -159,6 +159,10 @@ function PatientFields({ state, conversation, busy }: DraftActionProps) {
   )
 }
 
+// None when off. A removed one still shows once it ran: another tab may have run it.
+const shownProposal = (enabled: boolean, action: SuggestedReplyAction | null | undefined, removed: boolean) =>
+  enabled && action && (!removed || actionRan(action)) ? action : null
+
 // The Draft has an action but the AI scheduling flag isn't known yet, so Enviar waits.
 export type ActionUnknown = { failed: boolean; retry: () => void }
 
@@ -185,11 +189,12 @@ export function useDraftAction(active: SuggestedReply | null) {
   const id = active?.id
   const removed = id !== undefined && removedFor === id
   const edit = id !== undefined && edits.id === id ? edits.edit : {}
-  const proposed = aiScheduling && !removed ? (active?.action ?? null) : null
-  const action = proposed && editedAction(proposed, edit)
+  const proposed = shownProposal(aiScheduling === true, active?.action, removed)
+  const ran = proposed !== null && actionRan(proposed)
+  const action = proposed && (ran ? proposed : editedAction(proposed, edit))
   // Until the flag is known, a Draft with an action waits: sent without it, the backend refuses.
   const unknown = aiScheduling === undefined && Boolean(active?.action)
-  const held = unknown || (action !== null && actionHold(action) !== null)
+  const held = unknown || (action !== null && !ran && actionHold(action) !== null)
   const body = actionSendBody(aiScheduling === true, active?.action, removed, edit)
   const shown: DraftActionState | null =
     proposed && action

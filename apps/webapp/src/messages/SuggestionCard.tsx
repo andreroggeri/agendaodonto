@@ -56,6 +56,7 @@ export function SuggestionCard(p: SuggestionCardProps) {
         <SuggestionStatus
           conversation={conversation}
           action={p.action}
+          actionError={p.actionError}
           actionUnknown={p.actionUnknown}
           actionHeld={p.actionHeld}
           generating={generating}
@@ -97,7 +98,10 @@ export function SuggestionCard(p: SuggestionCardProps) {
 }
 
 function SuggestionStatus(
-  p: Pick<SuggestionCardProps, 'conversation' | 'action' | 'actionUnknown' | 'actionHeld' | 'onSend' | 'onEdit'> & {
+  p: Pick<
+    SuggestionCardProps,
+    'conversation' | 'action' | 'actionError' | 'actionUnknown' | 'actionHeld' | 'onSend' | 'onEdit'
+  > & {
     generating: boolean
     busy: boolean
     showHint: boolean
@@ -124,7 +128,9 @@ function SuggestionStatus(
         <Text size="sm" fw={500}>
           Sugestão de resposta
         </Text>
-        {p.action && <DraftAction key={id} state={p.action} conversation={conversation} busy={busy} />}
+        {p.action && (
+          <DraftAction key={id} state={p.action} conversation={conversation} busy={busy} error={p.actionError} />
+        )}
         <DraftActionUnknown unknown={p.actionUnknown} />
         <Text size="sm" className={classes.suggestionText}>
           {draft}
