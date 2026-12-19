@@ -1,5 +1,6 @@
 from typing import Any
 
+from django.utils import timezone
 from rest_framework import serializers
 
 from patients.models import Patient
@@ -15,19 +16,28 @@ REVIEW_ERROR_CODES = [
     "sex_required",
     "unknown_patient",
     "invalid_patient",
+    "invalid_values",
     "invalid_request",
 ]
 
 
-class CardReadPatientSerializer(serializers.Serializer):
-    id = serializers.IntegerField(read_only=True)
-    name = serializers.CharField(read_only=True)
-    birth_date = serializers.DateField(read_only=True, allow_null=True)
+# Read fields that can come back empty, in the names the payload uses.
+READ_FIELDS = ["card_number", "beneficiary_name", "birth_date", "expiry"]
 
 
 class CardReadDentalPlanSerializer(serializers.Serializer):
     id = serializers.IntegerField(read_only=True)
     name = serializers.CharField(read_only=True)
+
+
+class CardReadPatientSerializer(serializers.Serializer):
+    """A Patient with their current values, so the card can show "Atual → Novo" where they differ."""
+
+    id = serializers.IntegerField(read_only=True)
+    name = serializers.CharField(read_only=True)
+    birth_date = serializers.DateField(read_only=True, allow_null=True)
+    dental_plan = CardReadDentalPlanSerializer(allow_null=True, read_only=True)
+    card_number = serializers.CharField(read_only=True)
 
 
 class CardReadSerializer(serializers.ModelSerializer):
@@ -43,7 +53,16 @@ class CardReadSerializer(serializers.ModelSerializer):
     )
     photo_available = serializers.SerializerMethodField()
     save_blocked_reason = serializers.SerializerMethodField(
-        help_text="Why Salvar is disabled (pt-BR), or null when it is allowed."
+        help_text="Why Salvar is disabled (pt-BR), or null when it is allowed. An unknown plan (outra) stays "
+        "blocked until the Dentist picks a Dental plan, sent as values.dental_plan_id."
+    )
+    auto_saved = serializers.BooleanField(
+        read_only=True, help_text="Saved without review: the Patient already had these values (já cadastrado)."
+    )
+    expired = serializers.SerializerMethodField(help_text="The card's expiry is before today (São Paulo).")
+    unreadable = serializers.SerializerMethodField(
+        help_text="Fields that came back empty from the read: plan (no Dental plan and no text), card_number, "
+        "beneficiary_name, birth_date, expiry."
     )
 
     class Meta:
@@ -64,11 +83,21 @@ class CardReadSerializer(serializers.ModelSerializer):
             "expiry",
             "photo_available",
             "save_blocked_reason",
+            "auto_saved",
+            "expired",
+            "unreadable",
         ]
         read_only_fields = fields
 
     def get_photo_available(self, read: CardRead) -> bool:
         return bool(read.photo_key)
+
+    def get_expired(self, read: CardRead) -> bool:
+        return read.expiry is not None and read.expiry < timezone.localdate()
+
+    def get_unreadable(self, read: CardRead) -> list[str]:
+        plan = ["plan"] if read.dental_plan_id is None and not read.plan_text_read.strip() else []
+        return plan + [field for field in READ_FIELDS if getattr(read, field) in ("", None)]
 
     def get_save_blocked_reason(self, read: CardRead) -> str | None:
         refusal = save_refusal(read)
@@ -79,13 +108,24 @@ class NewPatientChoiceSerializer(serializers.Serializer):
     sex = serializers.ChoiceField(choices=Patient.Sex.choices)
 
 
+class CardValuesSerializer(serializers.Serializer):
+    """The Dentist's edits. Each one sent replaces the read value; they are checked like the Patient form."""
+
+    dental_plan_id = serializers.IntegerField(
+        required=False, help_text="Picks the plan, also for a plan read as outra."
+    )
+    card_number = serializers.CharField(required=False, allow_blank=True)
+    birth_date = serializers.DateField(required=False, allow_null=True)
+
+
 class CardReadSaveSerializer(serializers.Serializer):
-    """Who Salvar writes to. Empty: the matched Patient."""
+    """Who Salvar writes to, and any edited values. No patient_id or new_patient: the matched Patient."""
 
     patient_id = serializers.IntegerField(required=False, help_text="Any existing Patient.")
     new_patient = NewPatientChoiceSerializer(
         required=False, help_text="Create the Patient from the card and the chat's phone."
     )
+    values = CardValuesSerializer(required=False)
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         if "patient_id" in attrs and "new_patient" in attrs:

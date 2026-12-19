@@ -247,8 +247,8 @@ class ConversationViewSet(viewsets.GenericViewSet):
     def messages(self, request: Request, pk: str | None = None) -> Response:
         items = (
             self.get_object()
-            .messages.select_related("card_read__patient", "card_read__dental_plan")
-            .prefetch_related("card_read__candidates")
+            .messages.select_related("card_read__patient__dental_plan", "card_read__dental_plan")
+            .prefetch_related("card_read__candidates__dental_plan")
             .order_by("timestamp", "id")
         )
         return Response(s.ChatMessageSerializer(items, many=True).data)

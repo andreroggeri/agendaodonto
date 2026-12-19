@@ -23,6 +23,7 @@ export * from './cardReadSexGuess';
 export * from './cardReadStatusEnum';
 export * from './cardReviewError';
 export * from './cardReviewErrorCodeEnum';
+export * from './cardValuesRequest';
 export * from './chatMessage';
 export * from './chatMessageSourceEnum';
 export * from './chatMessageTranscriptStatus';

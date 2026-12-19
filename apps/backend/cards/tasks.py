@@ -25,6 +25,7 @@ from . import photo_store
 from .matching import match_patient
 from .models import CardRead
 from .reading import CardReading, UnreadableImageError, ocr_text, read_card
+from .review import SINGLE_MATCHES, matches_patient
 
 logger = logging.getLogger("cards")
 _UNAVAILABLE = (MessagingUnavailable, BotoCoreError, ClientError)  # retried like a busy AI
@@ -162,10 +163,16 @@ def _save_pending(message: ChatMessage, key: str, reading: CardReading) -> str:
     read.photo_key = key
     read.attempts += 1
     read.error = ""
+    # Nothing to review when the single matched Patient already has these values.
+    read.auto_saved = (
+        match.kind in SINGLE_MATCHES and match.patient is not None and matches_patient(read, match.patient)
+    )
+    if read.auto_saved:
+        read.status = CardRead.Status.SAVED
     read.save()
     read.candidates.set(match.candidates)
-    logger.info("cards.read_done message_id=%d status=pending match=%s", message.id, match.kind or "none")
-    return CardRead.Status.PENDING
+    logger.info("cards.read_done message_id=%d status=%s match=%s", message.id, read.status, match.kind or "none")
+    return read.status
 
 
 @shared_task

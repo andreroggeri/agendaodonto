@@ -38,8 +38,14 @@ export interface CardRead {
   readonly expiry: string | null;
   readonly photo_available: boolean;
   /**
-     * Why Salvar is disabled (pt-BR), or null when it is allowed.
+     * Why Salvar is disabled (pt-BR), or null when it is allowed. An unknown plan (outra) stays blocked until the Dentist picks a Dental plan, sent as values.dental_plan_id.
      * @nullable
      */
   readonly save_blocked_reason: string | null;
+  /** Saved without review: the Patient already had these values (já cadastrado). */
+  readonly auto_saved: boolean;
+  /** The card's expiry is before today (São Paulo). */
+  readonly expired: boolean;
+  /** Fields that came back empty from the read: plan (no Dental plan and no text), card_number, beneficiary_name, birth_date, expiry. */
+  readonly unreadable: readonly string[];
 }

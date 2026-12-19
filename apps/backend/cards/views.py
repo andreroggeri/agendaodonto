@@ -37,7 +37,9 @@ def _review(do: Callable[[int], CardRead], read_id: int) -> Response:
 class CardReadViewSet(viewsets.GenericViewSet):
     """Dentist-authenticated review of Insurance card reads. Reads are listed in the Mensagens thread."""
 
-    queryset = CardRead.objects.select_related("patient", "dental_plan").prefetch_related("candidates")
+    queryset = CardRead.objects.select_related("patient__dental_plan", "dental_plan").prefetch_related(
+        "candidates__dental_plan"
+    )
     serializer_class = CardReadSerializer
     pagination_class = None
     filter_backends = []
@@ -83,6 +85,7 @@ class CardReadViewSet(viewsets.GenericViewSet):
             review.save_to_patient,
             patient_id=data.get("patient_id"),
             new_patient_sex=new_patient["sex"] if new_patient else None,
+            values=data.get("values"),
         )
         return _review(save, read_id)
 
