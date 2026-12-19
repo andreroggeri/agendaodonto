@@ -109,8 +109,7 @@ function pageLabel(control: 'first' | 'previous' | 'last' | 'next') {
 }
 
 function PatientRow({ patient, onEdit }: { patient: Patient; onEdit: () => void }) {
-  const birthDate = patient.birth_date ? `Nasc. ${formatBirthDate(patient.birth_date)}` : null
-  const details = [formatPhone(patient.phone), patient.dental_plan_name, birthDate].filter(Boolean).join(' · ')
+  const details = [formatPhone(patient.phone), patient.dental_plan_name].filter(Boolean).join(' · ')
   return (
     <li className={classes.rowItem}>
       <button type="button" className={classes.row} onClick={onEdit} aria-label={`Editar ${patient.name}`}>
@@ -120,6 +119,10 @@ function PatientRow({ patient, onEdit }: { patient: Patient; onEdit: () => void 
         <span className={classes.rowText}>
           <span className={classes.name}>{patient.name}</span>
           <span className={`${classes.details} ao-num`}>{details}</span>
+          {/* Own line, so a long plan name can't push it out of view on phone. */}
+          {patient.birth_date && (
+            <span className={`${classes.details} ao-num`}>Nasc. {formatBirthDate(patient.birth_date)}</span>
+          )}
         </span>
       </button>
       {patient.phone.trim() && (
