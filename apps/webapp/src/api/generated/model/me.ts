@@ -9,4 +9,6 @@ export interface Me {
   email: string;
   /** Display name from tinyauth. Empty if unknown. */
   name: string;
+  /** Drafts may carry a scheduling action (#472). */
+  ai_scheduling_enabled: boolean;
 }

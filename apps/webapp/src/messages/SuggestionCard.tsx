@@ -1,13 +1,23 @@
 import { Button, Group, Paper, Stack, Text, TextInput } from '@mantine/core'
 import { type FormEvent, useState } from 'react'
 import type { Conversation } from '../api/generated/model'
+import { type ActionUnknown, DraftAction, type DraftActionState, DraftActionUnknown } from './DraftAction'
 import { useSuggestionActions } from './queries'
+import { isChanged } from './schedulingAction'
 import classes from './Messages.module.css'
 
 type SuggestionCardProps = {
   conversation: Conversation
   sending: boolean
+  // The Draft's scheduling action while it is on; null when off, absent or removed.
+  action: DraftActionState | null
+  // Set while the Draft has an action but the AI scheduling flag is still loading or failed.
+  actionUnknown: ActionUnknown | null
+  // The action can't run as it is (see `useDraftAction`): Enviar waits until it is removed.
+  actionHeld: boolean
   sendError: string | null
+  // Why Enviar couldn't run the action (nothing was booked or sent): shown by the action.
+  actionError: string | null
   onSend: (id: number) => void
   onEdit: (id: number, text: string) => void
 }
@@ -45,6 +55,10 @@ export function SuggestionCard(p: SuggestionCardProps) {
       <Stack gap="xs">
         <SuggestionStatus
           conversation={conversation}
+          action={p.action}
+          actionError={p.actionError}
+          actionUnknown={p.actionUnknown}
+          actionHeld={p.actionHeld}
           generating={generating}
           busy={busy}
           showHint={showHint}
@@ -84,7 +98,10 @@ export function SuggestionCard(p: SuggestionCardProps) {
 }
 
 function SuggestionStatus(
-  p: Pick<SuggestionCardProps, 'conversation' | 'onSend' | 'onEdit'> & {
+  p: Pick<
+    SuggestionCardProps,
+    'conversation' | 'action' | 'actionError' | 'actionUnknown' | 'actionHeld' | 'onSend' | 'onEdit'
+  > & {
     generating: boolean
     busy: boolean
     showHint: boolean
@@ -105,26 +122,34 @@ function SuggestionStatus(
   if (suggestion?.status === 'ready') {
     const { id, draft_text: draft } = suggestion
     const canSend = !busy && Boolean(conversation.phone)
+    const changed = p.action !== null && isChanged(p.action.proposed, p.action.action)
     return (
       <>
         <Text size="sm" fw={500}>
           Sugestão de resposta
         </Text>
+        {p.action && (
+          <DraftAction key={id} state={p.action} conversation={conversation} busy={busy} error={p.actionError} />
+        )}
+        <DraftActionUnknown unknown={p.actionUnknown} />
         <Text size="sm" className={classes.suggestionText}>
           {draft}
         </Text>
+        {changed && <span className={classes.muted}>A ação mudou. Revise o texto antes de enviar.</span>}
         <Group gap="xs">
-          <Button
-            size="xs"
-            variant="light"
-            aria-label="Enviar sugestão"
-            disabled={!canSend}
-            onClick={() => p.onSend(id)}
-          >
-            Enviar
-          </Button>
+          {!changed && (
+            <Button
+              size="xs"
+              variant="light"
+              aria-label="Enviar sugestão"
+              disabled={!canSend || p.actionHeld}
+              onClick={() => p.onSend(id)}
+            >
+              Enviar
+            </Button>
+          )}
           <Button size="xs" variant="default" disabled={!canSend} onClick={() => p.onEdit(id, draft)}>
-            Editar
+            {changed ? 'Revisar texto' : 'Editar'}
           </Button>
           <Button size="xs" variant="default" aria-expanded={showHint} disabled={busy} onClick={p.onToggleHint}>
             Regerar

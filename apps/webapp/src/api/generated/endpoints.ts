@@ -53,6 +53,7 @@ import type {
   ReminderRuleRequest,
   ReplyError,
   SendMessageRequest,
+  SendSuggestionRequest,
   SuggestedReply,
   TimeOff,
   TimeOffRequest,
@@ -1128,14 +1129,15 @@ export const getApiConversationsSuggestionsSendUrl = (id: number,
  * Dentist-authenticated inbox endpoints for 1:1 WhatsApp conversations.
  */
 export const apiConversationsSuggestionsSend = async (id: number,
-    suggestionId: number, options?: Parameters<typeof apiFetch>[1]): Promise<ChatMessage> => {
+    suggestionId: number,
+    sendSuggestionRequest?: SendSuggestionRequest, options?: Parameters<typeof apiFetch>[1]): Promise<ChatMessage> => {
 
   return apiFetch<ChatMessage>(getApiConversationsSuggestionsSendUrl(id,suggestionId),
   {
     ...options,
-    method: 'POST'
-
-
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(sendSuggestionRequest)
   }
 );}
 
@@ -1160,9 +1162,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof apiConversationsSuggestionsSend>>, ApiConversationsSuggestionsSendMutationVariables> = (props) => {
-          const {id,suggestionId} = props ?? {};
+          const {id,suggestionId,data} = props ?? {};
 
-          return  apiConversationsSuggestionsSend(id,suggestionId,requestOptions)
+          return  apiConversationsSuggestionsSend(id,suggestionId,data,requestOptions)
         }
 
 
@@ -1173,9 +1175,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type ApiConversationsSuggestionsSendMutationResult = NonNullable<Awaited<ReturnType<typeof apiConversationsSuggestionsSend>>>
-
+    export type ApiConversationsSuggestionsSendMutationBody = BodyType<SendSuggestionRequest> | undefined
     export type ApiConversationsSuggestionsSendMutationError = ErrorType<ReplyError>
-    export type ApiConversationsSuggestionsSendMutationVariables = {id: number;suggestionId: number}
+    export type ApiConversationsSuggestionsSendMutationVariables = {id: number;suggestionId: number;data?: BodyType<SendSuggestionRequest>}
 
     /** Dentist-authenticated inbox endpoints for 1:1 WhatsApp conversations. */
 export const useApiConversationsSuggestionsSend = <TError = ErrorType<ReplyError>,

@@ -4,8 +4,11 @@
  * Agenda Odonto API
  * OpenAPI spec version: 1.0.0
  */
+import type { SchedulingActionRequest } from './schedulingActionRequest';
 
 export interface SendMessageRequest {
+  /** The Draft's action as sent: edited values, or null to drop it. Omitted: the action is not run. */
+  action?: SchedulingActionRequest | null;
   /** @minLength 1 */
   text: string;
   /** @minimum 1 */

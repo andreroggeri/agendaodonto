@@ -271,7 +271,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ReplyError'
-          description: Invalid reply or conversation without phone.
+          description: Invalid reply, conversation without phone, or the action failed.
         '409':
           content:
             application/json:
@@ -381,6 +381,11 @@ paths:
         required: true
       tags:
       - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendSuggestionRequest'
       security:
       - remoteEmail: []
       responses:
@@ -395,7 +400,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ReplyError'
-          description: Invalid reply or conversation without phone.
+          description: Invalid reply, conversation without phone, or the action failed.
         '409':
           content:
             application/json:
@@ -1550,7 +1555,11 @@ components:
         name:
           type: string
           description: Display name from tinyauth. Empty if unknown.
+        ai_scheduling_enabled:
+          type: boolean
+          description: Drafts may carry a scheduling action (#472).
       required:
+      - ai_scheduling_enabled
       - email
       - name
     MessagingError:
@@ -1851,6 +1860,11 @@ components:
         detail:
           type: string
           description: Message to show the Dentist.
+        appointment:
+          allOf:
+          - $ref: '#/components/schemas/ConversationAppointment'
+          description: Set when the send failed after the action booked, moved or
+            cancelled it.
       required:
       - code
       - detail
@@ -1862,6 +1876,7 @@ components:
       - messaging_timeout
       - messaging_error
       - stale_suggestion
+      - action_failed
       type: string
       description: |-
         * `invalid_reply` - invalid_reply
@@ -1870,9 +1885,68 @@ components:
         * `messaging_timeout` - messaging_timeout
         * `messaging_error` - messaging_error
         * `stale_suggestion` - stale_suggestion
+        * `action_failed` - action_failed
+    SchedulingActionRequest:
+      type: object
+      description: A Draft's scheduling action (#472). Times are ISO 8601; the Dentist
+        may edit them before sending.
+      properties:
+        type:
+          $ref: '#/components/schemas/SchedulingActionTypeEnum'
+        duration:
+          type: integer
+          maximum: 480
+          minimum: 5
+          nullable: true
+          description: Minutes.
+        patient_id:
+          type: integer
+          nullable: true
+        new_patient:
+          type: string
+          nullable: true
+          maxLength: 100
+        appointment_id:
+          type: integer
+          nullable: true
+        start:
+          type: string
+          format: date-time
+          nullable: true
+        offered_times:
+          type: array
+          items:
+            type: string
+            format: date-time
+      required:
+      - appointment_id
+      - duration
+      - new_patient
+      - offered_times
+      - patient_id
+      - start
+      - type
+    SchedulingActionTypeEnum:
+      enum:
+      - book
+      - move
+      - cancel
+      - offer_times
+      type: string
+      description: |-
+        * `book` - book
+        * `move` - move
+        * `cancel` - cancel
+        * `offer_times` - offer_times
     SendMessageRequest:
       type: object
       properties:
+        action:
+          allOf:
+          - $ref: '#/components/schemas/SchedulingActionRequest'
+          nullable: true
+          description: 'The Draft''s action as sent: edited values, or null to drop
+            it. Omitted: the action is not run.'
         text:
           type: string
           minLength: 1
@@ -1881,6 +1955,15 @@ components:
           minimum: 1
       required:
       - text
+    SendSuggestionRequest:
+      type: object
+      properties:
+        action:
+          allOf:
+          - $ref: '#/components/schemas/SchedulingActionRequest'
+          nullable: true
+          description: 'The Draft''s action as sent: edited values, or null to drop
+            it. Omitted: the action is not run.'
     SexEnum:
       enum:
       - F
@@ -1913,13 +1996,96 @@ components:
           format: double
           readOnly: true
           nullable: true
+        action:
+          allOf:
+          - $ref: '#/components/schemas/SuggestedReplyAction'
+          nullable: true
+          readOnly: true
+          description: Only while AI scheduling is on.
       required:
       - abstention_reason
+      - action
       - category
       - confidence
       - draft_text
       - id
       - status
+    SuggestedReplyAction:
+      type: object
+      description: A Draft's scheduling action (#472). Times are ISO 8601; the Dentist
+        may edit them before sending.
+      properties:
+        type:
+          $ref: '#/components/schemas/SchedulingActionTypeEnum'
+        duration:
+          type: integer
+          maximum: 480
+          minimum: 5
+          nullable: true
+          description: Minutes.
+        patient_id:
+          type: integer
+          nullable: true
+        new_patient:
+          type: string
+          nullable: true
+          maxLength: 100
+        appointment_id:
+          type: integer
+          nullable: true
+        start:
+          type: string
+          format: date-time
+          nullable: true
+        offered_times:
+          type: array
+          items:
+            type: string
+            format: date-time
+        needs_patient:
+          type: boolean
+          description: 'A book with no Patient picked: pick one before sending.'
+        blocked_reason:
+          type: string
+          description: Why the time can't be booked. Empty when it is free.
+        times_unverified:
+          type: boolean
+          description: Some offered times failed the slot check.
+        outcome:
+          oneOf:
+          - $ref: '#/components/schemas/SuggestedReplyActionOutcomeEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        appointment:
+          allOf:
+          - $ref: '#/components/schemas/ConversationAppointment'
+          nullable: true
+          description: 'For move and cancel: the Appointment as it is now. Once the
+            action ran: the one it touched.'
+      required:
+      - appointment
+      - appointment_id
+      - blocked_reason
+      - duration
+      - needs_patient
+      - new_patient
+      - offered_times
+      - outcome
+      - patient_id
+      - start
+      - times_unverified
+      - type
+    SuggestedReplyActionOutcomeEnum:
+      enum:
+      - accepted
+      - edited
+      - removed
+      - blocked
+      type: string
+      description: |-
+        * `accepted` - Aceita
+        * `edited` - Editada
+        * `removed` - Removida
+        * `blocked` - Bloqueada
     SuggestedReplyStatusEnum:
       enum:
       - pending

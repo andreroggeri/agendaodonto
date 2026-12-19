@@ -3,6 +3,7 @@ from datetime import datetime
 from functools import partial
 from typing import Any, cast
 
+from django.conf import settings
 from django.db import transaction
 from django.db.models import F, QuerySet
 from django.shortcuts import get_object_or_404
@@ -29,6 +30,7 @@ from .models import (
     SuggestedReply,
 )
 from .queries import enrich_conversations
+from .scheduling_execute import ActionError, execute_action
 from .services import ReplyError, ReplyNoWhatsAppError, send_reply
 from .style_lint import normalized_edit_distance
 from .tasks import enqueue_transcription, request_suggested_reply
@@ -36,9 +38,14 @@ from .tasks import enqueue_transcription, request_suggested_reply
 logger = logging.getLogger(__name__)
 
 EMPTY_REPLY_DETAIL = "A mensagem não pode estar vazia."
+INVALID_ACTION_DETAIL = "Ação de agendamento inválida."
+CONFIRM_ACTION_DETAIL = "Confirme ou remova a ação de agendamento."
+SCHEDULING_OFF_DETAIL = "O agendamento pela IA está desligado. Envie só o texto ou agende na Agenda."
 TIMEOUT_DETAIL = "O envio demorou demais e pode já ter sido entregue. Verifique antes de tentar novamente."
 REPLY_ERROR_RESPONSES = {
-    400: OpenApiResponse(s.ReplyErrorSerializer, description="Invalid reply or conversation without phone."),
+    400: OpenApiResponse(
+        s.ReplyErrorSerializer, description="Invalid reply, conversation without phone, or the action failed."
+    ),
     409: OpenApiResponse(s.ReplyErrorSerializer, description="The suggestion is no longer available."),
     422: OpenApiResponse(s.ReplyErrorSerializer, description="Phone number is not registered on WhatsApp."),
     502: OpenApiResponse(s.ReplyErrorSerializer, description="Messaging answered with an unexpected error."),
@@ -59,8 +66,10 @@ def _lock_conversation(conversation: Conversation) -> Conversation:
     return get_object_or_404(Conversation.objects.select_for_update(), pk=conversation.pk)
 
 
-def _claim_suggestion(conversation: Conversation, suggestion_id: int, text: str | None) -> SuggestedReply | None:
-    """Record the outcome and commit it before sending, so no rollback can make the suggestion READY again."""
+def _claim_suggestion(conversation: Conversation, suggestion_id: int, data: dict[str, Any]) -> SuggestedReply | None:
+    """Record the outcome and run the action, committed before sending so no rollback can make the suggestion
+    READY again. An `ActionError` rolls the claim back: nothing is booked and nothing is sent."""
+    text = data.get("text")
     with transaction.atomic():
         conversation = _lock_conversation(conversation)
         suggestion = get_object_or_404(SuggestedReply, pk=suggestion_id, conversation=conversation)
@@ -73,6 +82,13 @@ def _claim_suggestion(conversation: Conversation, suggestion_id: int, text: str 
         suggestion.final_text = body
         suggestion.edit_distance = 0.0 if unchanged else normalized_edit_distance(draft, body)
         suggestion.save(update_fields=["status", "final_text", "edit_distance", "updated_at"])
+        # Ran or removed by a send that then failed: the retry may leave it out (the card no longer shows it).
+        not_yet_run = suggestion.action_outcome in ("", SuggestedReply.ActionOutcome.BLOCKED)
+        if settings.AI_SCHEDULING_ENABLED and "action" in data:
+            # Already run by a send that failed: execute_action returns that Appointment, it doesn't book twice.
+            execute_action(suggestion, data["action"])
+        elif settings.AI_SCHEDULING_ENABLED and suggestion.action_proposed is not None and not_yet_run:
+            raise ActionError(CONFIRM_ACTION_DETAIL)  # a client unaware of the action would send it unseen
         suggestion.conversation = conversation
     return suggestion
 
@@ -94,21 +110,37 @@ def _release_suggestion(suggestion: SuggestedReply, last_message_at: datetime | 
         )
 
 
-def _send_suggestion(conversation: Conversation, suggestion_id: int, text: str | None = None) -> Response:
-    if (suggestion := _claim_suggestion(conversation, suggestion_id, text)) is None:
+def _refuse_action_if_scheduling_off(data: dict[str, Any]) -> None:
+    """A browser opened before the flag went off still sends the action: refuse it so the Dentist never thinks
+    the booking happened when only the text went out."""
+    if not settings.AI_SCHEDULING_ENABLED and data.get("action") is not None:
+        raise ActionError(SCHEDULING_OFF_DETAIL)
+
+
+def _send_suggestion(conversation: Conversation, suggestion_id: int, data: dict[str, Any]) -> Response:
+    if (suggestion := _claim_suggestion(conversation, suggestion_id, data)) is None:
         return _stale_suggestion_response()
     last_message_at = suggestion.conversation.last_message_at
     try:
         message = send_reply(suggestion.conversation, suggestion.final_text)
-    except (messaging.MessagingMaybeSent, messaging.MessagingSendTimedOut):
-        raise  # may have been delivered: keep the suggestion closed so a retry cannot send it twice
-    except (ReplyError, messaging.MessagingError):
-        _release_suggestion(suggestion, last_message_at)
-        raise
+    except (ReplyError, messaging.MessagingError) as exc:
+        # One that may have been delivered keeps the suggestion closed, so a retry cannot send it twice.
+        if not isinstance(exc, messaging.MessagingMaybeSent | messaging.MessagingSendTimedOut):
+            _release_suggestion(suggestion, last_message_at)
+        response = _reply_error_response(exc)
+        if suggestion.action_appointment is None:
+            return response
+        # The action ran: the card must say so even if the Draft was superseded meanwhile.
+        appointment = s.ConversationAppointmentSerializer(suggestion.action_appointment).data
+        return Response(
+            {**cast(dict[str, Any], response.data), "appointment": appointment}, status=response.status_code
+        )
     return Response(s.ChatMessageSerializer(message).data, status=status.HTTP_201_CREATED)
 
 
-def _reply_error_response(exc: ReplyError | messaging.MessagingError) -> Response:
+def _reply_error_response(exc: ReplyError | ActionError | messaging.MessagingError) -> Response:
+    if isinstance(exc, ActionError):
+        return Response({"code": "action_failed", "detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
     if isinstance(exc, ReplyNoWhatsAppError):
         return Response({"code": "no_whatsapp", "detail": str(exc)}, status=status.HTTP_422_UNPROCESSABLE_ENTITY)
     if isinstance(exc, ReplyError):
@@ -227,13 +259,18 @@ class ConversationViewSet(viewsets.GenericViewSet):
         body = s.SendMessageSerializer(data=request.data)
         if not body.is_valid() and "text" in body.errors:
             return _reply_error_response(ReplyError(EMPTY_REPLY_DETAIL))
+        if "action" in body.errors:
+            return _reply_error_response(ActionError(INVALID_ACTION_DETAIL))
         body.is_valid(raise_exception=True)
         data = cast(dict[str, Any], body.validated_data)
         try:
+            if data.get("action") is not None and "suggestion_id" not in data:
+                raise ActionError(INVALID_ACTION_DETAIL)  # only a Draft carries an action: never drop it silently
+            _refuse_action_if_scheduling_off(data)
             if "suggestion_id" in data:
-                return _send_suggestion(conversation, data["suggestion_id"], data["text"])
+                return _send_suggestion(conversation, data["suggestion_id"], data)
             message = send_reply(conversation, data["text"])
-        except (ReplyError, messaging.MessagingError) as exc:
+        except (ReplyError, ActionError, messaging.MessagingError) as exc:
             return _reply_error_response(exc)
         return Response(s.ChatMessageSerializer(message).data, status=status.HTTP_201_CREATED)
 
@@ -254,14 +291,20 @@ class ConversationViewSet(viewsets.GenericViewSet):
     @extend_schema(
         operation_id="api_conversations_suggestions_send",
         parameters=[SUGGESTION_ID],
-        request=None,
+        request=s.SendSuggestionSerializer,
         responses={201: s.ChatMessageSerializer, **REPLY_ERROR_RESPONSES},
     )
     @action(detail=True, methods=["post"], url_path=r"suggestions/(?P<suggestion_id>\d+)/send", filter_backends=[])
     def send_suggestion(self, request: Request, pk: str | None = None, suggestion_id: str = "") -> Response:
+        body = s.SendSuggestionSerializer(data=request.data)
+        if not body.is_valid() and "action" in body.errors:
+            return _reply_error_response(ActionError(INVALID_ACTION_DETAIL))
+        body.is_valid(raise_exception=True)
+        data = cast(dict[str, Any], body.validated_data)
         try:
-            return _send_suggestion(self.get_object(), int(suggestion_id))
-        except (ReplyError, messaging.MessagingError) as exc:
+            _refuse_action_if_scheduling_off(data)
+            return _send_suggestion(self.get_object(), int(suggestion_id), data)
+        except (ReplyError, ActionError, messaging.MessagingError) as exc:
             return _reply_error_response(exc)
 
     @extend_schema(

@@ -96,9 +96,11 @@ def enrich_conversations(conversations: Sequence[Conversation]) -> list[dict[str
         for suggestion in SuggestedReply.objects.filter(
             conversation_id__in=[c.id for c in conversations if not c.muted], status__in=ACTIVE_SUGGESTION_STATUSES
         )
+        .select_related("action_appointment")
         .order_by("conversation_id", "-created_at", "-id")
         .distinct("conversation_id")
     }
+    _load_action_targets(list(active_suggestions.values()))
     return [
         {
             "id": c.id,
@@ -114,3 +116,13 @@ def enrich_conversations(conversations: Sequence[Conversation]) -> list[dict[str
         }
         for c in conversations
     ]
+
+
+def _load_action_targets(suggestions: list[SuggestedReply]) -> None:
+    """Batch-load the Appointment each move/cancel action is about, for the inbox card."""
+    ids = {(s.action_proposed or {}).get("appointment_id") for s in suggestions} - {None}
+    if not ids:
+        return
+    found = Appointment.objects.in_bulk(ids)
+    for suggestion in suggestions:
+        suggestion.action_target = found.get((suggestion.action_proposed or {}).get("appointment_id"))

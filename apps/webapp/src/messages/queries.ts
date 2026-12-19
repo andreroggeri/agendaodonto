@@ -14,9 +14,11 @@ import {
   useApiConversationsSuggestionsGenerate,
   useApiConversationsSuggestionsSend,
   useApiConversationsSummary,
+  useApiMeRetrieve,
 } from '../api/generated/endpoints'
 import { ApiError } from '../api/fetcher'
 import type { ApiConversationsListFilter } from '../api/generated/model'
+import { sendFailure } from './schedulingAction'
 
 const ACTIVE_MS = 5_000
 const IDLE_MS = 30_000
@@ -44,6 +46,17 @@ export const useAwaitingReplySummary = (isOnMessages: boolean) =>
   useApiConversationsSummary({
     query: { refetchInterval: isOnMessages ? ACTIVE_MS : IDLE_MS, refetchIntervalInBackground: false },
   })
+
+// Drafts carry a scheduling action only while this is on; then sending one must confirm or drop it.
+// `enabled` is undefined while /api/me/ is loading or failed: not known to be off.
+export function useAiScheduling() {
+  const me = useApiMeRetrieve()
+  return {
+    enabled: me.data?.ai_scheduling_enabled,
+    failed: me.isError && !me.isFetching,
+    retry: () => void me.refetch(),
+  }
+}
 
 export function useToggleMute() {
   const qc = useQueryClient()
@@ -79,7 +92,8 @@ function useSendMutationOptions() {
     mutation: {
       onSuccess: (_data: unknown, { id }: { id: number }) => refresh(id, true),
       onError: (error: unknown, { id }: { id: number }) => {
-        if (error instanceof ApiError && error.status === 409) return refresh(id)
+        // After a booking the card must show the action as done, so a retry can't change it.
+        if (error instanceof ApiError && (error.status === 409 || sendFailure(error).appointment)) return refresh(id)
       },
     },
   }

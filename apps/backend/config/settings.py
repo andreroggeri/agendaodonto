@@ -47,6 +47,8 @@ AI_MODEL_EMBEDDINGS = os.environ.get("AI_MODEL_EMBEDDINGS", "").strip()
 # Caps reasoning tokens per chat call (llama.cpp `thinking_budget_tokens`); blank sends no cap.
 AI_THINKING_BUDGET_TOKENS = int(os.environ.get("AI_THINKING_BUDGET_TOKENS", "").strip() or 0) or None
 AI_MODEL_WHISPER = os.environ.get("AI_MODEL_WHISPER", "whisper-1").strip() or "whisper-1"
+# Scheduling actions on suggested-reply Drafts (#472). Off until the booking flow ships.
+AI_SCHEDULING_ENABLED = env_bool("AI_SCHEDULING_ENABLED")
 
 WEBAPP_ORIGIN = os.environ.get("WEBAPP_ORIGIN", "")
 CORS_ALLOWED_ORIGINS = [WEBAPP_ORIGIN] if WEBAPP_ORIGIN else []
@@ -163,6 +165,8 @@ SPECTACULAR_SETTINGS = {
         "ConversationFilterEnum": "conversations.filters.InboxFilter",
         "ReplyErrorCodeEnum": "conversations.serializers.REPLY_ERROR_CODES",
         "SuggestedReplyStatusEnum": "conversations.models.SuggestedReply.Status",
+        "SchedulingActionTypeEnum": "conversations.serializers.ACTION_TYPES",
+        "SuggestedReplyActionOutcomeEnum": "conversations.models.SuggestedReply.ActionOutcome",
     },
 }
 
