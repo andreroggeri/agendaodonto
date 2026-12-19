@@ -201,6 +201,19 @@ class TestSend:
         assert (response.status_code, response.json()) == (400, invalid)
         gateway.assert_not_called()
 
+    def test_new_patient_name_longer_than_a_patient_name_is_rejected(self, api, gateway):
+        proposed = action("book", new_patient="Ana Lima", start=iso(15))
+        reply = draft(proposed)
+
+        response = send(api, reply, {"action": {**proposed, "new_patient": "A" * 101}})
+
+        assert (response.status_code, response.json()) == (
+            400,
+            {"code": "action_failed", "detail": "Ação de agendamento inválida."},
+        )
+        gateway.assert_not_called()
+        assert not Patient.objects.exists()
+
     def test_send_failure_keeps_the_booking_and_the_retry_does_not_book_twice(self, api, maria, gateway):
         proposed = action("book", patient_id=maria.pk, start=iso(15))
         reply = draft(proposed)
