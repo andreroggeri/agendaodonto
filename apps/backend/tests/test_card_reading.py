@@ -170,3 +170,11 @@ def test_real_rapidocr_reads_a_synthetic_card(caplog):
 def test_month_end_expiry_handles_short_years():
     assert reading.parse_card_date("02/28", month_end=True) == date(2028, 2, 29)
     assert reading.parse_card_date("02/28") is None
+
+
+@pytest.mark.parametrize(
+    ("printed", "expected"),
+    [("01/02/55", date(1955, 2, 1)), ("01/02/05", date(2005, 2, 1)), ("01/02/1990", date(1990, 2, 1)), ("", None)],
+)
+def test_two_digit_birth_year_in_the_future_means_last_century(printed, expected):
+    assert reading.parse_birth_date(printed) == expected
