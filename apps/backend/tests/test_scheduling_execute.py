@@ -5,6 +5,8 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from appointments.models import Appointment
@@ -111,6 +113,23 @@ class TestBook:
             "",
         )
 
+    def test_too_long_new_patient_name_writes_nothing(self):
+        proposed = action("book", new_patient="J" * 101, start=iso(15))
+
+        with pytest.raises(ActionError, match="nome do paciente é longo demais"):
+            execute_action(suggestion(proposed), proposed)
+
+        assert not Patient.objects.exists()
+        assert not Appointment.objects.exists()
+
+    def test_takes_the_scheduling_lock(self, maria):
+        proposed = action("book", patient_id=maria.pk, start=iso(15))
+
+        with CaptureQueriesContext(connection) as queries:
+            execute_action(suggestion(proposed), proposed)
+
+        assert any("pg_advisory_xact_lock" in q["sql"] for q in queries)
+
     def test_no_patient_picked_writes_nothing(self):
         proposed = action("book", start=iso(15))
         reply = suggestion(proposed)
@@ -174,6 +193,18 @@ class TestBook:
 
         assert execute_action(booked, {**book, "new_patient": "Maria", "duration": None}) == booked.action_appointment
         assert execute_action(moved, {**move, "patient_id": maria.pk, "offered_times": [iso(17)]}) == consulta
+
+    def test_retry_with_non_integer_ids_is_refused(self, maria, consulta):
+        book = action("book", patient_id=maria.pk, start=iso(15))
+        move = action("move", appointment_id=consulta.pk, start=iso(16), duration=60)
+        booked, moved = suggestion(book), suggestion(move)
+        execute_action(booked, book)
+        execute_action(moved, move)
+
+        with pytest.raises(ActionError):
+            execute_action(booked, {**book, "patient_id": float(maria.pk)})
+        with pytest.raises(ActionError):
+            execute_action(moved, {**move, "appointment_id": float(consulta.pk)})
 
     def test_retry_with_an_action_after_removing_it_is_refused(self, maria):
         reply = suggestion(action("book", patient_id=maria.pk, start=iso(15)))
@@ -256,6 +287,18 @@ class TestMove:
         consulta.refresh_from_db()
         assert consulta.start == at(9)
 
+    def test_appointment_given_to_another_patient_since_the_draft_is_refused(self, consulta):
+        proposed = action("move", appointment_id=consulta.pk, start=iso(15), duration=60)
+        reply = suggestion(proposed)
+        ana = Patient.objects.create(name="Ana Lima", phone="+5511900000000", sex="F")
+        Appointment.objects.filter(pk=consulta.pk).update(patient=ana)
+
+        with pytest.raises(ActionError, match="Essa consulta não é mais deste paciente"):
+            execute_action(reply, proposed)
+
+        consulta.refresh_from_db()
+        assert consulta.start == at(9)
+
 
 class TestCancel:
     def test_cancels_without_deleting_and_cancels_reminders(self, consulta):
@@ -286,6 +329,32 @@ class TestOfferTimes:
         assert (accepted.action_outcome, accepted.action_appointment) == (Outcome.ACCEPTED, None)
         assert edited.action_outcome == Outcome.EDITED
         assert edited.action_final == {**proposed, "offered_times": [iso(17)]}
+
+    def test_a_taken_time_is_sent_but_flagged(self, consulta):
+        proposed = action("offer_times", offered_times=[iso(9), iso(16)])
+        reply = suggestion(proposed)
+
+        assert execute_action(reply, proposed) is None
+
+        reply.refresh_from_db()
+        assert (reply.action_outcome, reply.action_times_unverified) == (Outcome.ACCEPTED, True)
+
+    def test_free_times_are_not_flagged(self):
+        proposed = action("offer_times", offered_times=[iso(15)])
+        reply = suggestion(proposed)
+
+        execute_action(reply, proposed)
+
+        reply.refresh_from_db()
+        assert reply.action_times_unverified is False
+
+    def test_retry_with_offered_times_not_a_list_is_refused(self):
+        proposed = action("offer_times", offered_times=[iso(15)])
+        reply = suggestion(proposed)
+        execute_action(reply, proposed)
+
+        with pytest.raises(ActionError, match="outra ação"):
+            execute_action(reply, {**proposed, "offered_times": 5})
 
 
 class TestRemoved:
