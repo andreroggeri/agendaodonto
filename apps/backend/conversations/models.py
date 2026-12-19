@@ -114,7 +114,7 @@ class ClinicSettings(models.Model):
 
     clinic_faq = models.TextField(blank=True, default="")
     # Free text for the model only, e.g. "avaliações só de manhã". Not enforced in code.
-    scheduling_rules = models.TextField(blank=True, default="")
+    scheduling_rules = models.TextField(blank=True, default="", db_default="")
     style_profile = models.TextField(blank=True, default="")
     style_profile_edited_by_user = models.BooleanField(default=False)
     updated_at = models.DateTimeField(auto_now=True)
