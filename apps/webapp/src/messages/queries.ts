@@ -14,6 +14,7 @@ import {
   useApiConversationsSuggestionsGenerate,
   useApiConversationsSuggestionsSend,
   useApiConversationsSummary,
+  useApiMeRetrieve,
 } from '../api/generated/endpoints'
 import { ApiError } from '../api/fetcher'
 import type { ApiConversationsListFilter } from '../api/generated/model'
@@ -44,6 +45,9 @@ export const useAwaitingReplySummary = (isOnMessages: boolean) =>
   useApiConversationsSummary({
     query: { refetchInterval: isOnMessages ? ACTIVE_MS : IDLE_MS, refetchIntervalInBackground: false },
   })
+
+// Drafts carry a scheduling action only while this is on; then sending one must confirm or drop it.
+export const useAiScheduling = () => useApiMeRetrieve().data?.ai_scheduling_enabled ?? false
 
 export function useToggleMute() {
   const qc = useQueryClient()

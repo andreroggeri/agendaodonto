@@ -62,6 +62,7 @@ One line per item: name, what it does, link. Move items between sections as thei
 - **Clinic availability settings**: working hours per weekday, time off (ausências) and free-text scheduling rules; backend API first, `Configurações` sections and greyed Agenda times next. ([#470](https://github.com/andreroggeri/agendaodonto/issues/470))
 - **Availability check**: backend free ranges for the next 14 days and a slot check (closed hours, time off, clashing Appointment) for AI scheduling actions. ([#471](https://github.com/andreroggeri/agendaodonto/issues/471))
 - **Scheduling actions in Drafts**: an optional book, move, cancel or offer-times action on a suggested reply, checked against the lists sent to the model and the slot check, behind `AI_SCHEDULING_ENABLED`. First PR: stored fields and the action check; second: prompt and pipeline wiring; third: the executor that books, moves or cancels when the Dentist sends; fourth: the inbox API shows the action and the send endpoint runs it before sending. ([#472](https://github.com/andreroggeri/agendaodonto/issues/472))
+- **Scheduling action on the Draft card**: `Mensagens` shows the Draft's action above its text and **Enviar** runs it, behind `AI_SCHEDULING_ENABLED`. First PR: the action line, remove, blocked and unverified-times notes; next: inline edit and Patient pick; then booking and send errors. ([#473](https://github.com/andreroggeri/agendaodonto/issues/473))
 
 ## Planned
 

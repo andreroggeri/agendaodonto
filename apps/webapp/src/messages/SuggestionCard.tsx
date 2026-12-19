@@ -1,12 +1,18 @@
 import { Button, Group, Paper, Stack, Text, TextInput } from '@mantine/core'
 import { type FormEvent, useState } from 'react'
-import type { Conversation } from '../api/generated/model'
+import type { Conversation, SuggestedReplyAction } from '../api/generated/model'
+import { DraftAction } from './DraftAction'
 import { useSuggestionActions } from './queries'
 import classes from './Messages.module.css'
 
 type SuggestionCardProps = {
   conversation: Conversation
   sending: boolean
+  // The Draft's scheduling action while it is on; null when off, absent or removed.
+  action: SuggestedReplyAction | null
+  // The action can't run as it is (see `useDraftAction`): Enviar waits until it is removed.
+  actionHeld: boolean
+  onRemoveAction: () => void
   sendError: string | null
   onSend: (id: number) => void
   onEdit: (id: number, text: string) => void
@@ -45,6 +51,9 @@ export function SuggestionCard(p: SuggestionCardProps) {
       <Stack gap="xs">
         <SuggestionStatus
           conversation={conversation}
+          action={p.action}
+          actionHeld={p.actionHeld}
+          onRemoveAction={p.onRemoveAction}
           generating={generating}
           busy={busy}
           showHint={showHint}
@@ -84,7 +93,7 @@ export function SuggestionCard(p: SuggestionCardProps) {
 }
 
 function SuggestionStatus(
-  p: Pick<SuggestionCardProps, 'conversation' | 'onSend' | 'onEdit'> & {
+  p: Pick<SuggestionCardProps, 'conversation' | 'action' | 'actionHeld' | 'onRemoveAction' | 'onSend' | 'onEdit'> & {
     generating: boolean
     busy: boolean
     showHint: boolean
@@ -110,6 +119,7 @@ function SuggestionStatus(
         <Text size="sm" fw={500}>
           Sugestão de resposta
         </Text>
+        {p.action && <DraftAction action={p.action} busy={busy} onRemove={p.onRemoveAction} />}
         <Text size="sm" className={classes.suggestionText}>
           {draft}
         </Text>
@@ -118,7 +128,7 @@ function SuggestionStatus(
             size="xs"
             variant="light"
             aria-label="Enviar sugestão"
-            disabled={!canSend}
+            disabled={!canSend || p.actionHeld}
             onClick={() => p.onSend(id)}
           >
             Enviar

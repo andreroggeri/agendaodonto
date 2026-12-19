@@ -151,3 +151,16 @@
   color: var(--ao-danger);
   font-size: var(--ao-fs-sm);
 }
+.draftAction {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ao-space-xs);
+  padding-bottom: var(--ao-space-xs);
+  border-bottom: var(--ao-border-hairline) solid var(--ao-border);
+  overflow-wrap: anywhere;
+}
+.warning {
+  margin: 0;
+  color: var(--ao-status-pending-fg);
+  font-size: var(--ao-fs-sm);
+}

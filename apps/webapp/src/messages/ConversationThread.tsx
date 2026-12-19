@@ -13,6 +13,7 @@ import type {
 } from '../api/generated/model'
 import { formatPhone } from '../patients/phone'
 import { iconSize } from '../tokens'
+import { useDraftAction } from './DraftAction'
 import {
   useConversationMessages,
   useRetryTranscription,
@@ -228,7 +229,9 @@ function ReplyComposer({ conversation, composerSlot }: { conversation: Conversat
   const sendReply = useSendReply()
   const sendSuggestion = useSendSuggestion()
   const sending = sendReply.isPending || sendSuggestion.isPending
-  const canSend = Boolean(conversation.phone && draft.trim() && !sending)
+  const draftAction = useDraftAction(conversation.active_suggestion)
+  const editAction = draftAction.forSuggestion(suggestionId)
+  const canSend = Boolean(conversation.phone && draft.trim() && !sending && !editAction.held)
   const suggestionSendError =
     sendSuggestion.isError &&
     !hasStatus(sendSuggestion.error, 504) &&
@@ -242,7 +245,7 @@ function ReplyComposer({ conversation, composerSlot }: { conversation: Conversat
 
   function sendFromCard(id: number) {
     sendSuggestion.mutate(
-      { id: conversation.id, suggestionId: id },
+      { id: conversation.id, suggestionId: id, data: draftAction.body },
       {
         onSuccess: () => {
           setMaybeSent(null)
@@ -258,7 +261,10 @@ function ReplyComposer({ conversation, composerSlot }: { conversation: Conversat
   function submit() {
     if (!canSend) return
     sendReply.mutate(
-      { id: conversation.id, data: { text: draft.trim(), suggestion_id: suggestionId } },
+      {
+        id: conversation.id,
+        data: { text: draft.trim(), suggestion_id: suggestionId, ...editAction.body },
+      },
       {
         onSuccess: () => {
           setMaybeSent(null)
@@ -332,6 +338,9 @@ function ReplyComposer({ conversation, composerSlot }: { conversation: Conversat
         <SuggestionCard
           conversation={conversation}
           sending={sending}
+          action={draftAction.action}
+          actionHeld={draftAction.held}
+          onRemoveAction={draftAction.remove}
           sendError={suggestionSendError}
           onSend={sendFromCard}
           onEdit={editSuggestion}
