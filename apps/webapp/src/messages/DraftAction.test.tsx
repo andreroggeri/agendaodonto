@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import type {
   ChatMessage,
   Conversation,
+  ConversationPatient,
   Me,
   SendMessageRequest,
   SendSuggestionRequest,
@@ -42,7 +43,7 @@ const sent: ChatMessage = {
   timestamp: '2027-01-10T10:00:00Z',
 }
 
-function serveDraft(action: SuggestedReplyAction | null, aiScheduling = true) {
+function serveDraft(action: SuggestedReplyAction | null, aiScheduling = true, patients: ConversationPatient[] = []) {
   const conversation: Conversation = {
     id: 1,
     remote_jid: '5511900000001@s.whatsapp.net',
@@ -61,7 +62,7 @@ function serveDraft(action: SuggestedReplyAction | null, aiScheduling = true) {
     },
     last_message_at: '2027-01-10T10:00:00Z',
     last_message: null,
-    patients: [],
+    patients,
   }
   const received = {
     sends: [] as unknown[],
@@ -173,5 +174,97 @@ describe('Draft scheduling action', () => {
     await waitFor(() => expect(received.sends).toHaveLength(1))
     expect(card.queryByText(/Agendar/)).not.toBeInTheDocument()
     expect(received.sends[0]).not.toHaveProperty('action')
+  })
+
+  it('sends the edited time and duration, and lifts a clash once the time changes', async () => {
+    const received = serveDraft({ ...book, blocked_reason: 'Conflito: 15:00 já ocupado.' })
+    const card = await findCard()
+    expect(await card.findByLabelText('Data')).toHaveValue('2027-01-14')
+    expect(card.getByLabelText('Horário')).toHaveValue('15:00')
+    expect(card.getByLabelText('Duração (min)')).toHaveValue('30')
+    expect(card.getByRole('button', { name: 'Enviar sugestão' })).toBeDisabled()
+    await userEvent.clear(card.getByLabelText('Horário'))
+    await userEvent.type(card.getByLabelText('Horário'), '16:30')
+    await userEvent.clear(card.getByLabelText('Duração (min)'))
+    await userEvent.type(card.getByLabelText('Duração (min)'), '45')
+    expect(card.getByText('Agendar qui 14/01, 16:30')).toBeInTheDocument()
+    expect(card.queryByText(/Conflito/)).not.toBeInTheDocument()
+    await userEvent.click(card.getByRole('button', { name: 'Enviar sugestão' }))
+    await waitFor(() =>
+      expect(received.sends).toEqual([
+        { action: { ...ACTION_KEYS, duration: 45, start: '2027-01-14T16:30:00-03:00', offered_times: [] } },
+      ]),
+    )
+  })
+
+  const patient = (id: number, name: string) =>
+    ({ id, name, phone: '+5511900000001', sex: 'F', dental_plan_name: null }) as ConversationPatient
+
+  it("holds Enviar until she picks one of the phone's Patients on phone", async () => {
+    mockScreen('phone')
+    const received = serveDraft({ ...book, patient_id: null, needs_patient: true }, true, [
+      patient(7, 'Ana Exemplo'),
+      patient(8, 'Bia Exemplo'),
+    ])
+    const card = await findCard()
+    const picker = await card.findByRole('combobox', { name: 'Paciente' })
+    expect(picker).toHaveValue('')
+    expect(card.getByText(/Paciente não identificado\./)).toBeInTheDocument()
+    expect(card.getByRole('button', { name: 'Enviar sugestão' })).toBeDisabled()
+    await userEvent.click(picker)
+    await userEvent.click(await screen.findByRole('option', { name: 'Bia Exemplo' }))
+    await userEvent.click(card.getByRole('button', { name: 'Enviar sugestão' }))
+    await waitFor(() =>
+      expect(received.sends).toEqual([
+        { action: { ...ACTION_KEYS, patient_id: 8, start: book.start, offered_times: [] } },
+      ]),
+    )
+  })
+
+  it('pre-selects the proposed Patient and switches to a new one named after the contact', async () => {
+    const received = serveDraft(book, true, [patient(7, 'Ana Exemplo'), patient(8, 'Bia Exemplo')])
+    const card = await findCard()
+    const picker = await card.findByRole('combobox', { name: 'Paciente' })
+    expect(picker).toHaveValue('Ana Exemplo')
+    expect(card.queryByLabelText('Nome do paciente novo')).not.toBeInTheDocument()
+    await userEvent.click(picker)
+    await userEvent.click(await screen.findByRole('option', { name: 'Paciente novo' }))
+    expect(card.getByLabelText('Nome do paciente novo')).toHaveValue('Contato Exemplo')
+    expect(card.getByLabelText('Telefone')).toHaveAttribute('readonly')
+    await userEvent.click(card.getByRole('button', { name: 'Enviar sugestão' }))
+    await waitFor(() =>
+      expect(received.sends).toEqual([
+        {
+          action: {
+            ...ACTION_KEYS,
+            patient_id: null,
+            new_patient: 'Contato Exemplo',
+            start: book.start,
+            offered_times: [],
+          },
+        },
+      ]),
+    )
+  })
+
+  it('books a new Patient with the edited name and the conversation phone', async () => {
+    const received = serveDraft({ ...book, patient_id: null, new_patient: 'Carla' })
+    const card = await findCard()
+    expect(await card.findByLabelText('Telefone')).toHaveAttribute('readonly')
+    await userEvent.type(card.getByLabelText('Nome do paciente novo'), ' Exemplo')
+    await userEvent.click(card.getByRole('button', { name: 'Enviar sugestão' }))
+    await waitFor(() =>
+      expect(received.sends).toEqual([
+        {
+          action: {
+            ...ACTION_KEYS,
+            patient_id: null,
+            new_patient: 'Carla Exemplo',
+            start: book.start,
+            offered_times: [],
+          },
+        },
+      ]),
+    )
   })
 })

@@ -1,44 +1,173 @@
-import { Button, Group, Text } from '@mantine/core'
+import { Button, Group, NumberInput, Select, Text, TextInput } from '@mantine/core'
 import { useState } from 'react'
-import type { SuggestedReply, SuggestedReplyAction } from '../api/generated/model'
+import type { Conversation, SuggestedReply, SuggestedReplyAction } from '../api/generated/model'
+import { MAX_DURATION, MIN_DURATION } from '../agenda/appointments'
+import { formatPhone } from '../patients/phone'
 import { useAiScheduling } from './queries'
-import { actionHold, actionLine, actionSendBody } from './schedulingAction'
+import {
+  type ActionEdit,
+  NEW_PATIENT,
+  actionHold,
+  actionLine,
+  actionSendBody,
+  editedAction,
+  isTimed,
+  patientOptions,
+  slotInputs,
+  slotStart,
+} from './schedulingAction'
 import classes from './Messages.module.css'
 
-// The Draft's scheduling action, above its text: what Enviar will do, and a way to send the text alone.
-export function DraftAction(p: { action: SuggestedReplyAction; busy: boolean; onRemove: () => void }) {
-  const hold = actionHold(p.action)
+export type DraftActionState = {
+  proposed: SuggestedReplyAction
+  // As shown and sent: the proposal with her edits on top.
+  action: SuggestedReplyAction
+  edit: (change: ActionEdit) => void
+  remove: () => void
+}
+
+type DraftActionProps = { state: DraftActionState; conversation: Conversation; busy: boolean }
+
+// The Draft's scheduling action, above its text: what Enviar will do, its time and Patient to edit,
+// and a way to send the text alone.
+export function DraftAction({ state, conversation, busy }: DraftActionProps) {
+  const { action } = state
+  const hold = actionHold(action)
   return (
     <div className={classes.draftAction}>
       <Group gap="xs" justify="space-between">
         <Text size="sm" fw={500} className="ao-num">
-          {actionLine(p.action)}
+          {actionLine(action)}
         </Text>
-        <Button size="xs" variant="subtle" disabled={p.busy} onClick={p.onRemove}>
+        <Button size="xs" variant="subtle" disabled={busy} onClick={state.remove}>
           Remover ação
         </Button>
       </Group>
+      {isTimed(action) && <SlotFields state={state} busy={busy} />}
+      {action.type === 'book' && <PatientFields state={state} conversation={conversation} busy={busy} />}
       {hold && <p className={classes.error}>{hold} Remova a ação para enviar só o texto.</p>}
-      {p.action.times_unverified && <p className={classes.warning}>Alguns horários não foram conferidos na agenda.</p>}
+      {action.times_unverified && <p className={classes.warning}>Alguns horários não foram conferidos na agenda.</p>}
     </div>
   )
 }
 
-// The active Draft's action as shown and as sent. Removing it is kept per Draft, so a new Draft shows its own.
+function SlotFields({ state, busy }: { state: DraftActionState; busy: boolean }) {
+  // Kept here so clearing one input doesn't wipe the other.
+  const [slot, setSlot] = useState(() => slotInputs(state.action.start))
+  const change = (next: typeof slot) => {
+    setSlot(next)
+    state.edit({ start: slotStart(next.date, next.time) })
+  }
+  return (
+    <div className={classes.actionFields}>
+      <TextInput
+        size="xs"
+        label="Data"
+        type="date"
+        value={slot.date}
+        disabled={busy}
+        onChange={(e) => change({ ...slot, date: e.currentTarget.value })}
+      />
+      <TextInput
+        size="xs"
+        label="Horário"
+        type="time"
+        step={300}
+        value={slot.time}
+        disabled={busy}
+        onChange={(e) => change({ ...slot, time: e.currentTarget.value })}
+      />
+      <NumberInput
+        size="xs"
+        label="Duração (min)"
+        min={MIN_DURATION}
+        max={MAX_DURATION}
+        step={MIN_DURATION}
+        allowDecimal={false}
+        value={state.action.duration ?? ''}
+        disabled={busy}
+        onChange={(v) => state.edit({ duration: typeof v === 'number' ? v : null })}
+      />
+    </div>
+  )
+}
+
+function PatientFields({ state, conversation, busy }: DraftActionProps) {
+  const { action, proposed } = state
+  const options = patientOptions(proposed, conversation.patients)
+  const isNew = action.patient_id === null && (action.new_patient !== null || options === null)
+  const picked =
+    action.patient_id !== null ? String(action.patient_id) : action.new_patient !== null ? NEW_PATIENT : null
+  return (
+    <>
+      {options && (
+        <Select
+          size="xs"
+          label="Paciente"
+          placeholder="Escolha o paciente"
+          data={options}
+          value={picked}
+          allowDeselect={false}
+          disabled={busy}
+          onChange={(v) =>
+            state.edit(
+              v === NEW_PATIENT
+                ? { patient_id: null, new_patient: proposed.new_patient ?? conversation.push_name }
+                : { patient_id: Number(v), new_patient: null },
+            )
+          }
+        />
+      )}
+      {isNew && (
+        <div className={classes.actionFields}>
+          <TextInput
+            size="xs"
+            label="Nome do paciente novo"
+            value={action.new_patient ?? ''}
+            disabled={busy}
+            onChange={(e) => state.edit({ new_patient: e.currentTarget.value })}
+          />
+          <TextInput
+            size="xs"
+            label="Telefone"
+            className="ao-num"
+            value={conversation.phone ? formatPhone(conversation.phone) : ''}
+            readOnly
+          />
+        </div>
+      )}
+    </>
+  )
+}
+
+// The active Draft's action as shown and as sent. Removal and edits are kept per Draft, so a new Draft
+// shows its own.
 export function useDraftAction(active: SuggestedReply | null) {
   const aiScheduling = useAiScheduling()
   const [removedFor, setRemovedFor] = useState<number>()
-  const removed = active !== null && removedFor === active.id
-  const action = aiScheduling && !removed ? (active?.action ?? null) : null
+  const [edits, setEdits] = useState<{ id?: number; edit: ActionEdit }>({ edit: {} })
+  const id = active?.id
+  const removed = id !== undefined && removedFor === id
+  const edit = id !== undefined && edits.id === id ? edits.edit : {}
+  const proposed = aiScheduling && !removed ? (active?.action ?? null) : null
+  const action = proposed && editedAction(proposed, edit)
   const held = action !== null && actionHold(action) !== null
-  const body = actionSendBody(aiScheduling, active?.action, removed)
+  const body = actionSendBody(aiScheduling, active?.action, removed, edit)
+  const shown: DraftActionState | null =
+    proposed && action
+      ? {
+          proposed,
+          action,
+          edit: (change) => setEdits((prev) => ({ id, edit: { ...(prev.id === id ? prev.edit : {}), ...change } })),
+          remove: () => setRemovedFor(id),
+        }
+      : null
   return {
-    action,
+    shown,
     held,
     body,
-    remove: () => setRemovedFor(active?.id),
     // A send from the composer carries the action only when it edits the active Draft.
-    forSuggestion: (id: number | undefined) =>
-      id !== undefined && id === active?.id ? { held, body } : { held: false, body: {} },
+    forSuggestion: (sendId: number | undefined) =>
+      sendId !== undefined && sendId === id ? { held, body } : { held: false, body: {} },
   }
 }

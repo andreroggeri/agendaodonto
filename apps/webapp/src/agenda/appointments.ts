@@ -22,6 +22,14 @@ const STATUS_COLORS = {
 } as const satisfies Record<Status, unknown>
 
 export const DEFAULT_DURATION = 30
+export const MIN_DURATION = 5
+export const MAX_DURATION = 480
+
+// Why a duration (minutes) can't be booked, or null when it can.
+export const durationError = (v: unknown) =>
+  typeof v === 'number' && Number.isInteger(v) && v >= MIN_DURATION && v <= MAX_DURATION
+    ? null
+    : `A duração vai de ${MIN_DURATION} a ${MAX_DURATION} minutos.`
 const MINUTE = 60_000
 
 export const minutesBetween = (start: Date, end: Date) => Math.round((end.getTime() - start.getTime()) / MINUTE)

@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import type { SuggestedReplyAction } from '../api/generated/model'
-import { actionHold, actionLine, actionSendBody, formatSlot } from './schedulingAction'
+import type { ConversationPatient, SuggestedReplyAction } from '../api/generated/model'
+import {
+  actionHold,
+  actionLine,
+  actionSendBody,
+  editedAction,
+  formatSlot,
+  patientOptions,
+  slotInputs,
+  slotStart,
+} from './schedulingAction'
 
 const THU = '2027-01-14T15:00:00-03:00'
 const FRI = '2027-01-15T10:00:00-03:00'
@@ -66,6 +75,50 @@ describe('actionHold', () => {
       'Fora do horário de atendimento.',
     )
     expect(actionHold(action({ patient_id: null, needs_patient: true }))).toBe('Paciente não identificado.')
+    expect(actionHold(action({ patient_id: null, new_patient: ' ' }))).toBe('Informe o nome do paciente novo.')
+    expect(actionHold(action({ start: null }))).toBe('Informe a data e o horário.')
+    expect(actionHold(action({ duration: 4 }))).toBe('A duração vai de 5 a 480 minutos.')
+    expect(actionHold(action({ type: 'cancel', start: null, duration: null }))).toBeNull()
+  })
+})
+
+describe('editedAction', () => {
+  it('clears a clash once the time or duration changes, and brings it back when undone', () => {
+    const blocked = action({ blocked_reason: 'Conflito: 15:00 já ocupado.' })
+    expect(editedAction(blocked, { start: FRI }).blocked_reason).toBe('')
+    expect(editedAction(blocked, { duration: 20 }).blocked_reason).toBe('')
+    expect(editedAction(blocked, { start: '2027-01-14T18:00:00Z' }).blocked_reason).toBe('Conflito: 15:00 já ocupado.')
+  })
+
+  it('settles needs_patient once a Patient or a new one is picked', () => {
+    const unsure = action({ patient_id: null, needs_patient: true })
+    expect(editedAction(unsure, {}).needs_patient).toBe(true)
+    expect(editedAction(unsure, { patient_id: 8 }).needs_patient).toBe(false)
+    expect(actionHold(editedAction(unsure, { new_patient: '' }))).toBe('Informe o nome do paciente novo.')
+  })
+})
+
+describe('patientOptions', () => {
+  const patient = (id: number, name: string) => ({ id, name }) as ConversationPatient
+  it('offers the matches and a new Patient, unless there is nothing to pick', () => {
+    expect(patientOptions(action(), [patient(7, 'Ana'), patient(8, 'Bia')])).toEqual([
+      { value: '7', label: 'Ana' },
+      { value: '8', label: 'Bia' },
+      { value: 'new', label: 'Paciente novo' },
+    ])
+    expect(patientOptions(action(), [patient(7, 'Ana')])).toBeNull()
+    expect(patientOptions(action({ patient_id: null, needs_patient: true }), [patient(7, 'Ana')])).toHaveLength(2)
+    expect(patientOptions(action({ patient_id: null, new_patient: 'Ana' }), [])).toBeNull()
+    expect(patientOptions(action({ type: 'move' }), [patient(7, 'Ana'), patient(8, 'Bia')])).toBeNull()
+  })
+})
+
+describe('slotInputs and slotStart', () => {
+  it('round-trip a time through the inputs in São Paulo time', () => {
+    expect(slotInputs('2027-01-14T18:00:00Z')).toEqual({ date: '2027-01-14', time: '15:00' })
+    expect(slotInputs(null)).toEqual({ date: '', time: '' })
+    expect(slotStart('2027-01-14', '15:00')).toBe(THU)
+    expect(slotStart('', '15:00')).toBeNull()
   })
 })
 
@@ -85,5 +138,12 @@ describe('actionSendBody', () => {
     expect(actionSendBody(true, action(), true)).toEqual({ action: null })
     expect(actionSendBody(false, action(), false)).toEqual({})
     expect(actionSendBody(true, null, false)).toEqual({})
+  })
+
+  it('sends her edits', () => {
+    expect(actionSendBody(true, action(), false, { start: FRI, duration: 60 }).action).toMatchObject({
+      start: FRI,
+      duration: 60,
+    })
   })
 })

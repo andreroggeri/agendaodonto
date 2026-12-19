@@ -1,4 +1,10 @@
-import type { SchedulingActionRequest, SendSuggestionRequest, SuggestedReplyAction } from '../api/generated/model'
+import { durationError } from '../agenda/appointments'
+import type {
+  ConversationPatient,
+  SchedulingActionRequest,
+  SendSuggestionRequest,
+  SuggestedReplyAction,
+} from '../api/generated/model'
 
 const TIME_ZONE = 'America/Sao_Paulo'
 const weekday = new Intl.DateTimeFormat('pt-BR', {
@@ -37,11 +43,72 @@ export function actionLine(action: SuggestedReplyAction) {
   }
 }
 
+// Book and move set a time; cancel and offer_times have nothing to edit.
+export const isTimed = (a: SuggestedReplyAction) => a.type === 'book' || a.type === 'move'
+
 // Why Enviar can't run the action as it is. Removing the action always lets the text go.
 export function actionHold(action: SuggestedReplyAction) {
   if (action.blocked_reason) return action.blocked_reason
   if (action.needs_patient) return 'Paciente não identificado.'
-  return null
+  if (action.type === 'book' && action.patient_id === null && !action.new_patient?.trim())
+    return 'Informe o nome do paciente novo.'
+  if (!isTimed(action)) return null
+  if (!action.start) return 'Informe a data e o horário.'
+  return durationError(action.duration)
+}
+
+// What the Dentist changed on the card, kept apart from what the model proposed.
+export type ActionEdit = Partial<Pick<SchedulingActionRequest, 'start' | 'duration' | 'patient_id' | 'new_patient'>>
+
+const sameTime = (a: string | null, b: string | null) =>
+  a === b || (a !== null && b !== null && new Date(a).getTime() === new Date(b).getTime())
+
+// The action with her edits on top. A new time or duration drops the clash (the server checks again on
+// send); picking a Patient settles needs_patient.
+export function editedAction(proposed: SuggestedReplyAction, edit: ActionEdit): SuggestedReplyAction {
+  const next = { ...proposed, ...edit }
+  const retimed = !sameTime(next.start, proposed.start) || next.duration !== proposed.duration
+  const picked = edit.patient_id != null || edit.new_patient != null
+  return {
+    ...next,
+    blocked_reason: retimed ? '' : proposed.blocked_reason,
+    needs_patient: proposed.needs_patient && !picked,
+  }
+}
+
+export const NEW_PATIENT = 'new'
+
+// Who a book can be for: the phone's Patients plus a new one. Null when there is nothing to pick:
+// no match (it's a new Patient) or the one match the model already used.
+export function patientOptions(proposed: SuggestedReplyAction, patients: readonly ConversationPatient[]) {
+  if (proposed.type !== 'book' || patients.length === 0) return null
+  if (patients.length === 1 && proposed.patient_id === patients[0].id) return null
+  return [
+    ...patients.map((p) => ({ value: String(p.id), label: p.name })),
+    { value: NEW_PATIENT, label: 'Paciente novo' },
+  ]
+}
+
+const inputParts = new Intl.DateTimeFormat('en-CA', {
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+  timeZone: TIME_ZONE,
+})
+
+// The date and time inputs' values (YYYY-MM-DD, HH:MM) for a time, in São Paulo time.
+export function slotInputs(iso: string | null) {
+  if (!iso) return { date: '', time: '' }
+  const part = Object.fromEntries(inputParts.formatToParts(new Date(iso)).map((p) => [p.type, p.value]))
+  return { date: `${part.year}-${part.month}-${part.day}`, time: `${part.hour}:${part.minute}` }
+}
+
+// Back from the inputs to a time. Brazil dropped daylight saving in 2019, so São Paulo is always UTC−3.
+export function slotStart(date: string, time: string) {
+  return date && time ? `${date}T${time}:00-03:00` : null
 }
 
 const toActionRequest = (a: SuggestedReplyAction): SchedulingActionRequest => ({
@@ -54,12 +121,13 @@ const toActionRequest = (a: SuggestedReplyAction): SchedulingActionRequest => ({
   offered_times: a.offered_times,
 })
 
-// With AI scheduling on, a Draft's action must be confirmed on send (as proposed, or null when removed).
+// With AI scheduling on, a Draft's action must be confirmed on send (with her edits, or null when removed).
 export function actionSendBody(
   enabled: boolean,
   proposed: SuggestedReplyAction | null | undefined,
   removed: boolean,
+  edit: ActionEdit = {},
 ): SendSuggestionRequest {
   if (!enabled || !proposed) return {}
-  return { action: removed ? null : toActionRequest(proposed) }
+  return { action: removed ? null : toActionRequest(editedAction(proposed, edit)) }
 }
