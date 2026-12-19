@@ -336,4 +336,22 @@ describe('Draft scheduling action', () => {
     const action = { ...ACTION_KEYS, start: book.start, offered_times: [] }
     await waitFor(() => expect(received.sends).toEqual([{ action }, { action }]))
   })
+
+  it('keeps the booked notice when a later retry fails', async () => {
+    let tries = 0
+    serveDraft(book, true, [], () => ({
+      response:
+        ++tries === 1
+          ? HttpResponse.json(unavailable, { status: 503 })
+          : HttpResponse.json({ code: 'stale_suggestion', detail: 'Esta sugestão mudou.' }, { status: 409 }),
+    }))
+    const card = await findCard()
+    await userEvent.click(await card.findByRole('button', { name: 'Enviar sugestão' }))
+    const notice = 'Consulta agendada para qui 14/01, 15:00. A mensagem não foi enviada.'
+    expect(await screen.findByText(notice)).toBeInTheDocument()
+    await userEvent.click(card.getByRole('button', { name: 'Enviar sugestão' }))
+    await waitFor(() => expect(tries).toBe(2))
+    expect(await card.findByText('Esta sugestão mudou.')).toBeInTheDocument()
+    expect(screen.getByText(notice)).toBeInTheDocument()
+  })
 })

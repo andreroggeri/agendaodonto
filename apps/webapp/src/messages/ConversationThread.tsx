@@ -267,13 +267,17 @@ function ReplyComposer({ conversation, composerSlot }: { conversation: Conversat
       ? sendSuggestion.error
       : null
   const cardErrors = splitCardError(cardSendError, draftAction.shown !== null)
-  const shownAction = resettingOnChange(draftAction.shown, sendSuggestion.reset)
+  const shownAction = resettingOnChange(draftAction.shown, () => {
+    sendSuggestion.reset()
+    sendReply.reset()
+  })
 
   function sendFailed(error: unknown, type: SuggestedReplyAction['type'] | undefined) {
     const timedOut = hasStatus(error, 504)
     if (timedOut) setMaybeSent(replyErrorMessage(error))
     const { appointment } = sendFailure(error)
-    setRanNotice(appointment ? appointmentNotice(type, appointment, timedOut) : null)
+    // Kept through later failed retries: only a successful send clears it.
+    if (appointment) setRanNotice(appointmentNotice(type, appointment, timedOut))
   }
 
   function sent() {
