@@ -158,7 +158,8 @@ type Option = { value: string; label: string }
 type PickerProps = Omit<SelectProps, 'value' | 'onChange' | 'data' | 'error'> & {
   initial: { id: number; name: string } | null
   value: string | null
-  onChange: (value: string | null) => void
+  // `patient` is the search result picked, when the pick came from the search.
+  onChange: (value: string | null, patient?: Patient) => void
   error?: ReactNode
   // Listed first, before the search results (e.g. a card's candidates and "Novo paciente").
   pinned?: Option[]
@@ -218,7 +219,10 @@ export function PatientPicker({ initial, value, onChange, error, pinned = [], la
       value={value}
       onChange={(next) => {
         setChosen(options.find((o) => o.value === next && !pinnedValues.has(o.value)) ?? null)
-        onChange(next)
+        onChange(
+          next,
+          patients.data?.results.find((p) => String(p.id) === next),
+        )
       }}
       error={error ?? (patients.isError ? 'Não foi possível buscar os pacientes.' : undefined)}
     />

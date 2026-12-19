@@ -7,6 +7,7 @@ import type {
   CardReviewError,
   ChatMessage,
   Conversation,
+  DentalPlan,
   PaginatedPatientList,
   Patient,
 } from '../api/generated/model'
@@ -114,6 +115,16 @@ async function choosePatient(card: HTMLElement, option: string) {
   await userEvent.click(await screen.findByRole('option', { name: option }))
 }
 
+const PLANS: DentalPlan[] = [
+  { id: 2, name: 'Plano Teste' },
+  { id: 6, name: 'Sorriso Fictício' },
+]
+
+async function pickPlan(card: HTMLElement, option: string) {
+  await userEvent.click(within(card).getByRole('combobox', { name: 'Convênio' }))
+  await userEvent.click(await screen.findByRole('option', { name: option }))
+}
+
 // Bodies of the Salvar requests in the current test.
 let savedBodies: unknown[] = []
 
@@ -139,6 +150,7 @@ function serveThread(initial: CardRead, kind: 'laptop' | 'phone') {
       current = { ...current, status: 'saved' }
       return HttpResponse.json(current)
     }),
+    http.get<PathParams, never, DentalPlan[]>('/api/dental-plans/', () => HttpResponse.json(PLANS)),
     http.post<PathParams, never, CardRead>('/api/card-reads/:id/ignore/', ({ request }) => {
       requests.push(new URL(request.url).pathname)
       current = { ...current, status: 'ignored' }
@@ -366,6 +378,93 @@ describe.each(['laptop', 'phone'] as const)('Carteirinha detectada (%s)', (kind)
   it('keeps the plain placeholder for a failed read', async () => {
     serveThread({ ...PENDING, status: 'failed' }, kind)
     expect(await screen.findByText(/Imagem — ver no WhatsApp/)).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Carteirinha detectada' })).not.toBeInTheDocument()
+  })
+
+  it('Editar: saves the edited plan, card number and birth date', async () => {
+    serveThread(PENDING, kind)
+    const card = await screen.findByRole('region', { name: 'Carteirinha detectada' })
+    await userEvent.click(within(card).getByRole('button', { name: 'Editar' }))
+    await pickPlan(card, 'Sorriso Fictício')
+    const number = within(card).getByRole('textbox', { name: 'Número da carteirinha' })
+    await userEvent.clear(number)
+    await userEvent.type(number, '9999 8888')
+    fireEvent.change(within(card).getByLabelText('Data de nascimento'), { target: { value: '2014-02-01' } })
+    await userEvent.click(within(card).getByRole('button', { name: 'Salvar' }))
+    await waitFor(() =>
+      expect(savedBodies).toEqual([
+        { patient_id: 3, values: { dental_plan_id: 6, card_number: '9999 8888', birth_date: '2014-02-01' } },
+      ]),
+    )
+  })
+
+  it('Editar: a birth date in the future blocks Salvar', async () => {
+    serveThread(PENDING, kind)
+    const card = await screen.findByRole('region', { name: 'Carteirinha detectada' })
+    await userEvent.click(within(card).getByRole('button', { name: 'Editar' }))
+    fireEvent.change(within(card).getByLabelText('Data de nascimento'), { target: { value: '2999-01-01' } })
+    // Inline with their labels, like the Convênio select.
+    const number = within(card).getByRole('textbox', { name: 'Número da carteirinha' })
+    expect(number.closest('[class*="cardReadPicker"]')).not.toBeNull()
+    expect(within(card).getByLabelText('Data de nascimento').closest('[class*="cardReadPicker"]')).not.toBeNull()
+    expect(within(card).getByText('A data de nascimento não pode ser no futuro.')).toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: 'Salvar' })).toBeDisabled()
+  })
+
+  it('Editar: shows the server error for invalid values', async () => {
+    serveThread(PENDING, kind)
+    server.use(
+      http.post<PathParams, never, CardReviewError>('/api/card-reads/:id/save/', () =>
+        HttpResponse.json({ code: 'invalid_values', detail: 'Carteirinha: valor inválido.' }, { status: 400 }),
+      ),
+    )
+    const card = await screen.findByRole('region', { name: 'Carteirinha detectada' })
+    await userEvent.click(within(card).getByRole('button', { name: 'Editar' }))
+    await userEvent.type(within(card).getByRole('textbox', { name: 'Número da carteirinha' }), '9')
+    await userEvent.click(within(card).getByRole('button', { name: 'Salvar' }))
+    expect(await within(card).findByRole('alert')).toHaveTextContent('Carteirinha: valor inválido.')
+  })
+
+  it('shows current → new only for differing fields, and again after a re-pick', async () => {
+    const patient = { ...PENDING.patient!, dental_plan: PLANS[1], card_number: '5555 0000', birth_date: '2015-04-03' }
+    serveThread({ ...PENDING, patient }, kind)
+    const fabio = { ...ON_FILE[1], dental_plan: 2, dental_plan_name: 'Plano Teste', birth_date: '2001-01-01' }
+    const results = [{ ...fabio, card_number: '0012 3456 7890 1234' }]
+    server.use(http.get('/api/patients/', () => HttpResponse.json({ count: 1, next: null, previous: null, results })))
+    const card = await screen.findByRole('region', { name: 'Carteirinha detectada' })
+    expect(card).toHaveTextContent('Atual: Sorriso Fictício → Novo: Plano Teste')
+    expect(card).toHaveTextContent('Atual: 5555 0000 → Novo: 0012 3456 7890 1234')
+    expect(card).not.toHaveTextContent('Atual: 03/04/2015')
+    await searchPatient(card, 'Fábio', /Fábio Exemplo Nunes/)
+    expect(card).toHaveTextContent('Atual: 01/01/2001 → Novo: 03/04/2015')
+    expect(card).not.toHaveTextContent('Atual: Sorriso')
+    expect(card).not.toHaveTextContent('Atual: 5555')
+  })
+
+  it('an expired card shows "vencida" and still saves', async () => {
+    const { requests } = serveThread({ ...PENDING, expired: true, expiry: '2020-01-31' }, kind)
+    const card = await screen.findByRole('region', { name: 'Carteirinha detectada' })
+    expect(within(card).getByText('vencida')).toBeInTheDocument()
+    await userEvent.click(within(card).getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(requests).toEqual(['/api/card-reads/7/save/']))
+  })
+
+  it('marks an unreadable field and asks for another photo', async () => {
+    serveThread({ ...PENDING, birth_date: null, unreadable: ['birth_date'] }, kind)
+    const card = await screen.findByRole('region', { name: 'Carteirinha detectada' })
+    expect(within(card).getByText('ilegível')).toBeInTheDocument()
+    expect(within(card).getByText('peça outra foto')).toBeInTheDocument()
+  })
+
+  it('highlights an empty card number', async () => {
+    serveThread({ ...PENDING, card_number: '', unreadable: ['card_number'] }, kind)
+    const card = await screen.findByRole('region', { name: 'Carteirinha detectada' })
+    expect(within(card).getByText('Confira o número na foto').tagName).toBe('MARK')
+  })
+
+  it('an auto-saved read shows only the "já cadastrada" note', async () => {
+    serveThread({ ...PENDING, status: 'saved', auto_saved: true }, kind)
+    expect(await screen.findByText('Carteirinha já cadastrada em Caio Fictício Souza')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Carteirinha detectada' })).not.toBeInTheDocument()
   })
 })
