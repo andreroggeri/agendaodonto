@@ -6,7 +6,7 @@ import interactionPlugin from '@fullcalendar/react/interaction'
 import ptBr from '@fullcalendar/react/locales/pt-br'
 import classicTheme from '@fullcalendar/react/themes/classic'
 import timeGridPlugin from '@fullcalendar/react/timegrid'
-import { Paper, Text } from '@mantine/core'
+import { Button, Group, Paper, Text } from '@mantine/core'
 import { keepPreviousData } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import {
@@ -66,6 +66,12 @@ export function WeekCalendar({ day, onCreate, onEdit }: Props) {
   const update = useApiAppointmentsPartialUpdate()
   const refresh = useRefreshAppointments()
   const [moveFailed, setMoveFailed] = useState(false)
+  // Without them nothing is greyed out, which looks like they were never set up; say so instead.
+  const availabilityFailed = workingHours.isError || timeOff.isError
+  const retryAvailability = () => {
+    if (workingHours.isError) void workingHours.refetch()
+    if (timeOff.isError) void timeOff.refetch()
+  }
 
   // Closed hours (outside business hours) and time off are greyed out behind the Appointments;
   // she can still book over them.
@@ -108,6 +114,21 @@ export function WeekCalendar({ day, onCreate, onEdit }: Props) {
         <Text role="alert" size="sm" c="var(--mantine-color-error)" className={classes.calendarError}>
           {errorText(moveFailed, day)}
         </Text>
+      )}
+      {availabilityFailed && (
+        <Group role="alert" gap="sm" className={classes.calendarError}>
+          <Text size="sm" c="var(--mantine-color-error)">
+            Não foi possível carregar o horário de atendimento.
+          </Text>
+          <Button
+            size="xs"
+            variant="default"
+            onClick={retryAvailability}
+            loading={workingHours.isFetching || timeOff.isFetching}
+          >
+            Tentar de novo
+          </Button>
+        </Group>
       )}
       <FullCalendar
         // initialDate is read once, so a new day is a new calendar.

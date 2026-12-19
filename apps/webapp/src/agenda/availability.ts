@@ -20,8 +20,8 @@ export function businessHours(workingHours: readonly WorkingHours[] = []): Busin
 
 // "14:30:00" on `day`, local time.
 function at(day: Date, time: string) {
-  const [hours, minutes] = time.split(':').map(Number)
-  return new Date(day.getFullYear(), day.getMonth(), day.getDate(), hours, minutes)
+  const [hours, minutes, seconds = 0] = time.split(':').map(Number)
+  return new Date(day.getFullYear(), day.getMonth(), day.getDate(), hours, minutes, seconds)
 }
 
 // "2026-12-02": the API's date format, compared as text.

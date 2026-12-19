@@ -361,6 +361,28 @@ describe('Agenda, blocked times', () => {
     expect(blockedOn('2026-12-02')).toEqual({ closed: 0, timeOff: false })
   })
 
+  it('says when the availability cannot load, and greys it out after a retry', async () => {
+    mockScreen('laptop')
+    serveAgenda([], availability)
+    let timeOffCalls = 0
+    server.use(
+      http.get('/api/settings/time-off/', () =>
+        ++timeOffCalls === 1
+          ? HttpResponse.json({ detail: 'Erro.' }, { status: 403 })
+          : HttpResponse.json(availability.timeOff),
+      ),
+    )
+    renderApp()
+
+    expect(await screen.findByText('Não foi possível carregar o horário de atendimento.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Consulta' })).toBeEnabled()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+
+    expect(await screen.findByText('Congresso')).toBeInTheDocument()
+    expect(screen.queryByText('Não foi possível carregar o horário de atendimento.')).not.toBeInTheDocument()
+  })
+
   it('greys out the day in Horários on a phone', async () => {
     mockScreen('phone')
     serveAgenda([], availability)

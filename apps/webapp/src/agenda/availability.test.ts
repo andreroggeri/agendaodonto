@@ -72,4 +72,17 @@ describe('timeOffBlocks', () => {
 
     expect(spans(timeOffBlocks(at(2, 0), [off]))).toEqual([[at(2, 15), at(2, 17)]])
   })
+
+  it('keeps the seconds of its times', () => {
+    const off = timeOff({
+      start_date: '2026-12-02',
+      end_date: '2026-12-02',
+      start_time: '14:30:15',
+      end_time: '14:30:45',
+    })
+
+    expect(spans(timeOffBlocks(at(2, 0), [off]))).toEqual([
+      [new Date(2026, 11, 2, 14, 30, 15), new Date(2026, 11, 2, 14, 30, 45)],
+    ])
+  })
 })
