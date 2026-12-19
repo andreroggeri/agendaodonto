@@ -1,4 +1,4 @@
-import { Button, Modal, NumberInput, Select, TextInput } from '@mantine/core'
+import { Button, Modal, NumberInput, Select, TextInput, type SelectProps } from '@mantine/core'
 import { useForm } from '@mantine/form'
 import { useDebouncedValue, useMediaQuery } from '@mantine/hooks'
 import { keepPreviousData } from '@tanstack/react-query'
@@ -8,7 +8,7 @@ import {
   useApiAppointmentsPartialUpdate,
   useApiPatientsList,
 } from '../api/generated/endpoints'
-import type { Appointment, AppointmentRequest } from '../api/generated/model'
+import type { Appointment, AppointmentRequest, Patient } from '../api/generated/model'
 import { useApiSubmit } from '../api/use-api-submit'
 import { FormError } from '../components/FormError'
 import { formatPhone } from '../patients/phone'
@@ -118,6 +118,7 @@ function AppointmentForm({ appointment, start, duration, onDone }: FormProps) {
   return (
     <form className={classes.form} onSubmit={onSubmit} noValidate>
       <PatientPicker
+        data-autofocus
         initial={appointment ? { id: appointment.patient, name: appointment.patient_name } : null}
         value={form.values.patient}
         onChange={(patient) => form.setFieldValue('patient', patient)}
@@ -152,40 +153,58 @@ function AppointmentForm({ appointment, start, duration, onDone }: FormProps) {
   )
 }
 
-type PickerProps = {
+type Option = { value: string; label: string }
+
+type PickerProps = Omit<SelectProps, 'value' | 'onChange' | 'data' | 'error'> & {
   initial: { id: number; name: string } | null
   value: string | null
   onChange: (value: string | null) => void
   error?: ReactNode
+  // Listed first, before the search results (e.g. a card's candidates and "Novo paciente").
+  pinned?: Option[]
+  // Search only once the list is opened, so a screen with many pickers doesn't query on load.
+  lazy?: boolean
+}
+
+type PhoneOption = Option & { phone: string }
+
+// Pinned options first, then the chosen Patient (if the search dropped them), then the search results.
+function pickerOptions(results: readonly Patient[], chosen: PhoneOption | null, pinned: Option[]): PhoneOption[] {
+  const found = results.map((p) => ({ value: String(p.id), label: p.name, phone: formatPhone(p.phone) }))
+  const listed = chosen && !found.some((o) => o.value === chosen.value) ? [chosen, ...found] : found
+  const pinnedValues = new Set(pinned.map((o) => o.value))
+  return [...pinned.map((o) => ({ ...o, phone: '' })), ...listed.filter((o) => !pinnedValues.has(o.value))]
 }
 
 // Searches Patients on the server as the Dentist types (name, phone digits or card number).
-function PatientPicker({ initial, value, onChange, error }: PickerProps) {
+export function PatientPicker({ initial, value, onChange, error, pinned = [], lazy = false, ...rest }: PickerProps) {
   const [search, setSearch] = useState(initial?.name ?? '')
-  const [debounced] = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS)
+  const [opened, setOpened] = useState(!lazy)
+  // A pinned label in the box is a choice, not a search.
+  const query = pinned.some((o) => o.label === search) ? '' : search.trim()
+  const [debounced] = useDebouncedValue(query, SEARCH_DEBOUNCE_MS)
   // Remembered so the chosen Patient stays an option when a new search no longer lists them.
-  const [chosen, setChosen] = useState(initial ? { value: String(initial.id), label: initial.name, phone: '' } : null)
+  const [chosen, setChosen] = useState<PhoneOption | null>(
+    initial ? { value: String(initial.id), label: initial.name, phone: '' } : null,
+  )
   const patients = useApiPatientsList(
     { search: debounced || undefined, page_size: PATIENT_OPTIONS },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData, enabled: opened } },
   )
 
-  const found = (patients.data?.results ?? []).map((p) => ({
-    value: String(p.id),
-    label: p.name,
-    phone: formatPhone(p.phone),
-  }))
-  const options = chosen && !found.some((o) => o.value === chosen.value) ? [chosen, ...found] : found
+  const options = pickerOptions(patients.data?.results ?? [], chosen, pinned)
+  const pinnedValues = new Set(pinned.map((o) => o.value))
   const phones = new Map(options.map((o) => [o.value, o.phone]))
 
   return (
     <Select
       label="Paciente"
       placeholder="Buscar por nome ou telefone"
-      data-autofocus
+      {...rest}
       searchable
       searchValue={search}
       onSearchChange={setSearch}
+      onDropdownOpen={() => setOpened(true)}
       // The server already filtered by the search; show every result it sent.
       filter={({ options: all }) => all}
       data={options.map(({ value, label }) => ({ value, label }))}
@@ -198,7 +217,7 @@ function PatientPicker({ initial, value, onChange, error }: PickerProps) {
       nothingFoundMessage={patients.isFetching ? 'Buscando…' : 'Nenhum paciente encontrado'}
       value={value}
       onChange={(next) => {
-        setChosen(options.find((o) => o.value === next) ?? null)
+        setChosen(options.find((o) => o.value === next && !pinnedValues.has(o.value)) ?? null)
         onChange(next)
       }}
       error={error ?? (patients.isError ? 'Não foi possível buscar os pacientes.' : undefined)}
