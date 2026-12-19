@@ -253,7 +253,8 @@ def test_tentar_novamente_runs_the_read_at_high_priority_and_leaves_the_reading_
 
     failed.refresh_from_db()
     assert (failed.status, failed.retrying) == (ends, False)
-    assert [call["priority"] for call in calls] == ["high"]  # one attempt, no backoff
+    reads = [call for call in calls if "image_url" in json.dumps(call["body"]["messages"])]
+    assert [call["priority"] for call in reads] == ["high"]  # one attempt, no backoff (a pending read also drafts)
     assert len(messaging.calls) == 0  # the stored photo, not a new download
     awaiting = api.get("/api/conversations/summary/").json()["awaiting_reply_count"]
     assert awaiting == (1 if ends == "pending" else 0)
