@@ -451,6 +451,21 @@ def test_unknown_plan_is_the_blocked_reason_before_picking(api, conversation, ch
     assert api.post(f"/api/card-reads/{read.id}/save/", {}).json()["code"] == "unknown_plan"
 
 
+def test_other_plan_sentinel_is_never_a_registered_plan(api, conversation, matched, patient, plan):
+    sentinel = DentalPlan.objects.create(name="outra")
+    CardRead.objects.filter(pk=matched.pk).update(plan_name="outra", dental_plan=sentinel)
+    url = f"/api/card-reads/{matched.id}/save/"
+
+    payload = api.get(f"/api/conversations/{conversation.id}/messages/").json()[0]["card_read"]
+
+    assert payload["save_blocked_reason"] == "Convênio não cadastrado."
+    assert api.post(url, {}).json()["code"] == "unknown_plan"
+    assert api.post(url, {"patient_id": patient.id}).json()["code"] == "unknown_plan"
+    assert api.post(url, {"values": {"dental_plan_id": plan.id}}).status_code == 200
+    patient.refresh_from_db()
+    assert patient.dental_plan == plan
+
+
 def test_edited_values_are_saved_to_patient_and_read(api, matched, patient):
     other_plan = DentalPlan.objects.create(name="Outro Plano Inventado")
     values = {"dental_plan_id": other_plan.id, "card_number": "111-222", "birth_date": "2014-01-02"}

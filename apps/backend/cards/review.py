@@ -15,6 +15,7 @@ from patients.models import Patient
 from patients.serializers import PatientSerializer
 
 from .models import CardRead
+from .reading import OTHER_PLAN
 
 SINGLE_MATCHES = (CardRead.MatchKind.CARD_NUMBER, CardRead.MatchKind.NAME)
 
@@ -33,7 +34,7 @@ def _not_pending() -> ReviewRefused:
     return ReviewRefused("not_pending", "Esta carteirinha já foi revisada.", conflict=True)
 
 
-def save_refusal(read: CardRead) -> ReviewRefused | None:
+def save_refusal(read: CardRead, *, plan_picked: bool = False) -> ReviewRefused | None:
     """Why Salvar is not allowed as the review card offers it, or None when it is.
 
     For a new Patient the card always sends the sex, so a new Patient is savable here. The plan is
@@ -41,7 +42,7 @@ def save_refusal(read: CardRead) -> ReviewRefused | None:
     """
     if read.status != CardRead.Status.PENDING:
         return _not_pending()
-    if (refusal := _plan_refusal(read)) is not None:
+    if (refusal := _plan_refusal(read, plan_picked=plan_picked)) is not None:
         return refusal
     if read.match_kind == CardRead.MatchKind.TIE:
         return ReviewRefused("no_single_patient", "Escolha o paciente.")
@@ -53,9 +54,12 @@ def save_refusal(read: CardRead) -> ReviewRefused | None:
     return None
 
 
-def _plan_refusal(read: CardRead) -> ReviewRefused | None:
-    """A plan read as "outra" has no Dental plan until the Dentist picks one (values.dental_plan_id)."""
-    if read.dental_plan_id is None:
+def _plan_refusal(read: CardRead, *, plan_picked: bool = False) -> ReviewRefused | None:
+    """A plan read as "outra" has no Dental plan until the Dentist picks one (values.dental_plan_id).
+
+    That holds even when a Dental plan is literally named "outra": the reader's sentinel is never a plan.
+    """
+    if read.dental_plan_id is None or (read.plan_name == OTHER_PLAN and not plan_picked):
         return ReviewRefused("unknown_plan", "Convênio não cadastrado.")
     return None
 
@@ -72,6 +76,7 @@ def matches_patient(read: CardRead, patient: Patient) -> bool:
     """
     return (
         read.dental_plan_id is not None
+        and read.plan_name != OTHER_PLAN
         and bool(card_key(read.card_number))
         and read.birth_date is not None
         and patient.dental_plan_id == read.dental_plan_id
@@ -126,10 +131,11 @@ def save_to_patient(
     if read.status != CardRead.Status.PENDING:
         raise _not_pending()
     edited = _apply_edits(read, values) if values else []
-    if (refusal := _plan_refusal(read)) is not None:
+    plan_picked = "dental_plan" in edited
+    if (refusal := _plan_refusal(read, plan_picked=plan_picked)) is not None:
         raise refusal
     if new_patient_sex is None and patient_id is None:
-        if (refusal := save_refusal(read)) is not None:
+        if (refusal := save_refusal(read, plan_picked=plan_picked)) is not None:
             raise refusal  # same reason save_blocked_reason shows, e.g. a NEW read with no name
         if read.match_kind == CardRead.MatchKind.NEW:
             raise ReviewRefused("sex_required", "Escolha o sexo do novo paciente.")

@@ -319,6 +319,24 @@ def test_read_already_on_the_patient_is_saved_as_ja_cadastrado(ai, messaging, ea
     assert patient.card_number == values["card_number"]  # never rewritten
 
 
+def test_other_plan_read_is_never_ja_cadastrado_even_with_a_plan_named_outra(ai, messaging, eager_celery):
+    _, reply = ai
+    reply({"plan": "outra"})
+    sentinel = DentalPlan.objects.create(name="outra")
+    Patient.objects.create(
+        name="Maria Exemplo",
+        phone=PHONE,
+        sex="F",
+        dental_plan=sentinel,
+        card_number="012345678901",
+        birth_date=date(1990, 2, 1),
+    )
+
+    assert _run(_image()) == CardRead.Status.PENDING
+    read = CardRead.objects.get()
+    assert (read.plan_name, read.auto_saved) == ("outra", False)
+
+
 def test_read_matching_one_of_a_tie_is_left_for_review(ai, messaging, eager_celery):
     plan = DentalPlan.objects.create(name="Plano Teste")
     for name in ("Maria Exemplo", "Maria Clara Exemplo"):
