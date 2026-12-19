@@ -29,6 +29,8 @@ import type {
   ApiPatientsListParams,
   Appointment,
   AppointmentRequest,
+  CardRead,
+  CardReviewError,
   ChatMessage,
   ClinicSettings,
   Conversation,
@@ -499,6 +501,251 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getApiAppointmentsPartialUpdateMutationOptions(options), queryClient);
+    }
+
+export const getApiCardReadsIgnoreUrl = (id: number,) => {
+
+
+
+
+  return `/api/card-reads/${id}/ignore/`
+}
+
+/**
+ * Dentist-authenticated review of Insurance card reads. Reads are listed in the Mensagens thread.
+ */
+export const apiCardReadsIgnore = async (id: number, options?: Parameters<typeof apiFetch>[1]): Promise<CardRead> => {
+
+  return apiFetch<CardRead>(getApiCardReadsIgnoreUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getApiCardReadsIgnoreMutationKey = () => ['apiCardReadsIgnore'] as const;
+
+export const getApiCardReadsIgnoreMutationOptions = <TError = ErrorType<CardReviewError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiCardReadsIgnore>>, TError,ApiCardReadsIgnoreMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof apiCardReadsIgnore>>, TError,ApiCardReadsIgnoreMutationVariables, TContext> => {
+
+const mutationKey = getApiCardReadsIgnoreMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof apiCardReadsIgnore>>, ApiCardReadsIgnoreMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  apiCardReadsIgnore(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApiCardReadsIgnoreMutationResult = NonNullable<Awaited<ReturnType<typeof apiCardReadsIgnore>>>
+
+    export type ApiCardReadsIgnoreMutationError = ErrorType<CardReviewError>
+    export type ApiCardReadsIgnoreMutationVariables = {id: number}
+
+    /** Dentist-authenticated review of Insurance card reads. Reads are listed in the Mensagens thread. */
+export const useApiCardReadsIgnore = <TError = ErrorType<CardReviewError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiCardReadsIgnore>>, TError,ApiCardReadsIgnoreMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof apiCardReadsIgnore>>,
+        TError,
+        ApiCardReadsIgnoreMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApiCardReadsIgnoreMutationOptions(options), queryClient);
+    }
+
+export const getApiCardReadsPhotoUrl = (id: number,) => {
+
+
+
+
+  return `/api/card-reads/${id}/photo/`
+}
+
+/**
+ * Dentist-authenticated review of Insurance card reads. Reads are listed in the Mensagens thread.
+ */
+export const apiCardReadsPhoto = async (id: number, options?: Parameters<typeof apiFetch>[1]): Promise<Blob> => {
+
+  return apiFetch<Blob>(getApiCardReadsPhotoUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getApiCardReadsPhotoQueryKey = (id: number,) => {
+    return [
+    `/api/card-reads/${id}/photo/`
+    ] as const;
+    }
+
+
+export const getApiCardReadsPhotoQueryOptions = <TData = Awaited<ReturnType<typeof apiCardReadsPhoto>>, TError = ErrorType<void>>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiCardReadsPhoto>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getApiCardReadsPhotoQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof apiCardReadsPhoto>>> = ({ signal }) => apiCardReadsPhoto(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof apiCardReadsPhoto>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ApiCardReadsPhotoQueryResult = NonNullable<Awaited<ReturnType<typeof apiCardReadsPhoto>>>
+export type ApiCardReadsPhotoQueryError = ErrorType<void>
+
+
+/** Dentist-authenticated review of Insurance card reads. Reads are listed in the Mensagens thread. */
+export function useApiCardReadsPhoto<TData = Awaited<ReturnType<typeof apiCardReadsPhoto>>, TError = ErrorType<void>>(
+ id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiCardReadsPhoto>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof apiCardReadsPhoto>>,
+          TError,
+          Awaited<ReturnType<typeof apiCardReadsPhoto>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** Dentist-authenticated review of Insurance card reads. Reads are listed in the Mensagens thread. */
+export function useApiCardReadsPhoto<TData = Awaited<ReturnType<typeof apiCardReadsPhoto>>, TError = ErrorType<void>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiCardReadsPhoto>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof apiCardReadsPhoto>>,
+          TError,
+          Awaited<ReturnType<typeof apiCardReadsPhoto>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** Dentist-authenticated review of Insurance card reads. Reads are listed in the Mensagens thread. */
+export function useApiCardReadsPhoto<TData = Awaited<ReturnType<typeof apiCardReadsPhoto>>, TError = ErrorType<void>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiCardReadsPhoto>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** Dentist-authenticated review of Insurance card reads. Reads are listed in the Mensagens thread. */
+export function useApiCardReadsPhoto<TData = Awaited<ReturnType<typeof apiCardReadsPhoto>>, TError = ErrorType<void>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiCardReadsPhoto>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getApiCardReadsPhotoQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getApiCardReadsSaveUrl = (id: number,) => {
+
+
+
+
+  return `/api/card-reads/${id}/save/`
+}
+
+/**
+ * Dentist-authenticated review of Insurance card reads. Reads are listed in the Mensagens thread.
+ */
+export const apiCardReadsSave = async (id: number, options?: Parameters<typeof apiFetch>[1]): Promise<CardRead> => {
+
+  return apiFetch<CardRead>(getApiCardReadsSaveUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getApiCardReadsSaveMutationKey = () => ['apiCardReadsSave'] as const;
+
+export const getApiCardReadsSaveMutationOptions = <TError = ErrorType<CardReviewError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiCardReadsSave>>, TError,ApiCardReadsSaveMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof apiCardReadsSave>>, TError,ApiCardReadsSaveMutationVariables, TContext> => {
+
+const mutationKey = getApiCardReadsSaveMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof apiCardReadsSave>>, ApiCardReadsSaveMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  apiCardReadsSave(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApiCardReadsSaveMutationResult = NonNullable<Awaited<ReturnType<typeof apiCardReadsSave>>>
+
+    export type ApiCardReadsSaveMutationError = ErrorType<CardReviewError>
+    export type ApiCardReadsSaveMutationVariables = {id: number}
+
+    /** Dentist-authenticated review of Insurance card reads. Reads are listed in the Mensagens thread. */
+export const useApiCardReadsSave = <TError = ErrorType<CardReviewError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiCardReadsSave>>, TError,ApiCardReadsSaveMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof apiCardReadsSave>>,
+        TError,
+        ApiCardReadsSaveMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApiCardReadsSaveMutationOptions(options), queryClient);
     }
 
 export const getApiConversationsListUrl = (params?: ApiConversationsListParams,) => {

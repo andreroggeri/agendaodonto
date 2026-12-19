@@ -125,6 +125,102 @@ paths:
               schema:
                 $ref: '#/components/schemas/Appointment'
           description: ''
+  /api/card-reads/{id}/ignore/:
+    post:
+      operationId: api_card_reads_ignore
+      description: Dentist-authenticated review of Insurance card reads. Reads are
+        listed in the Mensagens thread.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este card read.
+        required: true
+      tags:
+      - api
+      security:
+      - remoteEmail: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CardRead'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CardReviewError'
+          description: The read can't be saved as it is.
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CardReviewError'
+          description: The read was already reviewed.
+  /api/card-reads/{id}/photo/:
+    get:
+      operationId: api_card_reads_photo
+      description: Dentist-authenticated review of Insurance card reads. Reads are
+        listed in the Mensagens thread.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este card read.
+        required: true
+      tags:
+      - api
+      security:
+      - remoteEmail: []
+      responses:
+        '200':
+          content:
+            image/*:
+              schema:
+                type: string
+                format: binary
+          description: ''
+        '404':
+          description: Photo expired.
+  /api/card-reads/{id}/save/:
+    post:
+      operationId: api_card_reads_save
+      description: Dentist-authenticated review of Insurance card reads. Reads are
+        listed in the Mensagens thread.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este card read.
+        required: true
+      tags:
+      - api
+      security:
+      - remoteEmail: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CardRead'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CardReviewError'
+          description: The read can't be saved as it is.
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CardReviewError'
+          description: The read was already reviewed.
   /api/conversations/:
     get:
       operationId: api_conversations_list
@@ -1133,6 +1229,143 @@ components:
     BlankEnum:
       enum:
       - ''
+    CardRead:
+      type: object
+      description: What the review card in Mensagens shows. For a saved read, `patient`
+        is who it was saved to.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/CardReadStatusEnum'
+          readOnly: true
+        match_kind:
+          readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/CardReadMatchKindEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        patient:
+          allOf:
+          - $ref: '#/components/schemas/CardReadPatient'
+          readOnly: true
+          nullable: true
+        plan_name:
+          type: string
+          readOnly: true
+        dental_plan:
+          allOf:
+          - $ref: '#/components/schemas/CardReadDentalPlan'
+          readOnly: true
+          nullable: true
+        plan_text_read:
+          type: string
+          readOnly: true
+        card_number:
+          type: string
+          readOnly: true
+        birth_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        expiry:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        photo_available:
+          type: boolean
+          readOnly: true
+        save_blocked_reason:
+          type: string
+          nullable: true
+          readOnly: true
+          description: Why Salvar is disabled (pt-BR), or null when it is allowed.
+      required:
+      - birth_date
+      - card_number
+      - dental_plan
+      - expiry
+      - id
+      - match_kind
+      - patient
+      - photo_available
+      - plan_name
+      - plan_text_read
+      - save_blocked_reason
+      - status
+    CardReadDentalPlan:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+      required:
+      - id
+      - name
+    CardReadMatchKindEnum:
+      enum:
+      - card_number
+      - name
+      - tie
+      - new
+      type: string
+      description: |-
+        * `` - Sem busca
+        * `card_number` - Número da carteirinha
+        * `name` - Nome no telefone da conversa
+        * `tie` - Empate
+        * `new` - Novo paciente
+    CardReadPatient:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+      required:
+      - id
+      - name
+    CardReadStatusEnum:
+      enum:
+      - pending
+      - saved
+      - ignored
+      - failed
+      type: string
+      description: |-
+        * `pending` - Pendente
+        * `saved` - Salvo
+        * `ignored` - Ignorado
+        * `failed` - Falhou
+    CardReviewError:
+      type: object
+      properties:
+        code:
+          $ref: '#/components/schemas/CardReviewErrorCodeEnum'
+        detail:
+          type: string
+          description: Message to show the Dentist.
+      required:
+      - code
+      - detail
+    CardReviewErrorCodeEnum:
+      enum:
+      - not_pending
+      - no_single_patient
+      - unknown_plan
+      type: string
+      description: |-
+        * `not_pending` - not_pending
+        * `no_single_patient` - no_single_patient
+        * `unknown_plan` - unknown_plan
     ChatMessage:
       type: object
       properties:
@@ -1170,7 +1403,14 @@ components:
           type: string
           format: date-time
           readOnly: true
+        card_read:
+          allOf:
+          - $ref: '#/components/schemas/CardRead'
+          readOnly: true
+          nullable: true
+          description: Insurance card read from this image.
       required:
+      - card_read
       - external_id
       - from_me
       - id
