@@ -70,10 +70,10 @@ def save_to_patient(read_id: int, *, patient_id: int | None = None, new_patient_
     if (refusal := _plan_refusal(read)) is not None:
         raise refusal
     if new_patient_sex is None and patient_id is None:
+        if (refusal := save_refusal(read)) is not None:
+            raise refusal  # same reason save_blocked_reason shows, e.g. a NEW read with no name
         if read.match_kind == CardRead.MatchKind.NEW:
             raise ReviewRefused("sex_required", "Escolha o sexo do novo paciente.")
-        if (refusal := save_refusal(read)) is not None:
-            raise refusal
         patient_id = read.patient_id
 
     if new_patient_sex is not None:
