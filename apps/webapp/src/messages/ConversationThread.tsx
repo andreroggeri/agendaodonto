@@ -22,7 +22,7 @@ import {
 } from './queries'
 import classes from './Messages.module.css'
 import { SuggestionCard } from './SuggestionCard'
-import { CardReview } from './CardReview'
+import { CardReview, cardReadShown } from './CardReview'
 
 const MEDIA: Record<string, string> = {
   audioMessage: '🎵 Áudio — ouvir no WhatsApp',
@@ -367,8 +367,8 @@ function MessageBody(p: {
   onRetry: () => void
 }) {
   const { message } = p
-  // A failed read keeps the plain placeholder (retry comes later).
-  if (message.card_read && message.card_read.status !== 'failed') {
+  // A failed read with nothing to do (photo gone, AI off, muted chat) keeps the plain placeholder.
+  if (message.card_read && cardReadShown(message.card_read, p.canRetry)) {
     return (
       <Stack gap="xs">
         <CardReview read={message.card_read} conversationId={p.conversationId} />
