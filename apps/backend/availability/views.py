@@ -1,6 +1,7 @@
 from typing import Any, cast
 
 from django.db import connection, transaction
+from django.db.models import QuerySet
 from drf_spectacular.utils import extend_schema
 from rest_framework import viewsets
 from rest_framework.request import Request
@@ -37,3 +38,12 @@ class WorkingHoursView(APIView):
 class TimeOffViewSet(viewsets.ModelViewSet):
     queryset = TimeOff.objects.all()
     serializer_class = TimeOffSerializer
+
+    def get_queryset(self) -> QuerySet[TimeOff]:
+        queryset = super().get_queryset()
+        # Lock the row on update so two overlapping PATCHes can't each save a stale copy over the other.
+        return queryset.select_for_update() if self.action in ("update", "partial_update") else queryset
+
+    def update(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        with transaction.atomic():  # Holds the row lock from load to save.
+            return super().update(request, *args, **kwargs)
