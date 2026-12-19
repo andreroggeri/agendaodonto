@@ -4,11 +4,11 @@ import { HTTPException } from 'hono/http-exception';
 import logger from '../logging';
 import { MessageKey, MessageStore, StoredMessageRecord } from '../store/message-store';
 import { Claim, LedgerEntry, SendLedger, SendResult, isReminderReference } from '../store/send-ledger';
-import { WhatsApp } from '../whatsapp/types';
+import { MediaType, WhatsApp } from '../whatsapp/types';
 import { requireToken } from './auth';
 import { normalizePhone } from './phone';
 
-/** Upper bound for lookup + send and audio downloads, so callers know the worst case. */
+/** Upper bound for lookup + send and media downloads, so callers know the worst case. */
 const DEFAULT_TIMEOUT_MS = 20_000;
 
 class TimeoutError extends Error {}
@@ -37,7 +37,7 @@ const INVALID_REQUEST = {
   detail: `phone (E.164, starting with +), message (non-empty string) and reference (non-empty string, at most ${MAX_REFERENCE_LENGTH} characters) are required`,
 };
 
-const INVALID_AUDIO_REQUEST = {
+const INVALID_MEDIA_REQUEST = {
   error: 'invalid_request',
   detail: 'remoteJid (non-empty string), id (non-empty string) and optional fromMe (boolean) are required',
 };
@@ -54,13 +54,13 @@ const SendRequest = z
     example: { phone: '+55 11 90000-0000', message: 'Olá', reference: 'appointment-1-reminder' },
   });
 
-const AudioRequest = z
+const MediaRequest = z
   .object({
     remoteJid: z.string().refine(nonBlank, 'must not be blank'),
     id: z.string().refine(nonBlank, 'must not be blank'),
     fromMe: z.boolean().default(false),
   })
-  .openapi('AudioRequest', {
+  .openapi('MediaRequest', {
     example: { remoteJid: '5511900000000@s.whatsapp.net', id: 'MSG123', fromMe: false },
   });
 
@@ -94,26 +94,30 @@ const sendRoute = createRoute({
   },
 });
 
-const audioRoute = createRoute({
-  method: 'post',
-  path: '/messages/audio',
-  security,
-  request: { body: { required: true, content: { 'application/json': { schema: AudioRequest } } } },
-  responses: {
-    200: {
-      description: 'Raw voice-note audio bytes',
-      content: { 'application/octet-stream': { schema: z.string().openapi({ format: 'binary' }) } },
+const mediaRoute = (path: string, kind: string, type: MediaType) =>
+  createRoute({
+    method: 'post',
+    path,
+    security,
+    request: { body: { required: true, content: { 'application/json': { schema: MediaRequest } } } },
+    responses: {
+      200: {
+        description: `Raw ${kind} bytes, with the WhatsApp mimetype as Content-Type`,
+        content: { 'application/octet-stream': { schema: z.string().openapi({ format: 'binary' }) } },
+      },
+      400: json(ErrorBody, 'Invalid request'),
+      401: unauthorized,
+      404: json(ErrorBody, 'Message not found'),
+      422: json(ErrorBody, `Message is not a live ${type}`),
+      500: json(ErrorBody, 'The message store is unavailable'),
+      502: json(ErrorBody, `WhatsApp failed to download the ${kind}`),
+      503: json(ErrorBody, 'The WhatsApp session is not connected'),
+      504: json(ErrorBody, `${kind} download timed out`),
     },
-    400: json(ErrorBody, 'Invalid request'),
-    401: unauthorized,
-    404: json(ErrorBody, 'Message not found'),
-    422: json(ErrorBody, 'Message is not a live audioMessage'),
-    500: json(ErrorBody, 'The message store is unavailable'),
-    502: json(ErrorBody, 'WhatsApp failed to download the audio'),
-    503: json(ErrorBody, 'The WhatsApp session is not connected'),
-    504: json(ErrorBody, 'Audio download timed out'),
-  },
-});
+  });
+
+const audioRoute = mediaRoute('/messages/audio', 'voice-note audio', 'audioMessage');
+const imageRoute = mediaRoute('/messages/image', 'image', 'imageMessage');
 
 const statusRoute = createRoute({
   method: 'get',
@@ -152,42 +156,67 @@ const healthRoute = createRoute({
   responses: { 200: json(z.object({ ok: z.literal(true) }), 'Alive') },
 });
 
-type AudioResult =
+type MediaResult =
   | { ok: true; buffer: Buffer; mimetype: string }
   | { ok: false; status: 404 | 422 | 500 | 502 | 503 | 504; error: string; detail?: string };
 
-async function fetchLiveAudio(
+const VIEW_ONCE_WRAPPERS = ['viewOnceMessage', 'viewOnceMessageV2', 'viewOnceMessageV2Extension'];
+
+/** True when a stored message is view-once: in a view-once envelope, or flagged on the image itself. */
+function isViewOnce(raw: unknown): boolean {
+  let content = (raw as { message?: unknown } | null)?.message;
+  for (let depth = 0; depth < 5 && content && typeof content === 'object'; depth++) {
+    const record = content as Record<string, { message?: unknown; viewOnce?: unknown } | undefined>;
+    if (VIEW_ONCE_WRAPPERS.some((w) => record[w]) || record.imageMessage?.viewOnce === true) return true;
+    content = record.ephemeralMessage?.message;
+  }
+  return false;
+}
+
+/** Downloads a stored live media message. Logs metadata only, never the bytes. */
+async function fetchLiveMedia(
   store: MessageStore,
   whatsapp: WhatsApp,
   key: MessageKey,
+  type: MediaType,
   timeoutMs: number,
-): Promise<AudioResult> {
+): Promise<MediaResult> {
+  const kind = type === 'audioMessage' ? 'audio' : 'image';
   let stored: StoredMessageRecord | null;
   try {
     stored = await store.findByKey(key);
   } catch (err) {
-    logger.error('Failed to look up message for audio download', { ...key, error: String(err) });
+    logger.error('Failed to look up message for media download', { ...key, type, error: String(err) });
     return { ok: false, status: 500, error: 'store_unavailable' };
   }
   if (!stored) return { ok: false, status: 404, error: 'not_found' };
   if (stored.source !== 'live') {
-    return { ok: false, status: 422, error: 'not_live_audio', detail: 'Only live audio messages can be downloaded' };
+    return {
+      ok: false,
+      status: 422,
+      error: `not_live_${kind}`,
+      detail: `Only live ${kind} messages can be downloaded`,
+    };
   }
-  if (stored.type !== 'audioMessage') {
-    return { ok: false, status: 422, error: 'not_audio', detail: 'Message is not an audioMessage' };
+  if (stored.type !== type) {
+    return { ok: false, status: 422, error: `not_${kind}`, detail: `Message is not an ${type}` };
+  }
+  // View-once voice notes stay downloadable so Django can still transcribe them.
+  if (type === 'imageMessage' && isViewOnce(stored.raw)) {
+    return { ok: false, status: 422, error: 'view_once', detail: 'View-once messages cannot be downloaded' };
   }
   if (whatsapp.status().state !== 'connected') return { ok: false, status: 503, error: 'not_connected' };
   try {
     const abort = new AbortController();
-    const download = whatsapp.downloadAudio(stored.raw, abort.signal);
+    const download = whatsapp.downloadMedia(stored.raw, type, abort.signal);
     void download.catch(() => undefined);
     return { ok: true, ...(await withTimeout(download, timeoutMs, () => abort.abort())) };
   } catch (err) {
     if (err instanceof TimeoutError) {
-      logger.error('Audio download timed out', { ...key, timeoutMs });
+      logger.error('Media download timed out', { ...key, type, timeoutMs });
       return { ok: false, status: 504, error: 'timeout' };
     }
-    logger.error('Failed to download audio', { ...key, error: String(err) });
+    logger.error('Failed to download media', { ...key, type, error: String(err) });
     return { ok: false, status: 502, error: 'download_failed' };
   }
 }
@@ -198,7 +227,7 @@ interface Options {
   store: MessageStore;
   token: string;
   sendTimeoutMs?: number;
-  audioTimeoutMs?: number;
+  mediaTimeoutMs?: number;
 }
 
 export function buildApp({
@@ -207,7 +236,7 @@ export function buildApp({
   store,
   token,
   sendTimeoutMs = DEFAULT_TIMEOUT_MS,
-  audioTimeoutMs = DEFAULT_TIMEOUT_MS,
+  mediaTimeoutMs = DEFAULT_TIMEOUT_MS,
 }: Options) {
   const app = new OpenAPIHono({
     defaultHook: (result, c) => {
@@ -231,6 +260,7 @@ export function buildApp({
   });
   app.use('/messages', limitBody);
   app.use('/messages/audio', limitBody);
+  app.use('/messages/image', limitBody);
 
   /** Looks up and sends; never throws. */
   async function attempt(phone: string, message: string, reference: string): Promise<SendResult> {
@@ -312,18 +342,21 @@ export function buildApp({
     }
   });
 
-  app.openapi(
-    audioRoute,
-    async (c) => {
-      const result = await fetchLiveAudio(store, whatsapp, c.req.valid('json'), audioTimeoutMs);
-      if (result.ok) return c.body(new Uint8Array(result.buffer), 200, { 'content-type': result.mimetype });
-      const body = result.detail ? { error: result.error, detail: result.detail } : { error: result.error };
-      return c.json(body, result.status);
-    },
-    (result, c) => {
-      if (!result.success) return c.json(INVALID_AUDIO_REQUEST, 400);
-    },
-  );
+  const registerMedia = (route: typeof audioRoute, type: MediaType) =>
+    app.openapi(
+      route,
+      async (c) => {
+        const result = await fetchLiveMedia(store, whatsapp, c.req.valid('json'), type, mediaTimeoutMs);
+        if (result.ok) return c.body(new Uint8Array(result.buffer), 200, { 'content-type': result.mimetype });
+        const body = result.detail ? { error: result.error, detail: result.detail } : { error: result.error };
+        return c.json(body, result.status);
+      },
+      (result, c) => {
+        if (!result.success) return c.json(INVALID_MEDIA_REQUEST, 400);
+      },
+    );
+  registerMedia(audioRoute, 'audioMessage');
+  registerMedia(imageRoute, 'imageMessage');
 
   app.openapi(statusRoute, (c) => c.json(whatsapp.status(), 200));
 

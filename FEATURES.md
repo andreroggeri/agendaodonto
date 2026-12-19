@@ -59,6 +59,7 @@ One line per item: name, what it does, link. Move items between sections as thei
 - **Style corpus & Clinic FAQ settings**: pgvector style-example indexing, live Dentist-reply capture, `bootstrap_style_corpus` command, and editable Clinic FAQ / reply style settings. ([#410](https://github.com/andreroggeri/agendaodonto/issues/410))
 - **AI suggested replies**: draft WhatsApp replies in the Dentist's style, with automatic and on-demand generation, deterministic style checks, and send, edit, and dismiss outcomes tracked by the inbox API. ([#206](https://github.com/andreroggeri/agendaodonto/issues/206), [#411](https://github.com/andreroggeri/agendaodonto/issues/411))
 - **Suggested replies in `Mensagens`**: review, edit, send, regenerate or dismiss drafts and edit the Clinic FAQ and reply style in Settings. ([#412](https://github.com/andreroggeri/agendaodonto/issues/412))
+- **Insurance card capture**: read card data from a photo. Started: messaging lets Django download live WhatsApp images. ([#208](https://github.com/andreroggeri/agendaodonto/issues/208), [#475](https://github.com/andreroggeri/agendaodonto/issues/475))
 
 ## Planned
 
@@ -72,7 +73,6 @@ Rest of Phase 1.
 Later phases. Each has a decision ticket.
 
 - **Scheduling from conversations**: suggest Appointments from WhatsApp messages. ([#207](https://github.com/andreroggeri/agendaodonto/issues/207))
-- **Insurance card capture**: read card data from a photo. ([#208](https://github.com/andreroggeri/agendaodonto/issues/208))
 - **Assistant chatbot**: answers Patients on WhatsApp. ([#210](https://github.com/andreroggeri/agendaodonto/issues/210))
 - **Patient records**: clinical records with signed documents. ([#211](https://github.com/andreroggeri/agendaodonto/issues/211))
 - **Exam and x-ray files**: storage, encryption, backups. ([#212](https://github.com/andreroggeri/agendaodonto/issues/212))
