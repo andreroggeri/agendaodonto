@@ -1,0 +1,177 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { beforeEach, describe, expect, it } from 'vitest'
+import type {
+  ChatMessage,
+  Conversation,
+  Me,
+  SendMessageRequest,
+  SendSuggestionRequest,
+  SuggestedReplyAction,
+} from '../api/generated/model'
+import { mockScreen, renderApp } from '../test/render'
+import { server } from '../test/server'
+
+const DRAFT = 'Posso agendar quinta às 15h.'
+const book: SuggestedReplyAction = {
+  type: 'book',
+  duration: 30,
+  patient_id: 7,
+  new_patient: null,
+  appointment_id: null,
+  start: '2027-01-14T15:00:00-03:00',
+  offered_times: [],
+  needs_patient: false,
+  blocked_reason: '',
+  times_unverified: false,
+  outcome: '',
+  appointment: null,
+}
+
+const sent: ChatMessage = {
+  id: 900,
+  external_id: 'ext-900',
+  from_me: true,
+  type: 'conversation',
+  text: DRAFT,
+  transcript: '',
+  transcript_status: 'done',
+  source: 'live',
+  is_reminder: false,
+  timestamp: '2027-01-10T10:00:00Z',
+}
+
+function serveDraft(action: SuggestedReplyAction | null, aiScheduling = true) {
+  const conversation: Conversation = {
+    id: 1,
+    remote_jid: '5511900000001@s.whatsapp.net',
+    phone: '+5511900000001',
+    push_name: 'Contato Exemplo',
+    muted: false,
+    awaiting_reply: true,
+    active_suggestion: {
+      id: 75,
+      status: 'ready',
+      draft_text: DRAFT,
+      abstention_reason: '',
+      category: 'appointment',
+      confidence: 0.8,
+      action,
+    },
+    last_message_at: '2027-01-10T10:00:00Z',
+    last_message: null,
+    patients: [],
+  }
+  const received = {
+    sends: [] as unknown[],
+    replies: [] as SendMessageRequest[],
+  }
+  server.use(
+    http.get('/api/me/', () =>
+      HttpResponse.json<Me>({
+        email: 'dentist@example.com',
+        name: '',
+        ai_scheduling_enabled: aiScheduling,
+      }),
+    ),
+    http.get('/api/conversations/', () => HttpResponse.json([conversation])),
+    http.get('/api/conversations/:id/', () => HttpResponse.json(conversation)),
+    http.get('/api/conversations/:id/messages/', () => HttpResponse.json([])),
+    http.post('/api/conversations/:id/suggestions/:suggestionId/send/', async ({ request }) => {
+      const body = await request.text()
+      received.sends.push(body ? (JSON.parse(body) as SendSuggestionRequest) : undefined)
+      return HttpResponse.json(sent, { status: 201 })
+    }),
+    http.post('/api/conversations/:id/messages/', async ({ request }) => {
+      received.replies.push((await request.json()) as SendMessageRequest)
+      return HttpResponse.json(sent, { status: 201 })
+    }),
+  )
+  renderApp('/mensagens?conversationId=1')
+  return received
+}
+
+const findCard = async () => within(await screen.findByRole('region', { name: 'Sugestão de resposta' }))
+const ACTION_KEYS = {
+  type: 'book',
+  duration: 30,
+  patient_id: 7,
+  new_patient: null,
+  appointment_id: null,
+}
+
+describe('Draft scheduling action', () => {
+  beforeEach(() => mockScreen('laptop'))
+
+  it('shows the action and sends it as proposed', async () => {
+    const received = serveDraft(book)
+    const card = await findCard()
+    expect(await card.findByText('Agendar qui 14/01, 15:00')).toBeInTheDocument()
+    await userEvent.click(card.getByRole('button', { name: 'Enviar sugestão' }))
+    await waitFor(() =>
+      expect(received.sends).toEqual([{ action: { ...ACTION_KEYS, start: book.start, offered_times: [] } }]),
+    )
+  })
+
+  it('removes the action and sends the text alone on phone', async () => {
+    mockScreen('phone')
+    const received = serveDraft(book)
+    const card = await findCard()
+    await userEvent.click(await card.findByRole('button', { name: 'Remover ação' }))
+    expect(card.queryByText('Agendar qui 14/01, 15:00')).not.toBeInTheDocument()
+    await userEvent.click(card.getByRole('button', { name: 'Enviar sugestão' }))
+    await waitFor(() => expect(received.sends).toEqual([{ action: null }]))
+  })
+
+  it('holds Enviar while the time is blocked, until the action is removed', async () => {
+    serveDraft({
+      ...book,
+      blocked_reason: 'Conflita com a consulta de Ana Exemplo às 15:00.',
+    })
+    const card = await findCard()
+    expect(await card.findByText(/Conflita com a consulta de Ana Exemplo às 15:00\. Remova a ação/)).toBeInTheDocument()
+    expect(card.getByRole('button', { name: 'Enviar sugestão' })).toBeDisabled()
+    await userEvent.click(card.getByRole('button', { name: 'Remover ação' }))
+    expect(card.getByRole('button', { name: 'Enviar sugestão' })).toBeEnabled()
+  })
+
+  it('warns about unverified offered times', async () => {
+    serveDraft({
+      ...book,
+      type: 'offer_times',
+      start: null,
+      offered_times: ['2027-01-14T15:00:00-03:00', '2027-01-15T10:00:00-03:00'],
+      times_unverified: true,
+    })
+    const card = await findCard()
+    expect(await card.findByText('Oferecer horários: qui 14/01 15:00, sex 15/01 10:00')).toBeInTheDocument()
+    expect(card.getByText('Alguns horários não foram conferidos na agenda.')).toBeInTheDocument()
+  })
+
+  it('keeps the action when an edited Draft is sent from the composer', async () => {
+    const received = serveDraft(book)
+    const card = await findCard()
+    await card.findByText('Agendar qui 14/01, 15:00')
+    await userEvent.click(card.getByRole('button', { name: 'Editar' }))
+    await userEvent.type(screen.getByRole('textbox', { name: 'Escreva uma resposta' }), ' Até lá!{Enter}')
+    await waitFor(() =>
+      expect(received.replies).toEqual([
+        {
+          text: `${DRAFT} Até lá!`,
+          suggestion_id: 75,
+          action: { ...ACTION_KEYS, start: book.start, offered_times: [] },
+        },
+      ]),
+    )
+  })
+
+  it('hides the action and sends without it when AI scheduling is off', async () => {
+    const received = serveDraft(book, false)
+    const card = await findCard()
+    await userEvent.click(await card.findByRole('button', { name: 'Enviar sugestão' }))
+    await waitFor(() => expect(received.sends).toHaveLength(1))
+    expect(card.queryByText(/Agendar/)).not.toBeInTheDocument()
+    expect(received.sends[0]).not.toHaveProperty('action')
+  })
+})
