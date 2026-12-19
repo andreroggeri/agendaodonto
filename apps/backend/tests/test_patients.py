@@ -1,4 +1,7 @@
+import datetime
+
 import pytest
+from django.utils import timezone
 
 from dental_plans.models import DentalPlan
 from patients.models import Patient
@@ -50,6 +53,7 @@ class TestList:
                 "dental_plan": plan.pk,
                 "dental_plan_name": "Plano Teste",
                 "card_number": "000123",
+                "birth_date": None,
             }
         ]
 
@@ -205,6 +209,58 @@ class TestCreate:
 
         assert response.status_code == 400
         assert list(response.json()) == ["dental_plan"]
+
+
+class TestBirthDate:
+    def test_is_read_as_an_iso_date(self, api):
+        make_patient(birth_date=datetime.date(1990, 5, 17))
+
+        assert results(api.get(LIST_URL))[0]["birth_date"] == "1990-05-17"
+
+    def test_is_optional(self, api):
+        response = api.post(LIST_URL, {"name": "Paciente Teste", "phone": "11900000000", "sex": "F"})
+
+        assert response.status_code == 201
+        assert response.json()["birth_date"] is None
+        assert Patient.objects.get().birth_date is None
+
+    def test_is_saved_on_create(self, api):
+        response = api.post(
+            LIST_URL, {"name": "Paciente Teste", "phone": "11900000000", "sex": "F", "birth_date": "1990-05-17"}
+        )
+
+        assert response.status_code == 201
+        assert Patient.objects.get().birth_date == datetime.date(1990, 5, 17)
+
+    def test_patch_sets_and_clears_it(self, api):
+        patient = make_patient()
+
+        assert api.patch(detail_url(patient), {"birth_date": "1990-05-17"}).status_code == 200
+        patient.refresh_from_db()
+        assert patient.birth_date == datetime.date(1990, 5, 17)
+
+        assert api.patch(detail_url(patient), {"birth_date": None}).status_code == 200
+        patient.refresh_from_db()
+        assert patient.birth_date is None
+
+    def test_today_is_accepted(self, api):
+        today = timezone.localdate()
+
+        response = api.patch(detail_url(make_patient()), {"birth_date": today.isoformat()})
+
+        assert response.status_code == 200
+        assert response.json()["birth_date"] == today.isoformat()
+
+    def test_future_date_is_a_field_error(self, api):
+        patient = make_patient()
+        tomorrow = timezone.localdate() + datetime.timedelta(days=1)
+
+        response = api.patch(detail_url(patient), {"birth_date": tomorrow.isoformat()})
+
+        assert response.status_code == 400
+        assert response.json() == {"birth_date": ["A data de nascimento não pode ser no futuro."]}
+        patient.refresh_from_db()
+        assert patient.birth_date is None
 
 
 class TestUpdate:

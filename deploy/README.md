@@ -42,7 +42,7 @@ All images share one tag: `image.tag` in `deploy/values.yaml`. On every merge to
 
 Create this one yourself:
 
-- `appSecret` (`agendaodonto-secrets`): keys `django-secret-key`, `service-token`, `messaging-token`, and optional `ai-api-key`.
+- `appSecret` (`agendaodonto-secrets`): keys `django-secret-key`, `service-token`, `messaging-token`, and optional `ai-api-key`, `card-photos-s3-access-key-id`, `card-photos-s3-secret-access-key`.
 
 ```sh
 kubectl create secret generic agendaodonto-secrets \
@@ -74,3 +74,11 @@ AI starts disabled when `ai.baseUrl` is empty. To point backend pods at an inter
 
 - **Dedicated worker**: `worker-ai` consumes only the `ai` queue (`backend.workerAi.concurrency`, default `1`); `worker` consumes only `celery` so background AI jobs never delay Reminders.
 - **NetworkPolicy**: enabled by default (`ai.networkPolicy.enabled: true`). Only `web`, `worker`, and `worker-ai` may reach `ai.namespace` (default `ai`); `messaging`, `webapp`, `beat`, `migrate`, `redis`, and both Postgres clusters are restricted to their required traffic and blocked from internal AI services. CNPG DB pods also allow TCP `ai.networkPolicy.kubeApiPort` (default `6443` for k3s; `443` on some managed clusters) for the Kubernetes API server — optionally set `ai.networkPolicy.kubeApiCidrs` to scope that rule strictly to control-plane IPs.
+
+## Card photos
+
+Insurance card photos go to a private S3 bucket on the cluster's Garage. Card capture is off while `cardPhotos.endpoint` is empty.
+
+To turn it on, create the bucket (`cardPhotos.bucket`, default `agendaodonto-card-photos`) and a Garage key with read/write access to it, add the key to `appSecret` as `card-photos-s3-access-key-id` and `card-photos-s3-secret-access-key`, and set `cardPhotos.endpoint` (e.g. `http://garage.garage.svc.cluster.local:3900`). Only `web`, `worker` and `beat` get these settings.
+
+With an endpoint set, a NetworkPolicy lets `web`, `worker` and `beat` reach TCP `cardPhotos.networkPolicy.port` (default `3900`) in namespace `cardPhotos.networkPolicy.namespace` (default `garage`). A Garage outside the cluster needs an entry in `cardPhotos.networkPolicy.external` (`cidr` and `port`).
