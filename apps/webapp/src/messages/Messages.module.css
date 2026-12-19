@@ -151,3 +151,42 @@
   color: var(--ao-danger);
   font-size: var(--ao-fs-sm);
 }
+.cardRead {
+  padding: var(--ao-space-md);
+  background: var(--ao-surface);
+  white-space: normal;
+}
+.cardReadBody {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--ao-space-md);
+}
+.cardReadThumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 7rem;
+  height: 4.5rem;
+  border: var(--ao-border-hairline) solid var(--ao-border);
+  border-radius: var(--ao-radius-sm);
+  background: var(--ao-surface-sunken);
+  object-fit: cover;
+  text-align: center;
+}
+.cardReadZoom {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.cardReadFields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ao-space-xs);
+  margin: 0;
+}
+.cardReadFields dt,
+.cardReadFields dd {
+  display: inline;
+  margin: 0;
+}
