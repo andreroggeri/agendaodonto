@@ -346,7 +346,7 @@ Small pill on Terracota Wash with Terracota Edge border and Terracota Ink text, 
 - **Internal Padding:** 12px desktop / 8px phone for Appointment cards; 16px desktop / 12px phone for chart panels; 16px for settings cards.
 - **Appointment card:** time column (Inter 600, 18px desktop / 16px phone, duration in caption below), Patient name Inter 500 with status badge on the right, a muted line with phone (desktop) or plan (phone) and Reminder count, then the three default pill actions. Cancelled Appointments drop to 55% opacity.
 - **Próximo card:** the next Patient today. Terracota Wash background, Terracota Edge border, Patient name in Fraunces (Title), muted time · duration · plan line.
-- **Ruled list:** one bordered card holding rows split by 1px hairlines (Patient list: 44px sage-wash initials avatar, name, phone · plan, last visit on desktop).
+- **Ruled list:** one bordered card holding rows split by 1px hairlines (Patient list: 44px sage-wash initials avatar, name, phone · plan, birth date on its own muted line when set, last visit on desktop).
 
 ### Inputs / Fields
 - **Style:** Paper background, 1px border, 10px radius (md); large search field 16px radius with a leading lucide icon.
