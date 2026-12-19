@@ -1,4 +1,4 @@
-import { Prisma, PrismaClient } from '@prisma/client';
+import { Prisma, PrismaClient } from '../generated/prisma/client';
 import { WAMessage, normalizeMessageContent } from '@whiskeysockets/baileys';
 import logger from '../logging';
 
