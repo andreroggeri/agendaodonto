@@ -1,13 +1,13 @@
 import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse, type PathParams } from 'msw'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ClinicSettings, TimeOff, TimeOffRequest } from '../api/generated/model'
 import { mockScreen, renderApp } from '../test/render'
 import { server } from '../test/server'
 
 const URL = '/api/settings/time-off/'
-const Y = new Date().getFullYear()
+const Y = 2027
 const SETTINGS: ClinicSettings = {
   clinic_faq: '',
   scheduling_rules: '',
@@ -25,8 +25,10 @@ describe('Ausências', () => {
   beforeEach(() => {
     mockScreen('laptop')
     received = { created: [], updated: [], deleted: [] }
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(`${Y}-01-10T12:00:00-03:00`))
     store = [
-      { id: 1, start_date: `${Y}-01-20`, end_date: `${Y}-01-24`, start_time: null, end_time: null, label: 'Férias' },
+      { id: 4, start_date: `${Y}-01-05`, end_date: `${Y}-01-09`, start_time: null, end_time: null, label: 'Feriado' },
       {
         id: 2,
         start_date: `${Y}-01-15`,
@@ -35,6 +37,7 @@ describe('Ausências', () => {
         end_time: '18:00:00',
         label: 'Curso',
       },
+      { id: 1, start_date: `${Y}-01-20`, end_date: `${Y}-01-24`, start_time: null, end_time: null, label: 'Férias' },
     ]
     server.use(
       http.get('/api/settings/clinic/', () => HttpResponse.json(SETTINGS)),
@@ -62,18 +65,20 @@ describe('Ausências', () => {
     )
   })
 
-  it.each(['laptop', 'phone'] as const)('lists time off by start date on %s', async (device) => {
+  afterEach(() => vi.useRealTimers())
+
+  it.each(['laptop', 'phone'] as const)('lists time off not yet over on %s', async (device) => {
     mockScreen(device)
     renderApp('/configuracoes')
 
-    const items = await screen.findAllByText(/ · (Curso|Férias)$/)
+    const items = await screen.findAllByText(/ · (Curso|Férias|Feriado)$/)
     expect(items.map((i) => i.textContent)).toEqual([CURSO, FERIAS])
   })
 
   it('says when there is no time off', async () => {
     store = []
     renderApp('/configuracoes')
-    expect(await screen.findByText('Nenhuma ausência cadastrada.')).toBeInTheDocument()
+    expect(await screen.findByText('Nenhuma ausência marcada.')).toBeInTheDocument()
   })
 
   it('adds a whole-day time off; the last day follows the first', async () => {

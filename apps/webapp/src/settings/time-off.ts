@@ -34,9 +34,10 @@ export function toRequest(v: TimeOffValues): TimeOffRequest {
   }
 }
 
-export function sortTimeOff(list: TimeOff[]): TimeOff[] {
-  const key = (t: TimeOff) => `${t.start_date} ${t.start_time ?? ''}`
-  return [...list].sort((a, b) => key(a).localeCompare(key(b)) || a.id - b.id)
+// Time off that hasn't ended by today (São Paulo date), kept in the API's order (by start).
+export function upcomingTimeOff(list: TimeOff[], now = new Date()): TimeOff[] {
+  const today = now.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })
+  return list.filter((t) => t.end_date >= today)
 }
 
 // Errors keyed by field. Start time belongs to the first day and end time to the last day.

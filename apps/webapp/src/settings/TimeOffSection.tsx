@@ -21,9 +21,9 @@ import {
   describeTimeOff,
   EMPTY_TIME_OFF,
   LABEL_MAX_LENGTH,
-  sortTimeOff,
   toRequest,
   toValues,
+  upcomingTimeOff,
   validateTimeOff,
 } from './time-off'
 
@@ -31,7 +31,7 @@ import {
 type Editing = TimeOff | 'new' | null
 
 export function TimeOffSection() {
-  const list = useApiSettingsTimeOffList()
+  const list = useApiSettingsTimeOffList({ query: { select: (data) => upcomingTimeOff(data) } })
   const [editing, setEditing] = useState<Editing>(null)
   const [deleting, setDeleting] = useState<TimeOff | null>(null)
 
@@ -45,11 +45,11 @@ export function TimeOffSection() {
         <>
           {list.data.length === 0 ? (
             <Text c="dimmed" mt="lg">
-              Nenhuma ausência cadastrada.
+              Nenhuma ausência marcada.
             </Text>
           ) : (
             <ul className={classes.timeOffList}>
-              {sortTimeOff(list.data).map((t) => {
+              {list.data.map((t) => {
                 const summary = describeTimeOff(t)
                 return (
                   <li key={t.id} className={classes.timeOff}>
