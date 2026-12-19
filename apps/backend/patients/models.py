@@ -28,6 +28,7 @@ class Patient(models.Model):
         DentalPlan, null=True, blank=True, on_delete=models.PROTECT, related_name="patients"
     )
     card_number = models.CharField(max_length=50, blank=True)
+    birth_date = models.DateField(null=True, blank=True)
 
     if TYPE_CHECKING:  # reverse relation, for the type checker only
         appointments: RelatedManager[Appointment]
