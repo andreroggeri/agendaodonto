@@ -209,8 +209,9 @@ def _card_line(read: CardRead) -> str:
     if read.status == CardRead.Status.FAILED:
         return "[Imagem: não foi possível ler]"  # A failed read may not be a card at all.
     plan = read.dental_plan.name if read.dental_plan else read.plan_text_read
-    birth = read.birth_date.strftime("%d/%m/%Y") if read.birth_date else _UNREADABLE
-    parts = (plan or f"convênio {_UNREADABLE}", read.beneficiary_name or f"nome {_UNREADABLE}", f"nasc. {birth}")
+    parts = [plan or f"convênio {_UNREADABLE}", read.beneficiary_name or f"nome {_UNREADABLE}"]
+    if read.birth_date:  # Many cards don't print one, so a missing date is not "ilegível".
+        parts.append(f"nasc. {read.birth_date:%d/%m/%Y}")
     return f"[Carteirinha lida: {' · '.join(parts)} · {_CARD_STATUS_TEXT[CardRead.Status(read.status)]}]"
 
 

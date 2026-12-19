@@ -87,6 +87,7 @@ def test_card_reads_add_a_context_line_without_the_card_number(ai_configured, mo
         ("PHOTO", "", None),  # not a card: no row, no line
         ("SAVED", "", {"status": "saved", "dental_plan": plan, "beneficiary_name": "Ana Teste"}),
         ("BLURRY", "", {"plan_name": "outra", "beneficiary_name": "", "birth_date": None}),
+        ("NO_BIRTH_DATE", "", {"dental_plan": plan, "birth_date": None}),
         ("FAILED", "", {"status": "failed"}),
         ("CARD", "Segue a carteirinha", {"dental_plan": plan}),
     ]
@@ -109,7 +110,8 @@ def test_card_reads_add_a_context_line_without_the_card_number(ai_configured, mo
     texts = [item["texto"] for item in json.loads(messages[1]["content"])["mensagens_recentes"]]
     assert texts == [
         "[Carteirinha lida: Plano Exemplo · Ana Teste · nasc. 03/04/2015 · salva]",
-        "[Carteirinha lida: convênio ilegível · nome ilegível · nasc. ilegível · aguardando revisão]",
+        "[Carteirinha lida: convênio ilegível · nome ilegível · aguardando revisão]",
+        "[Carteirinha lida: Plano Exemplo · Bruno Teste · aguardando revisão]",
         "[Imagem: não foi possível ler]",
         "Segue a carteirinha\n[Carteirinha lida: Plano Exemplo · Bruno Teste · nasc. 03/04/2015 · aguardando revisão]",
     ]
