@@ -206,7 +206,11 @@ function PlanInput({ read, value, plans, onChange }: PlanInputProps) {
         nothingFoundMessage="Nenhum convênio encontrado"
         allowDeselect={false}
         value={value}
-        onChange={(v) => v && onChange(v)}
+        onChange={(v) => {
+          if (!v) return
+          create.reset()
+          onChange(v)
+        }}
         error={createError(create.error)}
       />
       {text && value === null && (

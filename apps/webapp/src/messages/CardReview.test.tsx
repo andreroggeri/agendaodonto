@@ -460,6 +460,9 @@ it.each(LAYOUTS)('other plan: says when the Dental plan already exists (%s)', as
   await userEvent.click(within(card).getByRole('button', { name: 'Criar convênio SORRISO FICTÍCIO' }))
   expect(await within(card).findByText('Já existe um convênio com este nome.')).toBeInTheDocument()
   expect(within(card).getByRole('button', { name: 'Salvar' })).toBeDisabled()
+  await pickPlan(card, 'Sorriso Fictício')
+  expect(within(card).queryByText('Já existe um convênio com este nome.')).not.toBeInTheDocument()
+  expect(within(card).getByRole('button', { name: 'Salvar' })).toBeEnabled()
 })
 
 it.each(LAYOUTS)('an expired card shows "vencida" and still saves (%s)', async (kind) => {
