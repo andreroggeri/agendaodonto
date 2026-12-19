@@ -118,9 +118,11 @@ def _time_off_range(time_off: TimeOff) -> Range:
 
 
 def _time_off_in(window: Range) -> list[TimeOff]:
+    """Time off overlapping `window`. A block ending at or before its start (only the API checks times) is ignored."""
     days = _days(window)
     candidates = TimeOff.objects.filter(start_date__lte=days[-1], end_date__gte=days[0])
-    return [t for t in candidates if _time_off_range(t).overlaps(window)]
+    blocks = [(t, _time_off_range(t)) for t in candidates]
+    return [t for t, block in blocks if block.start < block.end and block.overlaps(window)]
 
 
 def _appointment_range(appointment: Appointment) -> Range:
