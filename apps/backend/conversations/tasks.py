@@ -13,6 +13,7 @@ from django.utils import timezone
 from ai.client import AIDisabledError, AIError, AIPriority, AIUnavailableError
 from ai.tasks import AI_TASK_MAX_RETRIES, require_live_source, run_ai_task
 from ai.whisper import resolve_whisper_url, transcribe_audio
+from cards.models import CardRead
 from core.messaging import MessagingError, MessagingUnavailable, fetch_audio
 
 from .models import ACTIVE_SUGGESTION_STATUSES, AUDIO_MESSAGE_TYPE, ChatMessage, Conversation, SuggestedReply
@@ -53,11 +54,30 @@ def record_live_suggestion_message(conversation: Conversation, message: ChatMess
 
     next_status = SuggestedReply.Status.REPLIED_ELSEWHERE if message.from_me else SuggestedReply.Status.SUPERSEDED
     suggestions.filter(status__in=ACTIVE_SUGGESTION_STATUSES).update(status=next_status, updated_at=timezone.now())
-    if message.from_me or conversation.muted or not (message.text.strip() or message.transcript.strip()):
+    if message.from_me or conversation.muted or not _has_draftable_content(message):
         return
 
     suggestion = suggestions.create(trigger_message=message)
     transaction.on_commit(partial(_enqueue_suggested_reply, suggestion.id, AIPriority.LOW, SUGGESTION_DEBOUNCE_SECONDS))
+
+
+def _has_draftable_content(message: ChatMessage) -> bool:
+    if message.text.strip() or message.transcript.strip():
+        return True
+    return CardRead.objects.filter(message=message).exclude(status=CardRead.Status.FAILED).exists()
+
+
+def on_card_read_finished(message_id: int) -> None:
+    """Draft for a newly read card photo if it is still the latest live Patient message and has no attempt yet."""
+    with transaction.atomic():
+        message = ChatMessage.objects.filter(pk=message_id, from_me=False, source=ChatMessage.Source.LIVE).first()
+        if message is None:
+            return
+        conversation = Conversation.objects.select_for_update().get(pk=message.conversation_id)
+        if conversation.muted or not is_latest_live_message(conversation, message):
+            return
+        if not conversation.suggested_replies.filter(trigger_message=message).exists():
+            record_live_suggestion_message(conversation, message)
 
 
 def request_suggested_reply(conversation: Conversation, *, steering_hint: str = "") -> SuggestedReply:

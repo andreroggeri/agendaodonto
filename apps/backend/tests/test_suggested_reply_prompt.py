@@ -31,7 +31,7 @@ def test_prompt_grounds_shared_phone_context_and_separates_style_examples(monkey
     retrieve = Mock(return_value=[StyleExample(patient_burst="Posso remarcar?", dentist_reply="Oii! Claro :)")])
     monkeypatch.setattr(suggestions, "retrieve_similar_examples", retrieve)
     messages = Mock()
-    messages.order_by.return_value = [
+    messages.select_related.return_value.order_by.return_value = [
         ChatMessage(from_me=False, transcript="É para a Lia"),
         ChatMessage(from_me=False, text="Estou com dor. Qual o horário da consulta?"),
         ChatMessage(from_me=True, text="Até logo!"),
