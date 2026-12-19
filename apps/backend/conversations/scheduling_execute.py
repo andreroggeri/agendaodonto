@@ -18,6 +18,15 @@ from .scheduling_action import ActionType, SchedulingAction, _duration, _Invalid
 
 _Outcome = SuggestedReply.ActionOutcome
 _DONE = (_Outcome.ACCEPTED, _Outcome.EDITED, _Outcome.REMOVED)
+# One Postgres advisory lock for every Draft that books or moves, so two sends can't both pass the slot check.
+# Manual Agenda writes don't take it: overlaps are allowed there.
+_SCHEDULING_LOCK = 472
+
+
+class ActionError(Exception):
+    """The action can't be carried out; nothing was written. The message is PT-BR, for the Dentist."""
+
+
 # A superseded or answered-elsewhere Draft drops its action with it: it is never run later.
 _CLOSED = (SuggestedReply.Status.SUPERSEDED, SuggestedReply.Status.REPLIED_ELSEWHERE)
 
@@ -25,10 +34,6 @@ _CLOSED = (SuggestedReply.Status.SUPERSEDED, SuggestedReply.Status.REPLIED_ELSEW
 def action_ran(reply: SuggestedReply) -> bool:
     """Whether the action was booked, moved or cancelled; a send retry must then repeat the same values."""
     return reply.action_outcome in (_Outcome.ACCEPTED, _Outcome.EDITED)
-
-
-class ActionError(Exception):
-    """The action can't be carried out; nothing was written. The message is PT-BR, for the Dentist."""
 
 
 def execute_action(reply: SuggestedReply, final: dict[str, Any] | None) -> Appointment | None:
