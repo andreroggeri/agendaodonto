@@ -4,6 +4,7 @@ from django.db import models
 from pgvector.django import VectorField
 from rest_framework.exceptions import ValidationError
 
+from appointments.models import Appointment
 from patients.models import Patient
 from patients.serializers import to_e164
 
@@ -175,6 +176,12 @@ class SuggestedReply(models.Model):
         REPLIED_ELSEWHERE = "replied_elsewhere", "Respondida por fora da sugestão"
         SUPERSEDED = "superseded", "Substituída"
 
+    class ActionOutcome(models.TextChoices):
+        ACCEPTED = "accepted", "Aceita"
+        EDITED = "edited", "Editada"
+        REMOVED = "removed", "Removida"
+        BLOCKED = "blocked", "Bloqueada"
+
     conversation = models.ForeignKey(Conversation, on_delete=models.CASCADE, related_name="suggested_replies")
     trigger_message = models.ForeignKey(ChatMessage, on_delete=models.SET_NULL, null=True, blank=True)
     status = models.CharField(max_length=24, choices=Status.choices, default=Status.PENDING)
@@ -189,6 +196,15 @@ class SuggestedReply(models.Model):
     latency_ms = models.PositiveIntegerField(null=True, blank=True)
     prompt_tokens = models.PositiveIntegerField(null=True, blank=True)
     completion_tokens = models.PositiveIntegerField(null=True, blank=True)
+    # Scheduling action (#472): what the model proposed, what was sent, and how it ended.
+    action_proposed = models.JSONField(null=True, blank=True)
+    action_final = models.JSONField(null=True, blank=True)
+    action_outcome = models.CharField(max_length=16, choices=ActionOutcome.choices, blank=True, default="")
+    action_blocked_reason = models.TextField(blank=True, default="")
+    action_times_unverified = models.BooleanField(default=False, help_text="Offered times failed the slot check.")
+    action_appointment = models.ForeignKey(
+        Appointment, on_delete=models.SET_NULL, null=True, blank=True, related_name="suggested_replies"
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
