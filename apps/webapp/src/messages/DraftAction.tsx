@@ -148,12 +148,23 @@ export function useDraftAction(active: SuggestedReply | null) {
   const [removedFor, setRemovedFor] = useState<number>()
   const [edits, setEdits] = useState<{ id?: number; edit: ActionEdit }>({ edit: {} })
   const id = active?.id
-  const removed = active !== null && removedFor === active.id
-  const action = aiScheduling && !removed ? (active?.action ?? null) : null
+  const removed = id !== undefined && removedFor === id
+  const edit = id !== undefined && edits.id === id ? edits.edit : {}
+  const proposed = aiScheduling && !removed ? (active?.action ?? null) : null
+  const action = proposed && editedAction(proposed, edit)
   // Until the flag is known, a Draft with an action waits: sent without it, the backend refuses.
   const unknown = aiScheduling === undefined && Boolean(active?.action)
   const held = unknown || (action !== null && actionHold(action) !== null)
-  const body = actionSendBody(aiScheduling === true, active?.action, removed)
+  const body = actionSendBody(aiScheduling === true, active?.action, removed, edit)
+  const shown: DraftActionState | null =
+    proposed && action
+      ? {
+          proposed,
+          action,
+          edit: (change) => setEdits((prev) => ({ id, edit: { ...(prev.id === id ? prev.edit : {}), ...change } })),
+          remove: () => setRemovedFor(id),
+        }
+      : null
   return {
     shown,
     held,

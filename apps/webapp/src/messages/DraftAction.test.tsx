@@ -44,7 +44,11 @@ const sent: ChatMessage = {
 }
 
 // aiScheduling 'pending' never answers /api/me/; 'failed' answers 400.
-function serveDraft(action: SuggestedReplyAction | null, aiScheduling: boolean | 'pending' | 'failed' = true) {
+function serveDraft(
+  action: SuggestedReplyAction | null,
+  aiScheduling: boolean | 'pending' | 'failed' = true,
+  patients: ConversationPatient[] = [],
+) {
   const conversation: Conversation = {
     id: 1,
     remote_jid: '5511900000001@s.whatsapp.net',

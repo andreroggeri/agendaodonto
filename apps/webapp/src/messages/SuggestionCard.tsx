@@ -123,11 +123,7 @@ function SuggestionStatus(
         <Text size="sm" className={classes.suggestionText}>
           {draft}
         </Text>
-        {retimed && (
-          <Text size="sm" className={classes.muted}>
-            O horário mudou. Revise o texto antes de enviar.
-          </Text>
-        )}
+        {retimed && <span className={classes.muted}>O horário mudou. Revise o texto antes de enviar.</span>}
         <Group gap="xs">
           {!retimed && (
             <Button
