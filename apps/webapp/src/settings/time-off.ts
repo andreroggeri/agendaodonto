@@ -24,20 +24,30 @@ export function toValues(t: TimeOff): TimeOffValues {
   }
 }
 
-export function toRequest(v: TimeOffValues): TimeOffRequest {
+// A time she didn't edit is sent as stored, so seconds set outside this form survive.
+function keepTime(value: string, stored: string | null | undefined): string | null {
+  return stored && value === stored.slice(0, 5) ? stored : value || null
+}
+
+export function toRequest(v: TimeOffValues, stored?: TimeOff | null): TimeOffRequest {
   return {
     start_date: v.start_date,
-    start_time: v.start_time || null,
+    start_time: keepTime(v.start_time, stored?.start_time),
     end_date: v.end_date || v.start_date,
-    end_time: v.end_time || null,
+    end_time: keepTime(v.end_time, stored?.end_time),
     label: v.label.trim(),
   }
 }
 
 // Time off that hasn't ended by today (São Paulo date), kept in the API's order (by start).
 export function upcomingTimeOff(list: TimeOff[], now = new Date()): TimeOff[] {
-  const today = now.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })
+  const today = saoPauloDate(now)
   return list.filter((t) => t.end_date >= today)
+}
+
+// "YYYY-MM-DD" in São Paulo, the clinic's clock.
+function saoPauloDate(now: Date): string {
+  return now.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })
 }
 
 // Errors keyed by field. Start time belongs to the first day and end time to the last day.
@@ -57,7 +67,7 @@ function day(iso: string, thisYear: number): string {
 }
 
 // One line in pt-BR: "20/01 a 24/01 · Férias", "15/01, 14:00 às 18:00 · Curso".
-export function describeTimeOff(t: TimeOff, thisYear = new Date().getFullYear()): string {
+export function describeTimeOff(t: TimeOff, thisYear = Number(saoPauloDate(new Date()).slice(0, 4))): string {
   const start = t.start_time?.slice(0, 5)
   const end = t.end_time?.slice(0, 5)
   let when: string

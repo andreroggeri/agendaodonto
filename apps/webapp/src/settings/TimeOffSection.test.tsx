@@ -98,6 +98,68 @@ describe('Ausências', () => {
     ])
   })
 
+  it('keeps the last day following the first until a later one is picked', async () => {
+    const user = userEvent.setup()
+    renderApp('/configuracoes')
+    await user.click(await screen.findByRole('button', { name: 'Adicionar ausência' }))
+
+    const dialog = within(await screen.findByRole('dialog', { name: 'Nova ausência' }))
+    const first = dialog.getByLabelText('Primeiro dia')
+    const last = dialog.getByLabelText('Último dia')
+    fireEvent.change(first, { target: { value: `${Y}-01-20` } })
+    fireEvent.change(first, { target: { value: `${Y}-01-15` } })
+    expect(last).toHaveValue(`${Y}-01-15`)
+
+    fireEvent.change(last, { target: { value: `${Y}-01-25` } })
+    fireEvent.change(first, { target: { value: `${Y}-01-18` } })
+    expect(last).toHaveValue(`${Y}-01-25`)
+  })
+
+  it('does not close a dialog opened while an earlier save was still running', async () => {
+    let finishSave = () => {}
+    const saved = new Promise<void>((resolve) => (finishSave = resolve))
+    // Holds the save, then falls through to the handler above.
+    server.use(
+      http.post(URL, async () => {
+        await saved
+      }),
+    )
+    const user = userEvent.setup()
+    renderApp('/configuracoes')
+    await user.click(await screen.findByRole('button', { name: 'Adicionar ausência' }))
+
+    const first = within(await screen.findByRole('dialog', { name: 'Nova ausência' }))
+    fireEvent.change(first.getByLabelText('Primeiro dia'), { target: { value: `${Y}-03-10` } })
+    await user.click(first.getByRole('button', { name: 'Salvar' }))
+    await user.click(first.getByRole('button', { name: 'Cancelar' }))
+    await user.click(screen.getByRole('button', { name: `Editar ausência ${FERIAS}` }))
+    const second = await screen.findByRole('dialog', { name: 'Editar ausência' })
+
+    finishSave()
+    expect(await screen.findByText('10/03')).toBeInTheDocument()
+    expect(second).toBeVisible()
+  })
+
+  it('shows a failed refresh after a save, and retrying only reloads the list', async () => {
+    const user = userEvent.setup()
+    renderApp('/configuracoes')
+    await user.click(await screen.findByRole('button', { name: 'Adicionar ausência' }))
+    server.use(http.get(URL, () => new HttpResponse(null, { status: 403 }), { once: true }))
+
+    const dialog = within(await screen.findByRole('dialog', { name: 'Nova ausência' }))
+    await user.type(dialog.getByLabelText('Descrição'), 'Congresso')
+    fireEvent.change(dialog.getByLabelText('Primeiro dia'), { target: { value: `${Y}-03-10` } })
+    await user.click(dialog.getByRole('button', { name: 'Salvar' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível atualizar as ausências.')
+    expect(screen.getByText(FERIAS)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+
+    expect(await screen.findByText('10/03 · Congresso')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(received.created).toHaveLength(1)
+  })
+
   it('edits the times of a time off', async () => {
     const user = userEvent.setup()
     renderApp('/configuracoes')
