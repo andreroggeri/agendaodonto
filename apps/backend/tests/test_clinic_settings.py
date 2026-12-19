@@ -139,3 +139,26 @@ def test_style_example_enforces_partial_uniqueness_on_source_message_id():
             source_message_id="msg-reply-unique",
             timestamp=ts,
         )
+
+
+def test_clinic_settings_scheduling_rules_round_trip(api):
+    assert api.get(SETTINGS_URL).json()["scheduling_rules"] == ""
+
+    response = api.patch(SETTINGS_URL, {"scheduling_rules": "Avaliações só pela manhã."})
+
+    assert response.status_code == 200
+    assert api.get(SETTINGS_URL).json()["scheduling_rules"] == "Avaliações só pela manhã."
+    assert ClinicSettings.load().scheduling_rules == "Avaliações só pela manhã."
+
+
+def test_clinic_settings_insert_without_scheduling_rules_uses_db_default():
+    # An older app version doesn't know the column; the database must fill it in.
+    from django.db import connection
+
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "INSERT INTO conversations_clinicsettings (clinic_faq, style_profile, style_profile_edited_by_user, updated_at)"
+            " VALUES ('', '', false, now())"
+        )
+
+    assert ClinicSettings.objects.get().scheduling_rules == ""

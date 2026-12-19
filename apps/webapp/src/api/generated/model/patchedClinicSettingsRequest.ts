@@ -7,5 +7,6 @@
 
 export interface PatchedClinicSettingsRequest {
   clinic_faq?: string;
+  scheduling_rules?: string;
   style_profile?: string;
 }

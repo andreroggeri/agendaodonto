@@ -43,6 +43,7 @@ One line per item: name, what it does, link. Move items between sections as thei
 
 ## In progress
 
+- **Clinic availability settings**: working hours per weekday, time off (ausências) and free-text scheduling rules; backend API first, `Configurações` sections and greyed Agenda times next. ([#470](https://github.com/andreroggeri/agendaodonto/issues/470))
 - **Unused Python dependencies**: deptry in backend CI flags unused Python dependencies. ([#329](https://github.com/andreroggeri/agendaodonto/issues/329), PR [#356](https://github.com/andreroggeri/agendaodonto/pull/356))
 - **Quality check on new code**: CI fails a PR that adds a complex function (cognitive complexity over 15) or duplicate code. ([#350](https://github.com/andreroggeri/agendaodonto/issues/350))
 - **Messaging on Hono**: the messaging HTTP API moves from Express to Hono, same contract, plus an OpenAPI spec at `/openapi.json`. ([#299](https://github.com/andreroggeri/agendaodonto/pull/299))
