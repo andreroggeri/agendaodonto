@@ -93,6 +93,7 @@ def test_delete_expired_only_removes_photos_past_retention(s3):
     assert s3.list_objects_v2(Bucket=BUCKET)["KeyCount"] == 0
 
 
+@pytest.mark.django_db
 def test_cleanup_task_deletes_nothing_recent(s3):
     photo_store.put("cards/1.jpg", PHOTO, "image/jpeg")
 
@@ -100,6 +101,7 @@ def test_cleanup_task_deletes_nothing_recent(s3):
     assert photo_store.get("cards/1.jpg") == (PHOTO, "image/jpeg")
 
 
+@pytest.mark.django_db
 def test_cleanup_task_is_a_noop_when_disabled():
     assert delete_expired_card_photos() == 0
 

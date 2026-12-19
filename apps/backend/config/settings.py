@@ -182,6 +182,7 @@ CELERY_TASK_ROUTES = {
     "conversations.tasks.transcribe_voice_note": {"queue": "ai"},
     "conversations.tasks.index_dentist_reply": {"queue": "ai"},
     "conversations.tasks.generate_suggested_reply": {"queue": "ai"},
+    "cards.tasks.read_insurance_card": {"queue": "ai"},
 }
 CELERY_BEAT_SCHEDULE = {
     "send-due-reminders": {"task": "reminders.tasks.send_due_reminders", "schedule": 5 * 60},

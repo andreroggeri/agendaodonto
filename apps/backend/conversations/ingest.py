@@ -8,9 +8,14 @@ from functools import partial
 
 from django.db import IntegrityError, transaction
 
-from .models import AUDIO_MESSAGE_TYPE, ChatMessage, Conversation, resolve_phone
+from cards import tasks as card_tasks
+
+from .models import AUDIO_MESSAGE_TYPE, IMAGE_MESSAGE_TYPE, ChatMessage, Conversation, resolve_phone
 from .style_corpus import is_automated_reminder
 from .tasks import enqueue_transcription, index_dentist_reply, is_latest_live_message, record_live_suggestion_message
+
+# Messaging forwards only 1:1 chats; this keeps groups out of card reading even if one slips through.
+ONE_TO_ONE_JID_SUFFIXES = ("@s.whatsapp.net", "@lid")
 
 
 @dataclass(frozen=True)
@@ -34,6 +39,18 @@ def _wants_transcript(conversation: Conversation, msg: ChatMessage | MessageData
         and not msg.from_me
         and msg.type == AUDIO_MESSAGE_TYPE
         and not conversation.muted
+    )
+
+
+def _wants_card_read(conversation: Conversation, msg: ChatMessage | MessageData) -> bool:
+    """Only live incoming images in unmuted 1:1 conversations, and only when card reading is on."""
+    return (
+        msg.source == ChatMessage.Source.LIVE
+        and not msg.from_me
+        and msg.type == IMAGE_MESSAGE_TYPE
+        and not conversation.muted
+        and conversation.remote_jid.endswith(ONE_TO_ONE_JID_SUFFIXES)
+        and card_tasks.is_enabled()
     )
 
 
@@ -65,6 +82,8 @@ def _create_chat_message(conversation: Conversation, data: MessageData) -> ChatM
         record_live_suggestion_message(conversation, message)
     if should_transcribe:
         transaction.on_commit(partial(enqueue_transcription, message.id))
+    if _wants_card_read(conversation, message):
+        transaction.on_commit(partial(card_tasks.enqueue_card_read, message.id))
     if _should_index_reply(conversation, message):
         transaction.on_commit(lambda: index_dentist_reply.delay(message.id), robust=True)
     return message
@@ -94,6 +113,7 @@ def _update_existing(
     changed: list[str] = []
     # Queue once, when this delivery makes the message eligible (first live copy, or its type arrives late).
     was_wanted = _wants_transcript(conversation, existing)
+    card_was_wanted = _wants_card_read(conversation, existing)
     if first_live:
         existing.source = ChatMessage.Source.LIVE
         changed.append("source")
@@ -112,6 +132,8 @@ def _update_existing(
         existing.save(update_fields=changed)
     if queue_transcript:
         transaction.on_commit(partial(enqueue_transcription, existing.id))
+    if not card_was_wanted and _wants_card_read(conversation, existing):
+        transaction.on_commit(partial(card_tasks.enqueue_card_read, existing.id))
     return changed
 
 
