@@ -7,6 +7,7 @@
 import type { CardReadDentalPlan } from './cardReadDentalPlan';
 import type { CardReadMatchKind } from './cardReadMatchKind';
 import type { CardReadPatient } from './cardReadPatient';
+import type { CardReadSexGuess } from './cardReadSexGuess';
 import type { CardReadStatusEnum } from './cardReadStatusEnum';
 
 /**
@@ -17,6 +18,16 @@ export interface CardRead {
   readonly status: CardReadStatusEnum;
   readonly match_kind: typeof CardReadMatchKind[keyof typeof CardReadMatchKind];
   readonly patient: CardReadPatient | null;
+  /** Patients that matched equally (match_kind tie). */
+  readonly candidates: readonly CardReadPatient[];
+  readonly beneficiary_name: string;
+  /**
+     * Empty when the model couldn't tell.
+     *
+     * * `F` - Feminino
+     * * `M` - Masculino
+     */
+  readonly sex_guess: typeof CardReadSexGuess[keyof typeof CardReadSexGuess];
   readonly plan_name: string;
   readonly dental_plan: CardReadDentalPlan | null;
   readonly plan_text_read: string;

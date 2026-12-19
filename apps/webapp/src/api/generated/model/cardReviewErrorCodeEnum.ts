@@ -9,6 +9,10 @@
  * * `not_pending` - not_pending
  * * `no_single_patient` - no_single_patient
  * * `unknown_plan` - unknown_plan
+ * * `sex_required` - sex_required
+ * * `unknown_patient` - unknown_patient
+ * * `invalid_patient` - invalid_patient
+ * * `invalid_request` - invalid_request
  */
 export type CardReviewErrorCodeEnum = typeof CardReviewErrorCodeEnum[keyof typeof CardReviewErrorCodeEnum];
 
@@ -17,4 +21,8 @@ export const CardReviewErrorCodeEnum = {
   not_pending: 'not_pending',
   no_single_patient: 'no_single_patient',
   unknown_plan: 'unknown_plan',
+  sex_required: 'sex_required',
+  unknown_patient: 'unknown_patient',
+  invalid_patient: 'invalid_patient',
+  invalid_request: 'invalid_request',
 } as const;
