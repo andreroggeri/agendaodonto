@@ -108,5 +108,5 @@ class ReplyErrorSerializer(serializers.Serializer):
 class ClinicSettingsSerializer(serializers.ModelSerializer):
     class Meta:
         model = ClinicSettings
-        fields = ["clinic_faq", "style_profile", "style_profile_edited_by_user", "updated_at"]
+        fields = ["clinic_faq", "scheduling_rules", "style_profile", "style_profile_edited_by_user", "updated_at"]
         read_only_fields = ["style_profile_edited_by_user", "updated_at"]

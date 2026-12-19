@@ -67,6 +67,7 @@ INSTALLED_APPS = [
     "drf_spectacular",
     "core",
     "dental_plans",
+    "availability",
     "patients",
     "appointments",
     "reminders",

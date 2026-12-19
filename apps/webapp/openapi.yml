@@ -979,6 +979,166 @@ paths:
               schema:
                 $ref: '#/components/schemas/ClinicSettings'
           description: ''
+  /api/settings/time-off/:
+    get:
+      operationId: api_settings_time_off_list
+      tags:
+      - api
+      security:
+      - remoteEmail: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TimeOff'
+          description: ''
+    post:
+      operationId: api_settings_time_off_create
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TimeOffRequest'
+        required: true
+      security:
+      - remoteEmail: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimeOff'
+          description: ''
+  /api/settings/time-off/{id}/:
+    get:
+      operationId: api_settings_time_off_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este time off.
+        required: true
+      tags:
+      - api
+      security:
+      - remoteEmail: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimeOff'
+          description: ''
+    put:
+      operationId: api_settings_time_off_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este time off.
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TimeOffRequest'
+        required: true
+      security:
+      - remoteEmail: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimeOff'
+          description: ''
+    patch:
+      operationId: api_settings_time_off_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este time off.
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedTimeOffRequest'
+      security:
+      - remoteEmail: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimeOff'
+          description: ''
+    delete:
+      operationId: api_settings_time_off_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este time off.
+        required: true
+      tags:
+      - api
+      security:
+      - remoteEmail: []
+      responses:
+        '204':
+          description: No response body
+  /api/settings/working-hours/:
+    get:
+      operationId: api_settings_working_hours_retrieve
+      description: The clinic's working hours for the whole week, read and replaced
+        in one call.
+      tags:
+      - api
+      security:
+      - remoteEmail: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkingWeek'
+          description: ''
+    put:
+      operationId: api_settings_working_hours_update
+      description: The clinic's working hours for the whole week, read and replaced
+        in one call.
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkingWeekRequest'
+        required: true
+      security:
+      - remoteEmail: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkingWeek'
+          description: ''
   /api/whatsapp/logout/:
     post:
       operationId: api_whatsapp_logout
@@ -1193,6 +1353,8 @@ components:
       type: object
       properties:
         clinic_faq:
+          type: string
+        scheduling_rules:
           type: string
         style_profile:
           type: string
@@ -1453,6 +1615,8 @@ components:
       properties:
         clinic_faq:
           type: string
+        scheduling_rules:
+          type: string
         style_profile:
           type: string
     PatchedConversationUpdateRequest:
@@ -1497,6 +1661,28 @@ components:
         message:
           type: string
           minLength: 1
+    PatchedTimeOffRequest:
+      type: object
+      description: Start time applies to the start date and end time to the end date;
+        no time means the whole day.
+      properties:
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: string
+          format: date
+        start_time:
+          type: string
+          format: time
+          nullable: true
+        end_time:
+          type: string
+          format: time
+          nullable: true
+        label:
+          type: string
+          maxLength: 100
     Patient:
       type: object
       properties:
@@ -1746,6 +1932,60 @@ components:
         * `dismissed` - Descartada
         * `replied_elsewhere` - Respondida por fora da sugestão
         * `superseded` - Substituída
+    TimeOff:
+      type: object
+      description: Start time applies to the start date and end time to the end date;
+        no time means the whole day.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: string
+          format: date
+        start_time:
+          type: string
+          format: time
+          nullable: true
+        end_time:
+          type: string
+          format: time
+          nullable: true
+        label:
+          type: string
+          maxLength: 100
+      required:
+      - end_date
+      - id
+      - start_date
+    TimeOffRequest:
+      type: object
+      description: Start time applies to the start date and end time to the end date;
+        no time means the whole day.
+      properties:
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: string
+          format: date
+        start_time:
+          type: string
+          format: time
+          nullable: true
+        end_time:
+          type: string
+          format: time
+          nullable: true
+        label:
+          type: string
+          maxLength: 100
+      required:
+      - end_date
+      - start_date
     TranscriptStatusEnum:
       enum:
       - pending
@@ -1757,6 +1997,24 @@ components:
         * `pending` - Transcrevendo
         * `done` - Transcrito
         * `failed` - Falhou
+    WeekdayEnum:
+      enum:
+      - 0
+      - 1
+      - 2
+      - 3
+      - 4
+      - 5
+      - 6
+      type: integer
+      description: |-
+        * `0` - Segunda
+        * `1` - Terça
+        * `2` - Quarta
+        * `3` - Quinta
+        * `4` - Sexta
+        * `5` - Sábado
+        * `6` - Domingo
     WhatsAppQr:
       type: object
       properties:
@@ -1795,6 +2053,64 @@ components:
       required:
       - phone
       - state
+    WorkingHours:
+      type: object
+      properties:
+        weekday:
+          allOf:
+          - $ref: '#/components/schemas/WeekdayEnum'
+          minimum: 0
+          maximum: 32767
+        start_time:
+          type: string
+          format: time
+        end_time:
+          type: string
+          format: time
+      required:
+      - end_time
+      - start_time
+      - weekday
+    WorkingHoursRequest:
+      type: object
+      properties:
+        weekday:
+          allOf:
+          - $ref: '#/components/schemas/WeekdayEnum'
+          minimum: 0
+          maximum: 32767
+        start_time:
+          type: string
+          format: time
+        end_time:
+          type: string
+          format: time
+      required:
+      - end_time
+      - start_time
+      - weekday
+    WorkingWeek:
+      type: object
+      description: The whole week of working hours. Saving replaces every range; a
+        weekday with none is closed.
+      properties:
+        ranges:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkingHours'
+      required:
+      - ranges
+    WorkingWeekRequest:
+      type: object
+      description: The whole week of working hours. Saving replaces every range; a
+        weekday with none is closed.
+      properties:
+        ranges:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkingHoursRequest'
+      required:
+      - ranges
   securitySchemes:
     remoteEmail:
       type: apiKey
