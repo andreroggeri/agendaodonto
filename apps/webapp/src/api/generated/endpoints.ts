@@ -30,6 +30,7 @@ import type {
   Appointment,
   AppointmentRequest,
   CardRead,
+  CardReadSaveRequest,
   CardReviewError,
   ChatMessage,
   ClinicSettings,
@@ -687,14 +688,15 @@ export const getApiCardReadsSaveUrl = (id: number,) => {
 /**
  * Dentist-authenticated review of Insurance card reads. Reads are listed in the Mensagens thread.
  */
-export const apiCardReadsSave = async (id: number, options?: Parameters<typeof apiFetch>[1]): Promise<CardRead> => {
+export const apiCardReadsSave = async (id: number,
+    cardReadSaveRequest?: CardReadSaveRequest, options?: Parameters<typeof apiFetch>[1]): Promise<CardRead> => {
 
   return apiFetch<CardRead>(getApiCardReadsSaveUrl(id),
   {
     ...options,
-    method: 'POST'
-
-
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(cardReadSaveRequest)
   }
 );}
 
@@ -719,9 +721,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof apiCardReadsSave>>, ApiCardReadsSaveMutationVariables> = (props) => {
-          const {id} = props ?? {};
+          const {id,data} = props ?? {};
 
-          return  apiCardReadsSave(id,requestOptions)
+          return  apiCardReadsSave(id,data,requestOptions)
         }
 
 
@@ -732,9 +734,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type ApiCardReadsSaveMutationResult = NonNullable<Awaited<ReturnType<typeof apiCardReadsSave>>>
-
+    export type ApiCardReadsSaveMutationBody = BodyType<CardReadSaveRequest> | undefined
     export type ApiCardReadsSaveMutationError = ErrorType<CardReviewError>
-    export type ApiCardReadsSaveMutationVariables = {id: number}
+    export type ApiCardReadsSaveMutationVariables = {id: number;data?: BodyType<CardReadSaveRequest>}
 
     /** Dentist-authenticated review of Insurance card reads. Reads are listed in the Mensagens thread. */
 export const useApiCardReadsSave = <TError = ErrorType<CardReviewError>,

@@ -8,4 +8,6 @@
 export interface CardReadPatient {
   readonly id: number;
   readonly name: string;
+  /** @nullable */
+  readonly birth_date: string | null;
 }
