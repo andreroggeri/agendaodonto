@@ -339,6 +339,7 @@ function ReplyComposer({ conversation, composerSlot }: { conversation: Conversat
           conversation={conversation}
           sending={sending}
           action={draftAction.action}
+          actionHeld={draftAction.held}
           onRemoveAction={draftAction.remove}
           sendError={suggestionSendError}
           onSend={sendFromCard}
