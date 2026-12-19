@@ -21,6 +21,7 @@ describe('Configurações', () => {
     server.use(
       http.get(SETTINGS_URL, () => HttpResponse.json(SETTINGS)),
       http.get('/api/settings/working-hours/', () => HttpResponse.json<WorkingWeek>({ ranges: [] })),
+      http.get('/api/settings/time-off/', () => HttpResponse.json([])),
     )
   })
 
