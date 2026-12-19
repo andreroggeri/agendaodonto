@@ -13,7 +13,7 @@ from celery.exceptions import OperationalError
 from django.utils import timezone
 
 from ai import client as ai_client
-from ai.client import AIError, AIPriority, AIUnavailableError
+from ai.client import AIDisabledError, AIError, AIPriority, AIUnavailableError, ModelSlot
 from ai.tasks import AI_TASK_MAX_RETRIES, require_live_source, run_ai_task
 from conversations.models import IMAGE_MESSAGE_TYPE, ChatMessage
 from core.messaging import MessagingError, MessagingUnavailable, fetch_image
@@ -28,8 +28,11 @@ logger = logging.getLogger("cards")
 
 
 def is_enabled() -> bool:
-    """Card reading runs only when both the photo store and the AI service are configured."""
-    return photo_store.is_enabled() and ai_client.is_enabled()
+    """Card reading runs only when the photo store and the AI vision model are configured."""
+    try:
+        return photo_store.is_enabled() and bool(ai_client.resolve_model(ModelSlot.VISION))
+    except AIDisabledError:
+        return False
 
 
 def photo_key(message_id: int) -> str:
