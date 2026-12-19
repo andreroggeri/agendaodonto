@@ -22,6 +22,7 @@ import {
 } from './queries'
 import classes from './Messages.module.css'
 import { SuggestionCard } from './SuggestionCard'
+import { CardReview } from './CardReview'
 
 const MEDIA: Record<string, string> = {
   audioMessage: '🎵 Áudio — ouvir no WhatsApp',
@@ -115,6 +116,7 @@ export function ConversationThread(p: {
           <article key={m.id} className={classes.bubble} data-from-me={m.from_me || undefined}>
             <MessageBody
               message={m}
+              conversationId={conversation.id}
               canRetry={!conversation.muted}
               retrying={retrying.has(m.id)}
               onRetry={() => startRetry(m.id)}
@@ -357,8 +359,23 @@ export function StatusNote(p: { isError: boolean; isLoading: boolean; empty: boo
   ) : null
 }
 
-function MessageBody(p: { message: ChatMessage; canRetry: boolean; retrying: boolean; onRetry: () => void }) {
+function MessageBody(p: {
+  message: ChatMessage
+  conversationId: number
+  canRetry: boolean
+  retrying: boolean
+  onRetry: () => void
+}) {
   const { message } = p
+  // A failed read keeps the plain placeholder (retry comes later).
+  if (message.card_read && message.card_read.status !== 'failed') {
+    return (
+      <Stack gap="xs">
+        <CardReview read={message.card_read} conversationId={p.conversationId} />
+        {message.text && <p>{message.text}</p>}
+      </Stack>
+    )
+  }
   if (message.type !== 'audioMessage') {
     return message.text ? (
       <p>{message.text}</p>
