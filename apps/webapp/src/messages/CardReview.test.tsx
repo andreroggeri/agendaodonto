@@ -152,6 +152,27 @@ function servePlans() {
   )
 }
 
+// Holds the next Dental plan create until the returned function is called; `refreshed` once the list is fetched after it.
+let refreshed = false
+function holdPlanCreate() {
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  let created = false
+  refreshed = false
+  server.use(
+    http.get('/api/dental-plans/', () => {
+      refreshed ||= created
+      return HttpResponse.json(created ? [...PLANS, { id: 50, name: 'ODONTO NOVA' }] : PLANS)
+    }),
+    http.post('/api/dental-plans/', async () => {
+      await held
+      created = true
+      return HttpResponse.json({ id: 50, name: 'ODONTO NOVA' }, { status: 201 })
+    }),
+  )
+  return release
+}
+
 // The thread answers with whatever the last Salvar/Ignorar left, as the API would.
 function serveThread(initial: CardRead, kind: 'laptop' | 'phone') {
   let current = initial
@@ -482,6 +503,36 @@ describe.each(['laptop', 'phone'] as const)('Carteirinha detectada (%s)', (kind)
     await waitFor(() => expect(within(card).getByRole('button', { name: 'Salvar' })).toBeEnabled())
     await userEvent.click(within(card).getByRole('button', { name: 'Salvar' }))
     await waitFor(() => expect(savedBodies).toEqual([{ patient_id: 3, values: { dental_plan_id: 50 } }]))
+  })
+
+  it('other plan: a created plan keeps the card number edited while it was being created', async () => {
+    serveThread(OUTRA, kind)
+    const release = holdPlanCreate()
+    const card = await screen.findByRole('region', { name: 'Carteirinha detectada' })
+    await userEvent.click(within(card).getByRole('button', { name: 'Criar convênio ODONTO NOVA' }))
+    await userEvent.click(within(card).getByRole('button', { name: 'Editar' }))
+    await userEvent.type(within(card).getByRole('textbox', { name: 'Número da carteirinha' }), '9')
+    release()
+    await waitFor(() => expect(within(card).getByRole('button', { name: 'Salvar' })).toBeEnabled())
+    await userEvent.click(within(card).getByRole('button', { name: 'Salvar' }))
+    await waitFor(() =>
+      expect(savedBodies).toEqual([
+        { patient_id: 3, values: { dental_plan_id: 50, card_number: '00123456789012349' } },
+      ]),
+    )
+  })
+
+  it('other plan: a created plan does not replace the plan she picked meanwhile', async () => {
+    serveThread(OUTRA, kind)
+    const release = holdPlanCreate()
+    const card = await screen.findByRole('region', { name: 'Carteirinha detectada' })
+    await userEvent.click(within(card).getByRole('button', { name: 'Criar convênio ODONTO NOVA' }))
+    await pickPlan(card, 'Sorriso Fictício')
+    release()
+    await waitFor(() => expect(refreshed).toBe(true))
+    expect(within(card).getByRole('combobox', { name: 'Convênio' })).toHaveValue('Sorriso Fictício')
+    await userEvent.click(within(card).getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(savedBodies).toEqual([{ patient_id: 3, values: { dental_plan_id: 6 } }]))
   })
 
   it('other plan: says when the Dental plan already exists', async () => {
