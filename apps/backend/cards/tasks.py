@@ -11,6 +11,7 @@ from functools import partial
 from botocore.exceptions import BotoCoreError, ClientError
 from celery import Task, shared_task
 from celery.exceptions import OperationalError
+from django.db import transaction
 from django.utils import timezone
 
 from ai import client as ai_client
@@ -142,6 +143,7 @@ def _finish_failed(message: ChatMessage, key: str, error: str) -> str:
     return CardRead.Status.FAILED
 
 
+@transaction.atomic
 def _save_pending(message: ChatMessage, key: str, reading: CardReading) -> str:
     match = match_patient(reading.card_number, reading.beneficiary_name, reading.birth_date, message.conversation.phone)
     read, _ = CardRead.objects.get_or_create(message=message)

@@ -20,6 +20,7 @@ from moto import mock_aws
 from ai.tasks import AI_TASK_MAX_RETRIES
 from cards import tasks as card_tasks
 from cards.models import CardRead
+from cards.reading import CardReading
 from config.celery import app as celery_app
 from conversations.models import IMAGE_MESSAGE_TYPE, ChatMessage, Conversation
 from dental_plans.models import DentalPlan
@@ -45,7 +46,6 @@ CARD_ANSWER = {
     "sex_guess": "F",
 }
 
-
 CARD_PNG = _synthetic_card()
 
 
@@ -69,12 +69,8 @@ def _stored_keys(s3) -> list[str]:
 @pytest.fixture
 def ai(settings, monkeypatch, s3):
     """Real OpenAI SDK over a mock transport. Each call records the photo keys already in S3."""
-    settings.AI_BASE_URL, settings.AI_API_KEY, settings.AI_MODEL, settings.AI_MODEL_VISION = (
-        "http://ai.test/v1",
-        "k",
-        "m",
-        "vl",
-    )
+    settings.AI_BASE_URL, settings.AI_API_KEY = "http://ai.test/v1", "k"
+    settings.AI_MODEL, settings.AI_MODEL_VISION = "m", "vl"
     calls: list[dict[str, object]] = []
     state: dict[str, Callable[[], httpx2.Response]] = {}
 
@@ -92,13 +88,8 @@ def ai(settings, monkeypatch, s3):
 
     def reply(answer: dict[str, object] | None = None, status: int = 200) -> None:
         message = {"role": "assistant", "content": json.dumps({**CARD_ANSWER, **(answer or {})})}
-        body = {
-            "id": "x",
-            "object": "chat.completion",
-            "created": 0,
-            "model": "vl",
-            "choices": [{"index": 0, "finish_reason": "stop", "message": message}],
-        }
+        choices = [{"index": 0, "finish_reason": "stop", "message": message}]
+        body = {"id": "x", "object": "chat.completion", "created": 0, "model": "vl", "choices": choices}
         state["respond"] = lambda: httpx2.Response(status, json=body if status == 200 else {"error": "busy"})
 
     reply()
@@ -273,6 +264,14 @@ def test_photo_store_down_retries_then_fails_without_photo(ai, messaging, eager_
     assert _run(_image()) == CardRead.Status.FAILED
     read = CardRead.objects.get()
     assert (read.photo_key, read.error, len(ai[0])) == ("", "NoSuchBucket", 0)
+
+
+def test_a_failed_pending_save_leaves_no_row(monkeypatch):
+    real_save = CardRead.save  # get_or_create inserts; the later save fails
+    monkeypatch.setattr(CardRead, "save", lambda self, **kw: real_save(self, **kw) if kw else 1 / 0)
+    with pytest.raises(ZeroDivisionError):
+        card_tasks._save_pending(_image(), "k", CardReading(True, "outra", "", "", "", None, None, "", "", "m", 0))
+    assert not CardRead.objects.exists()
 
 
 def test_task_skips_ineligible_messages(ai, eager_celery):
