@@ -138,7 +138,7 @@ it.each(LAYOUTS)('shows the error detail when the retry is refused (%s)', async 
   serveThread(FAILED, kind)
   server.use(
     http.post<PathParams, never, CardReviewError>('/api/card-reads/:id/retry/', () =>
-      HttpResponse.json({ code: 'photo_expired', detail: 'A foto da carteirinha expirou.' }, { status: 409 }),
+      HttpResponse.json({ code: 'photo_expired', detail: 'A foto da carteirinha expirou.' }, { status: 400 }),
     ),
   )
   await userEvent.click(await screen.findByRole('button', { name: 'Tentar novamente' }))
