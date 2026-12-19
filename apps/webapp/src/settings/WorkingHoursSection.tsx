@@ -117,7 +117,6 @@ function WorkingHoursForm({ week }: { week: WorkingWeek }) {
                       />
                       <ActionIcon
                         variant="subtle"
-                        size="input-sm"
                         className={classes.remove}
                         aria-label={`Remover ${label}`}
                         disabled={form.submitting}
@@ -130,7 +129,6 @@ function WorkingHoursForm({ week }: { week: WorkingWeek }) {
                 })}
                 <Button
                   variant="subtle"
-                  size="compact-sm"
                   className={classes.add}
                   leftSection={<Plus size={iconSize.sm} aria-hidden />}
                   aria-label={`Adicionar horário em ${day}`}
