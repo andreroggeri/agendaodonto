@@ -1,3 +1,4 @@
+import { durationError } from '../agenda/appointments'
 import type {
   ConversationPatient,
   SchedulingActionRequest,
@@ -42,8 +43,6 @@ export function actionLine(action: SuggestedReplyAction) {
   }
 }
 
-const MIN_DURATION = 5
-const MAX_DURATION = 480
 // Book and move set a time; cancel and offer_times have nothing to edit.
 export const isTimed = (a: SuggestedReplyAction) => a.type === 'book' || a.type === 'move'
 
@@ -55,10 +54,7 @@ export function actionHold(action: SuggestedReplyAction) {
     return 'Informe o nome do paciente novo.'
   if (!isTimed(action)) return null
   if (!action.start) return 'Informe a data e o horário.'
-  const d = action.duration
-  if (d === null || !Number.isInteger(d) || d < MIN_DURATION || d > MAX_DURATION)
-    return `A duração vai de ${MIN_DURATION} a ${MAX_DURATION} minutos.`
-  return null
+  return durationError(action.duration)
 }
 
 // What the Dentist changed on the card, kept apart from what the model proposed.
