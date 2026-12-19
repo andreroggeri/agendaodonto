@@ -183,7 +183,10 @@ def parse_birth_date(value: str) -> date | None:
     """Like parse_card_date, but a two-digit year that lands in the future means the last century."""
     parsed = parse_card_date(value)
     if parsed is not None and parsed > timezone.localdate():
-        return parsed.replace(year=parsed.year - 100)
+        try:
+            return parsed.replace(year=parsed.year - 100)
+        except ValueError:  # 29/02 of a leap year whose century earlier is not one (2400 -> 2300)
+            return None
     return parsed
 
 
