@@ -234,13 +234,18 @@ describe.each(['laptop', 'phone'] as const)('Pacientes screen (%s)', (kind) => {
     ])
   })
 
-  it('shows the birth date in pt-BR format', async () => {
-    servePatients([patient(1, 'Paciente Teste', { birth_date: '1990-05-07' }), patient(2, 'Ana Exemplo')])
+  it('shows the birth date in pt-BR format on its own line', async () => {
+    servePatients([
+      patient(1, 'Paciente Teste', { birth_date: '1990-05-07', dental_plan: 1, dental_plan_name: 'Plano Alfa' }),
+      patient(2, 'Ana Exemplo'),
+    ])
     open()
     expect(await shownPatients()).toEqual([
       'AEAna Exemplo(11) 90000-0000',
-      'PTPaciente Teste(11) 90000-0000 · Nasc. 07/05/1990',
+      'PTPaciente Teste(11) 90000-0000 · Plano AlfaNasc. 07/05/1990',
     ])
+    // Not in the phone · plan line, which is cut with an ellipsis when long.
+    expect(screen.getByText('Nasc. 07/05/1990')).not.toHaveTextContent('Plano Alfa')
   })
 
   it('sets a birth date on a Patient', async () => {
@@ -255,7 +260,7 @@ describe.each(['laptop', 'phone'] as const)('Pacientes screen (%s)', (kind) => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }))
 
     await waitFor(async () =>
-      expect(await shownPatients()).toEqual(['PTPaciente Teste(11) 90000-0000 · Nasc. 07/05/1990']),
+      expect(await shownPatients()).toEqual(['PTPaciente Teste(11) 90000-0000Nasc. 07/05/1990']),
     )
     expect(received.updated.map((u) => u.body.birth_date)).toEqual(['1990-05-07'])
   })
