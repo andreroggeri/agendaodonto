@@ -13,18 +13,26 @@ const CONNECTION_TIMEOUT_MS = 5_000;
  */
 export function createPrismaClient(options: { max?: number } = {}): PrismaClient {
   const connectionString = process.env.DATABASE_URL;
-  // A regex, not `new URL`: pg also accepts hostless socket URLs (`postgresql://u@/db?host=/run/pg`).
-  const rawSchema = connectionString?.match(/[?&]schema=([^&#]+)/)?.[1];
-  const schema = rawSchema ? decodeURIComponent(rawSchema) : undefined;
+  // Only the query string, not `new URL`: pg also accepts hostless socket URLs (`postgresql://u@/db?host=/run/pg`).
+  const query = connectionString?.split('#')[0].split('?')[1] ?? '';
+  const schema = new URLSearchParams(query).get('schema') ?? undefined;
   const adapter = new PrismaPg(
     {
       connectionString,
       max: options.max,
       connectionTimeoutMillis: CONNECTION_TIMEOUT_MS,
-      // Quoted so Postgres keeps the name's case, as Prisma does.
-      ...(schema && { options: `-c search_path="${schema.replace(/"/g, '""')}"` }),
+      ...(schema && { options: `-c search_path=${searchPathOption(schema)}` }),
     },
     { schema },
   );
   return new PrismaClient({ adapter, log: prismaLogLevel });
+}
+
+/**
+ * The schema as a quoted identifier (so Postgres keeps its case, as Prisma does), escaped for
+ * startup options, where a space ends the value unless a backslash precedes it.
+ */
+function searchPathOption(schema: string): string {
+  const identifier = `"${schema.replace(/"/g, '""')}"`;
+  return identifier.replace(/\\/g, '\\\\').replace(/\s/g, (c) => `\\${c}`);
 }
