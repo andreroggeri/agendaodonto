@@ -153,6 +153,8 @@ function TimeOffForm({ timeOff, onCancel, closeAfterSave }: FormProps) {
   const create = useApiSettingsTimeOffCreate()
   const update = useApiSettingsTimeOffUpdate()
   const form = useForm({ initialValues: timeOff ? toValues(timeOff) : EMPTY_TIME_OFF, validate: validateTimeOff })
+  // The last day follows the first until she picks the last day herself.
+  const linked = useRef(!timeOff || timeOff.start_date === timeOff.end_date)
 
   const { onSubmit, formError } = useApiSubmit(form, async (values) => {
     const done = closeAfterSave()
@@ -164,6 +166,7 @@ function TimeOffForm({ timeOff, onCancel, closeAfterSave }: FormProps) {
   })
 
   const startDate = form.getInputProps('start_date')
+  const endDate = form.getInputProps('end_date')
   return (
     <form onSubmit={onSubmit} noValidate>
       <Stack gap="md">
@@ -181,16 +184,23 @@ function TimeOffForm({ timeOff, onCancel, closeAfterSave }: FormProps) {
             {...startDate}
             onChange={(event) => {
               const value = event.currentTarget.value
-              const { start_date: before, end_date: end } = form.getValues()
+              const end = form.getValues().end_date
               startDate.onChange(value)
-              // The last day follows the first until it is set to a later day.
-              if (!end || end === before || end < value) form.setFieldValue('end_date', value)
+              if (linked.current || !end || end < value) form.setFieldValue('end_date', value)
             }}
           />
           <TextInput label="A partir de" type="time" step={300} {...form.getInputProps('start_time')} />
         </div>
         <div className={classes.formRow}>
-          <TextInput label="Último dia" type="date" {...form.getInputProps('end_date')} />
+          <TextInput
+            label="Último dia"
+            type="date"
+            {...endDate}
+            onChange={(event) => {
+              linked.current = false
+              endDate.onChange(event)
+            }}
+          />
           <TextInput label="Até" type="time" step={300} {...form.getInputProps('end_time')} />
         </div>
         <Text size="sm" c="dimmed">

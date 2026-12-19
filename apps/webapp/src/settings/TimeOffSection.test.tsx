@@ -115,6 +115,21 @@ describe('Ausências', () => {
     expect(last).toHaveValue(`${Y}-01-25`)
   })
 
+  it('keeps a picked last day after the first day passes through it', async () => {
+    const user = userEvent.setup()
+    renderApp('/configuracoes')
+    await user.click(await screen.findByRole('button', { name: 'Adicionar ausência' }))
+
+    const dialog = within(await screen.findByRole('dialog', { name: 'Nova ausência' }))
+    const first = dialog.getByLabelText('Primeiro dia')
+    const last = dialog.getByLabelText('Último dia')
+    fireEvent.change(first, { target: { value: `${Y}-01-15` } })
+    fireEvent.change(last, { target: { value: `${Y}-01-25` } })
+    fireEvent.change(first, { target: { value: `${Y}-01-25` } })
+    fireEvent.change(first, { target: { value: `${Y}-01-18` } })
+    expect(last).toHaveValue(`${Y}-01-25`)
+  })
+
   it('does not close a dialog opened while an earlier save was still running', async () => {
     let finishSave = () => {}
     const saved = new Promise<void>((resolve) => (finishSave = resolve))
