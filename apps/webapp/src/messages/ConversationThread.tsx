@@ -230,7 +230,7 @@ function ReplyComposer({ conversation, composerSlot }: { conversation: Conversat
   const sendSuggestion = useSendSuggestion()
   const sending = sendReply.isPending || sendSuggestion.isPending
   const draftAction = useDraftAction(conversation.active_suggestion)
-  const editAction = draftAction.forSuggestion(suggestionId)
+  const editAction = draftAction.forSuggestion(suggestionId, draft)
   const canSend = Boolean(conversation.phone && draft.trim() && !sending && !editAction.held)
   const suggestionSendError =
     sendSuggestion.isError &&
@@ -306,6 +306,7 @@ function ReplyComposer({ conversation, composerSlot }: { conversation: Conversat
           {alert}
         </p>
       )}
+      {editAction.stale && <p className={classes.muted}>O horário mudou. Revise o texto antes de enviar.</p>}
       <div className={classes.composerRow}>
         <Textarea
           ref={inputRef}

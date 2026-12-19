@@ -141,9 +141,7 @@ describe('actionSendBody', () => {
   })
 
   it('sends her edits', () => {
-    expect(actionSendBody(true, action(), false, { start: FRI, duration: 60 }).action).toMatchObject({
-      start: FRI,
-      duration: 60,
-    })
+    const { action: sent } = actionSendBody(true, action(), false, { start: FRI, duration: 60 })
+    expect(sent).toMatchObject({ start: FRI, duration: 60 })
   })
 })
