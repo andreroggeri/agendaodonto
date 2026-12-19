@@ -2,9 +2,11 @@ import itertools
 from datetime import date, time
 from typing import Any
 
+from django.db import DatabaseError, transaction
 from rest_framework import serializers
+from rest_framework.exceptions import NotFound
 
-from .models import TimeOff, Weekday, WorkingHours
+from .models import END_TIME_ERROR, TimeOff, Weekday, WorkingHours
 
 
 class WorkingHoursSerializer(serializers.ModelSerializer):
@@ -14,7 +16,7 @@ class WorkingHoursSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         if attrs["start_time"] >= attrs["end_time"]:
-            raise serializers.ValidationError({"end_time": "O horário de fim deve ser depois do início."})
+            raise serializers.ValidationError({"end_time": END_TIME_ERROR})
         return attrs
 
 
@@ -50,5 +52,18 @@ class TimeOffSerializer(serializers.ModelSerializer):
         start_time: time | None = current("start_time")
         end_time: time | None = current("end_time")
         if start_date == end_date and start_time and end_time and end_time <= start_time:
-            raise serializers.ValidationError({"end_time": "O horário de fim deve ser depois do início."})
+            raise serializers.ValidationError({"end_time": END_TIME_ERROR})
         return attrs
+
+    def update(self, instance: TimeOff, validated_data: dict[str, Any]) -> TimeOff:
+        # A plain save() would re-insert a row deleted since it was loaded; force an UPDATE instead.
+        for field, value in validated_data.items():
+            setattr(instance, field, value)
+        try:
+            with transaction.atomic():  # Savepoint, so a caller's transaction survives the miss.
+                instance.save(force_update=True)
+        except DatabaseError as error:
+            if "did not affect any rows" not in str(error):
+                raise
+            raise NotFound from error
+        return instance

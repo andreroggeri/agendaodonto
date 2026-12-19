@@ -141,6 +141,16 @@ def test_prompt_gives_rules_free_ranges_patients_and_appointments(model, suggest
     assert [appointment["id"] for appointment in patient["proximas_consultas"]] == [consulta.id]
 
 
+def test_free_ranges_round_inward_to_the_minute(model, suggestion, maria):
+    Appointment.objects.create(patient=maria, start=datetime(2027, 1, 4, 9, 0, 20, tzinfo=SP), duration=60)
+    Appointment.objects.create(patient=maria, start=datetime(2027, 1, 4, 10, 0, 50, tzinfo=SP), duration=60)
+    model.queue([reply()])
+    run(suggestion)
+    context = json.loads(model.call_args.kwargs["messages"][1]["content"])
+    # Free 08:00-09:00:20 shows as 08:00-09:00; 10:00:20-10:00:50 is under a minute and is dropped.
+    assert context["horarios_livres"][0] == "seg 04/01: 08:00-09:00, 11:01-12:00, 14:00-18:00"
+
+
 def test_valid_book_is_stored(model, suggestion, maria):
     book = action("book", patient_id=maria.id, start="2027-01-04T15:00")
     model.queue([reply(book)])
@@ -191,6 +201,7 @@ def test_regenerated_draft_breaking_style_keeps_the_first_unverified(model, sugg
     assert stored.status == SuggestedReply.Status.READY
     assert stored.draft_text == "Oi, Maria! Tenho segunda às 15h, pode ser?"
     assert (stored.action_proposed, stored.action_times_unverified) == ({**busy, "duration": 30}, True)
+    assert (stored.prompt_tokens, stored.completion_tokens) == (300, 60)
 
 
 def test_unknown_ids_drop_the_action_but_keep_the_draft(model, suggestion, maria, caplog):
@@ -199,6 +210,12 @@ def test_unknown_ids_drop_the_action_but_keep_the_draft(model, suggestion, maria
         stored = run(suggestion)
     assert (stored.status, stored.action_proposed, stored.action_outcome) == (SuggestedReply.Status.READY, None, "")
     assert "reason=unknown Patient ID" in caplog.text
+
+
+def test_out_of_range_time_drops_the_action_but_keeps_the_draft(model, suggestion, maria):
+    model.queue([reply(action("book", patient_id=maria.id, start="9999-12-31T23:59:00-03:00"))])
+    stored = run(suggestion)
+    assert (stored.status, stored.action_proposed, stored.action_outcome) == (SuggestedReply.Status.READY, None, "")
 
 
 def test_needs_dentist_has_no_action(model, suggestion, maria):

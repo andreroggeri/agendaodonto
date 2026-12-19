@@ -7,7 +7,7 @@ A Draft with `needs_dentist` has no action; the pipeline passes None for it.
 
 from collections.abc import Collection
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Any
 
@@ -187,14 +187,21 @@ def _known(value: object, allowed: Collection[int], what: str) -> int:
 
 
 def _time(value: object) -> datetime:
-    """An ISO 8601 time; one without an offset is São Paulo time, as the prompt gives it."""
+    """An ISO 8601 time to the minute; one without an offset is São Paulo time, as the prompt gives it."""
     if not isinstance(value, str):
         raise _Invalid("missing time")
     try:
         parsed = datetime.fromisoformat(value)
     except ValueError:
         raise _Invalid("bad time") from None
-    return parsed if parsed.tzinfo else parsed.replace(tzinfo=PRACTICE_TIMEZONE)
+    parsed = parsed if parsed.tzinfo else parsed.replace(tzinfo=PRACTICE_TIMEZONE)
+    try:  # check_slot adds the duration and converts zones: a slot at the edge of datetime's range overflows
+        # Drop seconds in practice time, so an offset with seconds can't make the checked and stored times differ.
+        parsed = parsed.astimezone(PRACTICE_TIMEZONE).replace(second=0, microsecond=0)
+        (parsed + timedelta(minutes=MAX_DURATION)).astimezone(PRACTICE_TIMEZONE)
+    except OverflowError:
+        raise _Invalid("time out of range") from None
+    return parsed
 
 
 def _iso(value: datetime) -> str:
