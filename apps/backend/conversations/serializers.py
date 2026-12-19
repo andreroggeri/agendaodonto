@@ -113,6 +113,10 @@ class SuggestedReplySerializer(serializers.ModelSerializer):
         fields = ["id", "status", "draft_text", "abstention_reason", "category", "confidence", "action"]
         read_only_fields = fields
 
+    def to_representation(self, instance: SuggestedReply) -> dict[str, Any]:
+        data = super().to_representation(instance)  # its send failed after the action ran: show what a retry resends
+        return {**data, "draft_text": instance.final_text} if action_ran(instance) and instance.final_text else data
+
     @extend_schema_field(SuggestedReplyActionSerializer(allow_null=True))
     def get_action(self, reply: SuggestedReply) -> dict[str, Any] | None:
         data = _action_data(reply)
