@@ -13,7 +13,8 @@ hosts:
   webapp: agendaodonto.com
   api: api.agendaodonto.com
 
-# Secret with keys django-secret-key, service-token, messaging-token, and optional ai-api-key.
+# Secret with keys django-secret-key, service-token, messaging-token, and optional ai-api-key,
+# card-photos-s3-access-key-id and card-photos-s3-secret-access-key.
 appSecret: agendaodonto-secrets
 
 database:
@@ -144,6 +145,23 @@ ai:
     externalAi:
       - cidr: 192.168.15.5/32
         port: 8080
+
+# Private store for Insurance card photos (S3 API). Blank endpoint keeps card capture off.
+# Keys card-photos-s3-access-key-id and card-photos-s3-secret-access-key come from appSecret.
+cardPhotos:
+  # The cluster's Garage S3 endpoint, e.g. "http://garage.garage.svc.cluster.local:3900".
+  endpoint: ""
+  bucket: agendaodonto-card-photos
+  region: garage
+  # Egress to Garage for web, worker and beat only. Rendered when endpoint is set
+  # and ai.networkPolicy.enabled is true.
+  networkPolicy:
+    # Namespace running Garage inside the cluster.
+    namespace: garage
+    # Garage S3 API port.
+    port: 3900
+    # Optional Garage hosts outside the cluster (TCP), e.g. [{cidr: 192.168.15.10/32, port: 3900}].
+    external: []
 
 # Applied to every pod.
 nodeSelector: {}
