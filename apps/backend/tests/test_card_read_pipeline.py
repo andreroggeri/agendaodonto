@@ -4,7 +4,6 @@ Outermost layers only: `responses` for messaging, moto for S3, an httpx mock tra
 RapidOCR runs for real on a made-up card image.
 """
 
-import io
 import json
 import logging
 from collections.abc import Callable
@@ -18,7 +17,6 @@ import pytest
 import responses
 from django.utils import timezone
 from moto import mock_aws
-from PIL import Image, ImageDraw, ImageFont
 
 from ai.tasks import AI_TASK_MAX_RETRIES
 from cards import tasks as card_tasks
@@ -28,6 +26,7 @@ from conversations import tasks as conversation_tasks
 from conversations.models import IMAGE_MESSAGE_TYPE, ChatMessage, Conversation, SuggestedReply
 from dental_plans.models import DentalPlan
 from patients.models import Patient
+from tests.test_card_reading import _synthetic_card
 
 pytestmark = pytest.mark.django_db
 
@@ -49,18 +48,7 @@ CARD_ANSWER = {
 }
 
 
-def _made_up_card() -> bytes:
-    img = Image.new("RGB", (640, 400), "white")
-    draw = ImageDraw.Draw(img)
-    font = ImageFont.load_default(size=36)
-    for y, text in ((40, "PLANO TESTE"), (140, "0123 4567 8901"), (240, "MARIA EXEMPLO")):
-        draw.text((30, y), text, fill="black", font=font)
-    buf = io.BytesIO()
-    img.save(buf, "PNG")
-    return buf.getvalue()
-
-
-CARD_PNG = _made_up_card()
+CARD_PNG = _synthetic_card()
 
 
 @pytest.fixture
@@ -192,6 +180,8 @@ def test_ingest_queues_only_live_incoming_images_in_unmuted_one_to_one_chats(
         ingest(_payload("HIST_IN"), _payload("LATE_TYPE"), _payload("LIVE_IN"))
     assert queued[2:] == [ids["HIST_IN"], ids["LATE_TYPE"]]
 
+    settings.AI_MODEL = settings.AI_MODEL_VISION = ""  # AI on for other features, but no vision model
+    ingest(_payload("NO_VISION"))
     settings.AI_BASE_URL = ""
     ingest(_payload("AI_OFF"))
     assert len(queued) == 4
@@ -278,6 +268,13 @@ def test_messaging_down_fails_without_photo_and_not_a_live_image_stops(ai, eager
     assert CardRead.objects.count() == 1
     assert calls == []
     assert _stored_keys(s3) == []
+
+
+def test_photo_store_down_retries_then_fails_without_photo(ai, messaging, eager_celery, s3):
+    s3.delete_bucket(Bucket=BUCKET)  # every get/put now fails with a botocore ClientError
+    assert _run(_image()) == CardRead.Status.FAILED
+    read = CardRead.objects.get()
+    assert (read.photo_key, read.error, len(ai[0])) == ("", "NoSuchBucket", 0)
 
 
 def test_task_skips_ineligible_messages(ai, eager_celery):
