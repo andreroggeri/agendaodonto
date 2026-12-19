@@ -25,6 +25,7 @@ spec:
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           env:
             {{- include "agendaodonto.backendEnv" . | nindent 12 }}
+            {{- include "agendaodonto.cardPhotosEnv" . | nindent 12 }}
           ports:
             - name: http
               containerPort: 8000
