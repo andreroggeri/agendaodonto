@@ -336,3 +336,15 @@ def test_read_matching_one_of_a_tie_is_left_for_review(ai, messaging, eager_cele
     assert _run(_image()) == CardRead.Status.PENDING
     read = CardRead.objects.get()
     assert (read.match_kind, read.auto_saved) == ("tie", False)
+
+
+def test_empty_card_number_and_birth_date_are_never_ja_cadastrado(ai, messaging, eager_celery):
+    _, reply = ai
+    reply({"card_number": "", "birth_date": ""})
+    plan = DentalPlan.objects.create(name="Plano Teste")
+    patient = Patient.objects.create(name="Maria Exemplo", phone=PHONE, sex="F", dental_plan=plan)
+
+    assert _run(_image()) == CardRead.Status.PENDING
+
+    read = CardRead.objects.get()
+    assert (read.patient, read.card_number, read.birth_date, read.auto_saved) == (patient, "", None, False)

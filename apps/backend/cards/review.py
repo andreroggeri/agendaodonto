@@ -66,9 +66,14 @@ def card_key(value: str) -> str:
 
 
 def matches_patient(read: CardRead, patient: Patient) -> bool:
-    """The Patient already has this read's Dental plan, card number and birth date."""
+    """The Patient already has this read's Dental plan, card number and birth date, none of them empty.
+
+    An empty read value never counts as a match, so its warning still reaches the Dentist.
+    """
     return (
         read.dental_plan_id is not None
+        and bool(card_key(read.card_number))
+        and read.birth_date is not None
         and patient.dental_plan_id == read.dental_plan_id
         and card_key(patient.card_number) == card_key(read.card_number)
         and patient.birth_date == read.birth_date
