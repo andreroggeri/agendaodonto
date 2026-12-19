@@ -1,12 +1,13 @@
 version: 2
 
 # How updates are grouped, per app:
-# - Minor and patch updates come in at most two PRs a week: one for
-#   dev tools, one for runtime dependencies.
-# - Major updates come one PR per package, because each can break things
-#   and needs its own review.
 # - Packages that must move together (Mantine, Prisma, Vitest, TanStack
-#   Router) always share one PR, majors included.
+#   Router) always share one PR of their own, for every update type.
+#   Prisma spans dev and runtime deps, so it can't ride in either group.
+# - All other minor and patch updates come in at most two PRs a week:
+#   one for dev tools, one for runtime dependencies.
+# - All other major updates come one PR per package, because each can
+#   break things and needs its own review.
 # Groups are matched in order: a package joins the first group it fits.
 #
 # cooldown: wait a few days after a release before proposing it, so a
