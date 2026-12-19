@@ -52,9 +52,7 @@ def execute_action(reply: SuggestedReply, final: dict[str, Any] | None) -> Appoi
                 cursor.execute("SELECT pg_advisory_xact_lock(%s)", [_SCHEDULING_LOCK])
         action, failed_offers = _check(final, proposed, locked.conversation)
         appointment = _apply(action, locked)
-        outcome = _Outcome.ACCEPTED
-        if action.to_json() != proposed:
-            outcome = _Outcome.EDITED
+        outcome = _Outcome.ACCEPTED if action.to_json() == proposed else _Outcome.EDITED
         if failed_offers:  # offers reserve nothing: sent anyway, but flagged
             locked.action_times_unverified = True
         _record(locked, action, outcome, appointment)
@@ -121,12 +119,7 @@ def _patient(action: SchedulingAction, reply: SuggestedReply) -> Patient:
     return Patient.objects.create(name=action.new_patient, phone=phone)
 
 
-def _record(
-    reply: SuggestedReply,
-    action: SchedulingAction | None,
-    outcome: SuggestedReply.ActionOutcome,
-    appointment: Appointment | None,
-) -> None:
+def _record(reply: SuggestedReply, action: SchedulingAction | None, outcome: _Outcome, appointment: Appointment | None):
     reply.action_final = action.to_json() if action else None
     reply.action_outcome = outcome
     reply.action_appointment = appointment
