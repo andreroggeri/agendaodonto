@@ -1,7 +1,7 @@
 import { Button, Select, Stack, TextInput } from '@mantine/core'
 import { Plus } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { ApiError } from '../api/fetcher'
+import { parseApiErrors } from '../api/form-errors'
 import { useApiDentalPlansCreate, useApiDentalPlansList } from '../api/generated/endpoints'
 import type { CardRead, CardReadPatient, CardValuesRequest, DentalPlan } from '../api/generated/model'
 import { useRefreshDentalPlans } from '../dental-plans/queries'
@@ -25,6 +25,8 @@ export type CardValues = { plan: string | null; number: string; birth: string }
 
 // A plan read as "outra" (or not on file) has no Dental plan until she picks or creates one.
 export const planUnknown = (read: CardRead) => !read.dental_plan || read.plan_name === 'outra'
+// A plan read as "outra" with its text: she can pick or create the Dental plan without Editar.
+const otherPlanText = (read: CardRead) => (read.plan_name === 'outra' ? read.plan_text_read.trim() : '')
 
 export const valuesOf = (read: CardRead): CardValues => ({
   plan: read.dental_plan && !planUnknown(read) ? String(read.dental_plan.id) : null,
@@ -96,7 +98,7 @@ type RowsProps = {
 
 // The plan, card number and birth date rows: the read values, or inputs while editing.
 export function CardValueRows({ read, values, onChange, editing, patient }: RowsProps) {
-  const plans = useApiDentalPlansList({ query: { enabled: editing || planUnknown(read) } }).data ?? []
+  const plans = useApiDentalPlansList({ query: { enabled: editing || !!otherPlanText(read) } }).data ?? []
   const set = (patch: Partial<CardValues>) => onChange({ ...values, ...patch })
   const planName = planNameOf(read, values.plan, plans)
   const changes = changesFor(patient, values, planName)
@@ -107,7 +109,7 @@ export function CardValueRows({ read, values, onChange, editing, patient }: Rows
         label="Convênio"
         shown={planName || read.plan_text_read || emptyText(read, 'plan')}
         input={
-          (editing || planUnknown(read)) && (
+          (editing || !!otherPlanText(read)) && (
             <PlanInput read={read} value={values.plan} plans={plans} onChange={(plan) => set({ plan })} />
           )
         }
@@ -178,8 +180,8 @@ function ValueRow({ label, shown, input, change: diff, hint }: RowProps) {
 
 function createError(error: unknown) {
   if (!error) return undefined
-  const name = error instanceof ApiError ? (error.data as { name?: string[] } | undefined)?.name?.[0] : undefined
-  return name ?? 'Não foi possível criar o convênio.'
+  const { fieldErrors, formError } = parseApiErrors(error, ['name'])
+  return fieldErrors.name ?? formError
 }
 
 type PlanInputProps = {
@@ -193,7 +195,7 @@ type PlanInputProps = {
 function PlanInput({ read, value, plans, onChange }: PlanInputProps) {
   const create = useApiDentalPlansCreate()
   const refresh = useRefreshDentalPlans()
-  const text = planUnknown(read) ? read.plan_text_read.trim() : ''
+  const text = otherPlanText(read)
   return (
     <Stack gap={4} className={classes.cardReadPicker}>
       <Select
@@ -206,7 +208,11 @@ function PlanInput({ read, value, plans, onChange }: PlanInputProps) {
         nothingFoundMessage="Nenhum convênio encontrado"
         allowDeselect={false}
         value={value}
-        onChange={(v) => v && onChange(v)}
+        onChange={(v) => {
+          if (!v) return
+          create.reset()
+          onChange(v)
+        }}
         error={createError(create.error)}
       />
       {text && value === null && (

@@ -462,6 +462,9 @@ it.each(LAYOUTS)('other plan: says when the Dental plan already exists (%s)', as
   await userEvent.click(within(card).getByRole('button', { name: 'Criar convênio SORRISO FICTÍCIO' }))
   expect(await within(card).findByText('Já existe um convênio com este nome.')).toBeInTheDocument()
   expect(within(card).getByRole('button', { name: 'Salvar' })).toBeDisabled()
+  await pickPlan(card, 'Sorriso Fictício')
+  expect(within(card).queryByText('Já existe um convênio com este nome.')).not.toBeInTheDocument()
+  expect(within(card).getByRole('button', { name: 'Salvar' })).toBeEnabled()
 })
 
 it.each(LAYOUTS)('an expired card shows "vencida" and still saves (%s)', async (kind) => {
@@ -477,6 +480,13 @@ it.each(LAYOUTS)('marks an unreadable field and asks for another photo (%s)', as
   const card = await screen.findByRole('region', { name: 'Carteirinha detectada' })
   expect(within(card).getByText('ilegível')).toBeInTheDocument()
   expect(within(card).getByText('peça outra foto')).toBeInTheDocument()
+})
+
+it.each(LAYOUTS)('an unreadable plan shows "ilegível", not the picker (%s)', async (kind) => {
+  serveThread({ ...PENDING, plan_name: '', dental_plan: null, plan_text_read: '', unreadable: ['plan'] }, kind)
+  const card = await screen.findByRole('region', { name: 'Carteirinha detectada' })
+  expect(within(card).getByText('ilegível')).toBeInTheDocument()
+  expect(within(card).queryByRole('textbox', { name: 'Convênio' })).not.toBeInTheDocument()
 })
 
 it.each(LAYOUTS)('highlights an empty card number (%s)', async (kind) => {
