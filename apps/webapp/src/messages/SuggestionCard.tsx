@@ -1,7 +1,7 @@
 import { Button, Group, Paper, Stack, Text, TextInput } from '@mantine/core'
 import { type FormEvent, useState } from 'react'
 import type { Conversation, SuggestedReplyAction } from '../api/generated/model'
-import { DraftAction } from './DraftAction'
+import { type ActionUnknown, DraftAction, DraftActionUnknown } from './DraftAction'
 import { useSuggestionActions } from './queries'
 import classes from './Messages.module.css'
 
@@ -10,6 +10,8 @@ type SuggestionCardProps = {
   sending: boolean
   // The Draft's scheduling action while it is on; null when off, absent or removed.
   action: SuggestedReplyAction | null
+  // Set while the Draft has an action but the AI scheduling flag is still loading or failed.
+  actionUnknown: ActionUnknown | null
   // The action can't run as it is (see `useDraftAction`): Enviar waits until it is removed.
   actionHeld: boolean
   onRemoveAction: () => void
@@ -52,6 +54,7 @@ export function SuggestionCard(p: SuggestionCardProps) {
         <SuggestionStatus
           conversation={conversation}
           action={p.action}
+          actionUnknown={p.actionUnknown}
           actionHeld={p.actionHeld}
           onRemoveAction={p.onRemoveAction}
           generating={generating}
@@ -93,7 +96,10 @@ export function SuggestionCard(p: SuggestionCardProps) {
 }
 
 function SuggestionStatus(
-  p: Pick<SuggestionCardProps, 'conversation' | 'action' | 'actionHeld' | 'onRemoveAction' | 'onSend' | 'onEdit'> & {
+  p: Pick<
+    SuggestionCardProps,
+    'conversation' | 'action' | 'actionUnknown' | 'actionHeld' | 'onRemoveAction' | 'onSend' | 'onEdit'
+  > & {
     generating: boolean
     busy: boolean
     showHint: boolean
@@ -120,6 +126,7 @@ function SuggestionStatus(
           Sugestão de resposta
         </Text>
         {p.action && <DraftAction action={p.action} busy={busy} onRemove={p.onRemoveAction} />}
+        {p.actionUnknown && <DraftActionUnknown {...p.actionUnknown} />}
         <Text size="sm" className={classes.suggestionText}>
           {draft}
         </Text>

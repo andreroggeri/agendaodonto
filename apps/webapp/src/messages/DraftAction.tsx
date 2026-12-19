@@ -24,9 +24,31 @@ export function DraftAction(p: { action: SuggestedReplyAction; busy: boolean; on
   )
 }
 
+// The Draft has an action but the AI scheduling flag isn't known yet, so Enviar waits.
+export type ActionUnknown = { failed: boolean; retry: () => void }
+
+export function DraftActionUnknown(p: ActionUnknown) {
+  if (!p.failed) {
+    return (
+      <Text component="output" size="sm" className={classes.muted}>
+        Carregando opções de agendamento…
+      </Text>
+    )
+  }
+  return (
+    <Group gap="xs">
+      <p className={classes.error}>Não foi possível carregar as opções de agendamento.</p>
+      <Button size="xs" variant="subtle" onClick={p.retry}>
+        Tentar de novo
+      </Button>
+    </Group>
+  )
+}
+
 // The active Draft's action as shown and as sent. Removing it is kept per Draft, so a new Draft shows its own.
 export function useDraftAction(active: SuggestedReply | null) {
-  const aiScheduling = useAiScheduling()
+  const flag = useAiScheduling()
+  const aiScheduling = flag.enabled
   const [removedFor, setRemovedFor] = useState<number>()
   const removed = active !== null && removedFor === active.id
   const action = aiScheduling && !removed ? (active?.action ?? null) : null
@@ -36,6 +58,7 @@ export function useDraftAction(active: SuggestedReply | null) {
   const body = actionSendBody(aiScheduling === true, active?.action, removed)
   return {
     action,
+    unknown: unknown ? ({ failed: flag.failed, retry: flag.retry } satisfies ActionUnknown) : null,
     held,
     body,
     remove: () => setRemovedFor(active?.id),
