@@ -11,8 +11,8 @@ import {
   actionLine,
   actionSendBody,
   editedAction,
-  isRetimed,
   isTimed,
+  isChanged,
   patientOptions,
   slotInputs,
   slotStart,
@@ -188,11 +188,11 @@ export function useDraftAction(active: SuggestedReply | null) {
     unknown: unknown ? ({ failed: flag.failed, retry: flag.retry } satisfies ActionUnknown) : null,
     held,
     body,
-    // From the composer: the action only when it edits the active Draft, held while retimed with its own text.
+    // From the composer: the action only when it edits the active Draft, held while changed with its own text.
     forSuggestion: (sendId: number | undefined, text: string) => {
       if (sendId === undefined || sendId !== id) return { held: false, stale: false, body: {} }
       const stale =
-        proposed !== null && action !== null && isRetimed(proposed, action) && text.trim() === active?.draft_text.trim()
+        proposed !== null && action !== null && isChanged(proposed, action) && text.trim() === active?.draft_text.trim()
       return { held: held || stale, stale, body }
     },
   }

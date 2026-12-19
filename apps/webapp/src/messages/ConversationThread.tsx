@@ -306,7 +306,7 @@ function ReplyComposer({ conversation, composerSlot }: { conversation: Conversat
           {alert}
         </p>
       )}
-      {editAction.stale && <p className={classes.muted}>O horário mudou. Revise o texto antes de enviar.</p>}
+      {editAction.stale && <p className={classes.muted}>A ação mudou. Revise o texto antes de enviar.</p>}
       <div className={classes.composerRow}>
         <Textarea
           ref={inputRef}
