@@ -195,3 +195,17 @@
   width: min(18rem, 100%);
   vertical-align: middle;
 }
+.cardReadNote {
+  margin-left: var(--ao-space-xs);
+  font-size: var(--mantine-font-size-xs);
+}
+.cardReadWarn {
+  padding: 0 var(--ao-space-xs);
+  border-radius: var(--ao-radius-sm);
+  background: var(--ao-status-pending-bg);
+  color: var(--ao-status-pending-fg);
+}
+.cardReadExpired {
+  background: var(--ao-status-pending-bg);
+  color: var(--ao-status-pending-fg);
+}

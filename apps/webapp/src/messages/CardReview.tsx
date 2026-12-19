@@ -1,21 +1,31 @@
-import { Button, Group, Modal, Paper, SegmentedControl, Stack, Text, UnstyledButton } from '@mantine/core'
-import { Check, IdCard, X } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { Badge, Button, Group, Modal, Paper, SegmentedControl, Stack, Text, UnstyledButton } from '@mantine/core'
+import { Check, IdCard, Pencil, X } from 'lucide-react'
+import { useState } from 'react'
 import { PatientPicker } from '../agenda/AppointmentFormModal'
 import { ApiError } from '../api/fetcher'
 import { getApiCardReadsPhotoUrl } from '../api/generated/endpoints'
-import { SexEnum, type CardRead, type CardReadSaveRequest, type CardReviewError } from '../api/generated/model'
+import {
+  SexEnum,
+  type CardRead,
+  type CardReadPatient,
+  type CardReadSaveRequest,
+  type CardReviewError,
+  type Patient,
+} from '../api/generated/model'
 import { iconSize } from '../tokens'
+import {
+  CardValueRows,
+  formatBirthDate,
+  planUnknown,
+  valueErrors,
+  valuesOf,
+  valuesToSave,
+  type CardValues,
+} from './CardValueRows'
 import { useCardReview } from './queries'
 import classes from './Messages.module.css'
 
 const API_URL = import.meta.env.VITE_API_URL ?? ''
-
-// "0012345678901234" → "0012 3456 7890 1234"
-const formatCardNumber = (n: string) => n.replace(/\s+/g, '').replace(/(.{4})(?=.)/g, '$1 ')
-
-// "2015-04-03" → "03/04/2015"
-const formatBirthDate = (iso: string) => iso.split('-').reverse().join('/')
 
 const NEW = 'new'
 const SEX_OPTIONS = [
@@ -45,20 +55,36 @@ function pinnedOptions(read: CardRead) {
   ]
 }
 
-// Mirrors the backend's _plan_refusal (apps/backend/cards/review.py): the plan can't be fixed from the card.
-const planUnknown = (read: CardRead) => !read.dental_plan || read.plan_name === 'outra'
-
-function blockedReason(read: CardRead, choice: Choice, sex: string) {
-  if (planUnknown(read)) return 'Convênio não cadastrado.'
+// Mirrors the backend's _plan_refusal (apps/backend/cards/review.py): no Dental plan until she picks one.
+function blockedReason(read: CardRead, choice: Choice, sex: string, values: CardValues) {
+  if (values.plan === null) return 'Convênio não cadastrado.'
   if (choice === null) return read.save_blocked_reason ?? 'Escolha o paciente.'
   if (choice === NEW && !sex) return 'Escolha o sexo.'
   // The server's reason covers the read as matched; any other pick is the dentist's call.
-  return choice === defaultChoice(read) ? read.save_blocked_reason : null
+  // For an unknown plan its reason was the plan, which she has picked by now.
+  return choice === defaultChoice(read) && !planUnknown(read) ? read.save_blocked_reason : null
 }
 
-function saveBody(choice: Choice, sex: string): CardReadSaveRequest | undefined {
-  if (choice === NEW) return { new_patient: { sex: sex as SexEnum } }
-  return choice === null ? undefined : { patient_id: choice }
+function saveBody(choice: Choice, sex: string, read: CardRead, values: CardValues): CardReadSaveRequest | undefined {
+  const edited = valuesToSave(read, values)
+  const who = choice === NEW ? { new_patient: { sex: sex as SexEnum } } : choice === null ? {} : { patient_id: choice }
+  const body = edited ? { ...who, values: edited } : who
+  return Object.keys(body).length ? body : undefined
+}
+
+// A Patient picked from the search, in the payload's shape, so the card can compare their values.
+const fromSearch = (p: Patient): CardReadPatient => ({
+  id: p.id,
+  name: p.name,
+  birth_date: p.birth_date ?? null,
+  dental_plan: p.dental_plan == null ? null : { id: p.dental_plan, name: p.dental_plan_name ?? '' },
+  card_number: p.card_number ?? '',
+})
+
+// The Patient Salvar writes to, with their current values; null for a new Patient or no pick yet.
+function chosenPatient(read: CardRead, choice: Choice, searched: CardReadPatient | null) {
+  if (typeof choice !== 'number') return null
+  return [read.patient, ...read.candidates, searched].find((p) => p?.id === choice) ?? null
 }
 
 function errorMessage(error: unknown) {
@@ -68,40 +94,54 @@ function errorMessage(error: unknown) {
 
 // The review card for an Insurance card photo. Pending shows the read; saved or ignored collapse to one line.
 export function CardReview({ read, conversationId }: { read: CardRead; conversationId: number }) {
+  if (read.status === 'pending') return <PendingCard read={read} conversationId={conversationId} />
+  return (
+    <Group gap={4} wrap="nowrap">
+      <IdCard size={iconSize.sm} aria-hidden />
+      <span className={classes.muted}>{doneNote(read)}</span>
+    </Group>
+  )
+}
+
+function doneNote(read: CardRead) {
+  if (read.status === 'ignored') return 'Carteirinha ignorada'
+  const name = read.patient?.name ?? 'paciente'
+  // Auto-saved: the Patient already had these values, so there was nothing to review.
+  return read.auto_saved ? `Carteirinha já cadastrada em ${name}` : `Carteirinha salva em ${name}`
+}
+
+function PendingCard({ read, conversationId }: { read: CardRead; conversationId: number }) {
   const { save, ignore } = useCardReview(conversationId)
   const [choice, setChoice] = useState<Choice>(() => defaultChoice(read))
+  const [searched, setSearched] = useState<CardReadPatient | null>(null)
   const [sex, setSex] = useState<string>(read.sex_guess)
-  if (read.status === 'saved' || read.status === 'ignored') {
-    return (
-      <Group gap={4} wrap="nowrap">
-        <IdCard size={iconSize.sm} aria-hidden />
-        <span className={classes.muted}>
-          {read.status === 'saved'
-            ? `Carteirinha salva em ${read.patient?.name ?? 'paciente'}`
-            : 'Carteirinha ignorada'}
-        </span>
-      </Group>
-    )
-  }
+  const [editing, setEditing] = useState(false)
+  const [values, setValues] = useState<CardValues>(() => valuesOf(read))
 
   const busy = save.isPending || ignore.isPending
   const error = save.error ?? ignore.error
-  const blocked = blockedReason(read, choice, sex)
-  const fields = readFields(read, <CardPatientPicker read={read} choice={choice} onChange={setChoice} />)
+  const blocked = blockedReason(read, choice, sex, values)
+  const invalid = Object.keys(valueErrors(values)).length > 0
   return (
     <Paper component="section" aria-label="Carteirinha detectada" withBorder radius="lg" className={classes.cardRead}>
       <Stack gap="xs">
-        <Text size="sm" fw={500}>
-          Carteirinha detectada
-        </Text>
+        <CardTitle expired={read.expired} onEdit={editing ? null : () => setEditing(true)} />
         <div className={classes.cardReadBody}>
           <CardPhoto read={read} />
           <dl className={classes.cardReadFields}>
-            {fields.map(([label, value]) => (
-              <div key={label}>
-                <dt className={classes.muted}>{label}:</dt> <dd className="ao-num">{value}</dd>
-              </div>
-            ))}
+            <div>
+              <dt className={classes.muted}>Paciente:</dt>{' '}
+              <dd>
+                <CardPatientPicker read={read} choice={choice} onChange={setChoice} onSearched={setSearched} />
+              </dd>
+            </div>
+            <CardValueRows
+              read={read}
+              values={values}
+              onChange={setValues}
+              editing={editing}
+              patient={chosenPatient(read, choice, searched)}
+            />
           </dl>
         </div>
         {choice === NEW && <SexToggle id={`card-read-${read.id}-sex`} value={sex} onChange={setSex} />}
@@ -111,11 +151,11 @@ export function CardReview({ read, conversationId }: { read: CardRead; conversat
             size="xs"
             variant="light"
             leftSection={<Check size={iconSize.sm} aria-hidden />}
-            disabled={busy || Boolean(blocked)}
+            disabled={busy || invalid || Boolean(blocked)}
             loading={save.isPending}
             onClick={() => {
               ignore.reset()
-              save.mutate({ id: read.id, data: saveBody(choice, sex) })
+              save.mutate({ id: read.id, data: saveBody(choice, sex, read, values) })
             }}
           >
             Salvar
@@ -144,16 +184,41 @@ export function CardReview({ read, conversationId }: { read: CardRead; conversat
   )
 }
 
-function readFields(read: CardRead, patient: ReactNode): [string, ReactNode][] {
-  return [
-    ['Paciente', patient],
-    ['Convênio', read.dental_plan?.name || read.plan_text_read || '—'],
-    ['Nº', read.card_number ? formatCardNumber(read.card_number) : '—'],
-    ['Nascimento', read.birth_date ? formatBirthDate(read.birth_date) : '—'],
-  ]
+// The title, the "vencida" badge for an expired card, and Editar until she starts editing.
+function CardTitle({ expired, onEdit }: { expired: boolean; onEdit: (() => void) | null }) {
+  return (
+    <Group gap="xs">
+      <Text size="sm" fw={500}>
+        Carteirinha detectada
+      </Text>
+      {expired && (
+        <Badge size="sm" variant="light" className={classes.cardReadExpired}>
+          vencida
+        </Badge>
+      )}
+      {onEdit && (
+        <Button
+          size="xs"
+          variant="subtle"
+          ml="auto"
+          leftSection={<Pencil size={iconSize.sm} aria-hidden />}
+          onClick={onEdit}
+        >
+          Editar
+        </Button>
+      )}
+    </Group>
+  )
 }
 
-function CardPatientPicker(p: { read: CardRead; choice: Choice; onChange: (choice: Choice) => void }) {
+type PickerProps = {
+  read: CardRead
+  choice: Choice
+  onChange: (choice: Choice) => void
+  onSearched: (patient: CardReadPatient) => void
+}
+
+function CardPatientPicker(p: PickerProps) {
   return (
     <PatientPicker
       lazy
@@ -164,7 +229,10 @@ function CardPatientPicker(p: { read: CardRead; choice: Choice; onChange: (choic
       initial={null}
       pinned={pinnedOptions(p.read)}
       value={p.choice === null ? null : String(p.choice)}
-      onChange={(v) => p.onChange(v === null || v === NEW ? v : Number(v))}
+      onChange={(v, found) => {
+        if (found) p.onSearched(fromSearch(found))
+        p.onChange(v === null || v === NEW ? v : Number(v))
+      }}
       allowDeselect={false}
       className={classes.cardReadPicker}
     />
