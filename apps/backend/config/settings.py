@@ -165,6 +165,8 @@ SPECTACULAR_SETTINGS = {
         "ConversationFilterEnum": "conversations.filters.InboxFilter",
         "ReplyErrorCodeEnum": "conversations.serializers.REPLY_ERROR_CODES",
         "SuggestedReplyStatusEnum": "conversations.models.SuggestedReply.Status",
+        "SchedulingActionTypeEnum": "conversations.serializers.ACTION_TYPES",
+        "SuggestedReplyActionOutcomeEnum": "conversations.models.SuggestedReply.ActionOutcome",
     },
 }
 

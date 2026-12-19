@@ -4,10 +4,13 @@
  * Agenda Odonto API
  * OpenAPI spec version: 1.0.0
  */
+import type { ConversationAppointment } from './conversationAppointment';
 import type { ReplyErrorCodeEnum } from './replyErrorCodeEnum';
 
 export interface ReplyError {
   code: ReplyErrorCodeEnum;
   /** Message to show the Dentist. */
   detail: string;
+  /** Set when the send failed after the action booked, moved or cancelled it. */
+  appointment?: ConversationAppointment;
 }

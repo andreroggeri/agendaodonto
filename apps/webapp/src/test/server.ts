@@ -9,7 +9,9 @@ import type { ConversationSummary, Me, WhatsAppStatus } from '../api/generated/m
 // The defaults: the app shell asks for the WhatsApp status, awaiting-reply summary, and signed-in
 // user on every screen. Connected means no banner; WhatsApp and banner tests override it.
 export const server = setupServer(
-  http.get('/api/me/', () => HttpResponse.json<Me>({ email: 'dentist@example.com', name: '' })),
+  http.get('/api/me/', () =>
+    HttpResponse.json<Me>({ email: 'dentist@example.com', name: '', ai_scheduling_enabled: false }),
+  ),
   http.get('/api/whatsapp/status/', () =>
     HttpResponse.json<WhatsAppStatus>({ state: 'connected', phone: '5511912345678' }),
   ),

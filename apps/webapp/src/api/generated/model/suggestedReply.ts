@@ -4,6 +4,7 @@
  * Agenda Odonto API
  * OpenAPI spec version: 1.0.0
  */
+import type { SuggestedReplyAction } from './suggestedReplyAction';
 import type { SuggestedReplyStatusEnum } from './suggestedReplyStatusEnum';
 
 export interface SuggestedReply {
@@ -14,4 +15,6 @@ export interface SuggestedReply {
   readonly category: string;
   /** @nullable */
   readonly confidence: number | null;
+  /** Only while AI scheduling is on. */
+  readonly action: SuggestedReplyAction | null;
 }

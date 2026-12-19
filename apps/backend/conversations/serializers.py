@@ -1,9 +1,14 @@
+from typing import Any
+
+from django.conf import settings
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from appointments.models import Appointment
+from appointments.models import MAX_DURATION, MIN_DURATION, Appointment
 from patients.models import Patient
 
 from .models import ChatMessage, ClinicSettings, SuggestedReply
+from .scheduling_action import ActionType
 
 # Named in settings.ENUM_NAME_OVERRIDES, so the schema gets a clear enum name.
 REPLY_ERROR_CODES = [
@@ -13,7 +18,9 @@ REPLY_ERROR_CODES = [
     "messaging_timeout",
     "messaging_error",
     "stale_suggestion",
+    "action_failed",
 ]
+ACTION_TYPES = [t.value for t in ActionType]  # named in settings.ENUM_NAME_OVERRIDES too
 
 
 class ConversationAppointmentSerializer(serializers.Serializer):
@@ -40,11 +47,72 @@ class ConversationLastMessageSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class SchedulingActionSerializer(serializers.Serializer):
+    """A Draft's scheduling action (#472). Times are ISO 8601; the Dentist may edit them before sending."""
+
+    type = serializers.ChoiceField(choices=ACTION_TYPES)
+    duration = serializers.IntegerField(
+        allow_null=True, min_value=MIN_DURATION, max_value=MAX_DURATION, help_text="Minutes."
+    )
+    patient_id = serializers.IntegerField(allow_null=True)
+    new_patient = serializers.CharField(allow_null=True, allow_blank=True)
+    appointment_id = serializers.IntegerField(allow_null=True)
+    start = serializers.DateTimeField(allow_null=True)
+    offered_times = serializers.ListField(child=serializers.DateTimeField())
+
+    def to_internal_value(self, data: Any) -> dict[str, Any]:
+        """The shape `execute_action` takes: times back to ISO strings."""
+        values = super().to_internal_value(data)
+        start = values.get("start")
+        return {
+            **{key: values.get(key) for key in ("type", "duration", "patient_id", "new_patient", "appointment_id")},
+            "start": start.isoformat() if start else None,
+            "offered_times": [time.isoformat() for time in values["offered_times"]],
+        }
+
+
+class SuggestedReplyActionSerializer(SchedulingActionSerializer):
+    needs_patient = serializers.BooleanField(help_text="A book with no Patient picked: pick one before sending.")
+    blocked_reason = serializers.CharField(help_text="Why the time can't be booked. Empty when it is free.")
+    times_unverified = serializers.BooleanField(help_text="Some offered times failed the slot check.")
+    outcome = serializers.ChoiceField(choices=SuggestedReply.ActionOutcome.choices, allow_blank=True)
+    appointment = ConversationAppointmentSerializer(
+        allow_null=True, help_text="For move and cancel: the Appointment as it is now."
+    )
+
+
+def _action_data(reply: SuggestedReply) -> dict[str, Any] | None:
+    proposed = reply.action_proposed
+    if not settings.AI_SCHEDULING_ENABLED or not isinstance(proposed, dict):
+        return None
+    appointment_id = proposed.get("appointment_id")
+    target = getattr(reply, "action_target", None)
+    if appointment_id is not None and target is None:
+        target = Appointment.objects.filter(pk=appointment_id).first()
+    return {
+        **proposed,
+        "needs_patient": proposed["type"] == ActionType.BOOK
+        and not proposed["patient_id"]
+        and not proposed["new_patient"],
+        "blocked_reason": reply.action_blocked_reason,
+        "times_unverified": reply.action_times_unverified,
+        "outcome": reply.action_outcome,
+        "appointment": target,
+    }
+
+
 class SuggestedReplySerializer(serializers.ModelSerializer):
+    action = serializers.SerializerMethodField(help_text="Only while AI scheduling is on.")
+
     class Meta:
         model = SuggestedReply
-        fields = ["id", "status", "draft_text", "abstention_reason", "category", "confidence"]
+        fields = ["id", "status", "draft_text", "abstention_reason", "category", "confidence", "action"]
         read_only_fields = fields
+
+    @extend_schema_field(SuggestedReplyActionSerializer(allow_null=True))
+    def get_action(self, reply: SuggestedReply) -> dict[str, Any] | None:
+        data = _action_data(reply)
+        return None if data is None else SuggestedReplyActionSerializer(data).data
 
 
 class ConversationSerializer(serializers.Serializer):
@@ -86,7 +154,14 @@ class ChatMessageSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
-class SendMessageSerializer(serializers.Serializer):
+_FINAL_ACTION_HELP = "The Draft's action as sent: edited values, or null to drop it. Omitted: the action is not run."
+
+
+class SendSuggestionSerializer(serializers.Serializer):
+    action = SchedulingActionSerializer(required=False, allow_null=True, help_text=_FINAL_ACTION_HELP)
+
+
+class SendMessageSerializer(SendSuggestionSerializer):
     text = serializers.CharField(allow_blank=False, trim_whitespace=True)
     suggestion_id = serializers.IntegerField(min_value=1, required=False)
 
@@ -103,6 +178,9 @@ class GenerateSuggestionSerializer(serializers.Serializer):
 class ReplyErrorSerializer(serializers.Serializer):
     code = serializers.ChoiceField(choices=REPLY_ERROR_CODES)
     detail = serializers.CharField(help_text="Message to show the Dentist.")
+    appointment = ConversationAppointmentSerializer(
+        required=False, help_text="Set when the send failed after the action booked, moved or cancelled it."
+    )
 
 
 class ClinicSettingsSerializer(serializers.ModelSerializer):

@@ -80,7 +80,13 @@ describe('AppShell', () => {
 
   it("shows the signed-in User's name in the header", async () => {
     server.use(
-      http.get('/api/me/', () => HttpResponse.json<Me>({ email: 'andre@example.com', name: 'Andre Roggeri Campos' })),
+      http.get('/api/me/', () =>
+        HttpResponse.json<Me>({
+          email: 'andre@example.com',
+          name: 'Andre Roggeri Campos',
+          ai_scheduling_enabled: false,
+        }),
+      ),
     )
     mockScreen('laptop')
     renderApp()
@@ -89,7 +95,11 @@ describe('AppShell', () => {
   })
 
   it('shows the email when the name is unknown', async () => {
-    server.use(http.get('/api/me/', () => HttpResponse.json<Me>({ email: 'andre@example.com', name: '' })))
+    server.use(
+      http.get('/api/me/', () =>
+        HttpResponse.json<Me>({ email: 'andre@example.com', name: '', ai_scheduling_enabled: false }),
+      ),
+    )
     mockScreen('laptop')
     renderApp()
     expect(await screen.findByText('andre@example.com')).toBeInTheDocument()

@@ -317,6 +317,7 @@ const suggestion = (status: Suggestion['status']): Suggestion => ({
   abstention_reason: status === 'needs_dentist' ? ABSTENTION : '',
   category: 'appointment',
   confidence: 0.8,
+  action: null,
 })
 
 function serveSuggestion(active: Suggestion | null) {
