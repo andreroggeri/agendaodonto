@@ -10,6 +10,7 @@ import {
 import type { ClinicSettings, PatchedClinicSettingsRequest } from '../api/generated/model'
 import { useApiSubmit } from '../api/use-api-submit'
 import { FormError } from '../components/FormError'
+import { TimeOffSection } from './TimeOffSection'
 import { WorkingHoursSection } from './WorkingHoursSection'
 
 export function ClinicSettingsScreen() {
@@ -39,6 +40,7 @@ export function ClinicSettingsScreen() {
       </Paper>
 
       <WorkingHoursSection />
+      <TimeOffSection />
     </Box>
   )
 }

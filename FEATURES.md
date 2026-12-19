@@ -59,7 +59,7 @@ One line per item: name, what it does, link. Move items between sections as thei
 - **Style corpus & Clinic FAQ settings**: pgvector style-example indexing, live Dentist-reply capture, `bootstrap_style_corpus` command, and editable Clinic FAQ / reply style settings. ([#410](https://github.com/andreroggeri/agendaodonto/issues/410))
 - **AI suggested replies**: draft WhatsApp replies in the Dentist's style, with automatic and on-demand generation, deterministic style checks, and send, edit, and dismiss outcomes tracked by the inbox API. ([#206](https://github.com/andreroggeri/agendaodonto/issues/206), [#411](https://github.com/andreroggeri/agendaodonto/issues/411))
 - **Suggested replies in `Mensagens`**: review, edit, send, regenerate or dismiss drafts and edit the Clinic FAQ and reply style in Settings. ([#412](https://github.com/andreroggeri/agendaodonto/issues/412))
-- **Clinic availability settings**: working hours per weekday, time off (ausências) and free-text scheduling rules; backend API and the working hours and scheduling rules sections in `Configurações` done; time off section and greyed Agenda times next. ([#470](https://github.com/andreroggeri/agendaodonto/issues/470))
+- **Clinic availability settings**: working hours per weekday, time off (ausências) and free-text scheduling rules; backend API and the working hours, scheduling rules and time off sections in `Configurações` done; greyed Agenda times next. ([#470](https://github.com/andreroggeri/agendaodonto/issues/470))
 
 ## Planned
 
