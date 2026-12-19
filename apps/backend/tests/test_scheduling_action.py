@@ -41,6 +41,7 @@ def consulta(maria):
 
 def raw(kind: str, **fields):
     empty = {"patient_id": None, "new_patient": None, "appointment_id": None, "start": None, "offered_times": []}
+    empty["duration"] = None
     return {"type": kind, **empty, **fields}
 
 
@@ -64,6 +65,15 @@ class TestParse:
         result = check(raw("book", new_patient=" João Pereira ", start="2027-01-04T18:00Z"))
 
         assert result.action == SchedulingAction(ActionType.BOOK, new_patient="João Pereira", start=at(15))
+        assert not result.action.needs_patient
+
+    def test_book_without_a_patient_is_kept_for_the_dentist_to_pick(self, maria):
+        result = check(raw("book", new_patient="  ", start="2027-01-04T15:00"), patients=[maria.pk])
+
+        assert result.action == SchedulingAction(ActionType.BOOK, start=at(15))
+        assert result.action.needs_patient
+        assert result.action.to_json()["patient_id"] is None
+        assert result.action.to_json()["new_patient"] is None
 
     @pytest.mark.parametrize(
         "value",
@@ -73,7 +83,6 @@ class TestParse:
             raw("book", patient_id=999, start="2027-01-04T15:00"),
             raw("book", patient_id="1", start="2027-01-04T15:00"),
             raw("book", patient_id=True, start="2027-01-04T15:00"),
-            raw("book", start="2027-01-04T15:00"),
             raw("book", new_patient="João", start="amanhã às 15h"),
             raw("book", new_patient="João"),
             raw("cancel", appointment_id=999),
@@ -97,7 +106,7 @@ class TestParse:
     def test_cancel(self, consulta):
         result = check(raw("cancel", appointment_id=consulta.pk), appointments=[consulta.pk])
 
-        assert result.action == SchedulingAction(ActionType.CANCEL, appointment_id=consulta.pk)
+        assert result.action == SchedulingAction(ActionType.CANCEL, 60, appointment_id=consulta.pk)
         assert not result.blocked
 
 
@@ -113,6 +122,28 @@ class TestSlotCheck:
         assert check(raw("book", new_patient="João", start="2027-01-04T11:31")).blocked_reason == (
             "Fora do horário de atendimento."
         )
+
+    @pytest.mark.parametrize(("duration", "used"), [(60, 60), (4, 30), (481, 30), ("60", 30), (True, 30)])
+    def test_book_takes_a_sane_duration(self, duration, used):
+        result = check(raw("book", new_patient="João", start="2027-01-04T11:30", duration=duration))
+
+        assert result.action is not None
+        assert result.action.duration == used
+        assert result.blocked == (used == 60)
+
+    def test_move_takes_an_edited_duration(self, consulta):
+        value = raw("move", appointment_id=consulta.pk, start="2027-01-04T11:30", duration=30)
+
+        result = check(value, appointments=[consulta.pk])
+
+        assert result.action is not None
+        assert result.action.duration == 30
+        assert not result.blocked
+
+    def test_offered_times_use_the_duration(self):
+        result = check(raw("offer_times", offered_times=["2027-01-04T11:00"], duration=90))
+
+        assert result.failed_offered_times == (at(11),)
 
     def test_book_on_time_off(self):
         TimeOff.objects.create(start_date=MONDAY, end_date=MONDAY, label="Congresso")
@@ -131,7 +162,8 @@ class TestSlotCheck:
         ok = check(raw("move", appointment_id=consulta.pk, start="2027-01-04T09:30"), appointments=ids)
         too_long = check(raw("move", appointment_id=consulta.pk, start="2027-01-04T11:30"), appointments=ids)
 
-        assert ok.action == SchedulingAction(ActionType.MOVE, appointment_id=consulta.pk, start=at(9, 30))
+        assert ok.action == SchedulingAction(ActionType.MOVE, 60, appointment_id=consulta.pk, start=at(9, 30))
+        assert ok.action.to_json()["duration"] == 60
         assert not ok.blocked
         assert too_long.blocked_reason == "Fora do horário de atendimento."
 

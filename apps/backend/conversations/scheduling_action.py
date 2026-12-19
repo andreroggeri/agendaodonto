@@ -13,7 +13,7 @@ from typing import Any
 
 from django.utils import timezone
 
-from appointments.models import DEFAULT_DURATION, Appointment
+from appointments.models import DEFAULT_DURATION, MAX_DURATION, MIN_DURATION, Appointment
 from availability.checks import Blocker, SlotCheck, check_slot
 from reminders.messages import PRACTICE_TIMEZONE
 
@@ -42,8 +42,9 @@ SCHEDULING_SCHEMA: dict[str, Any] = {
                 "appointment_id": _NULLABLE_INT,
                 "start": {**_NULLABLE_STR, "description": "ISO 8601, horário de São Paulo"},
                 "offered_times": {"type": "array", "items": {"type": "string"}},
+                "duration": {**_NULLABLE_INT, "description": "minutos; null usa a duração padrão"},
             },
-            "required": ["type", "patient_id", "new_patient", "appointment_id", "start", "offered_times"],
+            "required": ["type", "patient_id", "new_patient", "appointment_id", "start", "offered_times", "duration"],
             "additionalProperties": False,
         },
     ]
@@ -52,14 +53,24 @@ SCHEDULING_SCHEMA: dict[str, Any] = {
 
 @dataclass(frozen=True)
 class SchedulingAction:
-    """A well-formed action. `patient_id` or `new_patient` only for `book`; `appointment_id` for move/cancel."""
+    """A well-formed action. `patient_id` or `new_patient` only for `book`; `appointment_id` for move/cancel.
+
+    A `book` with neither is kept: several Patients share the phone and the thread doesn't say which, so the
+    Dentist must pick one before booking (`needs_patient`). `duration` is in minutes: the model's value if
+    sane, else the default (book, offer_times) or the Appointment's own (move, cancel).
+    """
 
     type: ActionType
+    duration: int = DEFAULT_DURATION
     patient_id: int | None = None
     new_patient: str = ""
     appointment_id: int | None = None
     start: datetime | None = None
     offered_times: tuple[datetime, ...] = ()
+
+    @property
+    def needs_patient(self) -> bool:
+        return self.type == ActionType.BOOK and self.patient_id is None and not self.new_patient
 
     def to_json(self) -> dict[str, Any]:
         return {
@@ -69,6 +80,7 @@ class SchedulingAction:
             "appointment_id": self.appointment_id,
             "start": _iso(self.start) if self.start else None,
             "offered_times": [_iso(t) for t in self.offered_times],
+            "duration": self.duration,
         }
 
 
@@ -103,13 +115,12 @@ def check_action(raw: object, *, patient_ids: Collection[int], appointment_ids: 
     except _Invalid as error:
         return ActionCheck(invalid_reason=str(error))
     if action.type == ActionType.OFFER_TIMES:
-        failed = tuple(t for t in action.offered_times if not check_slot(t, DEFAULT_DURATION).ok)
+        failed = tuple(t for t in action.offered_times if not check_slot(t, action.duration).ok)
         return ActionCheck(action, failed_offered_times=failed)
     if action.start is None:  # cancel
         return ActionCheck(action)
     moved = Appointment.objects.get(pk=action.appointment_id) if action.type == ActionType.MOVE else None
-    duration = moved.duration if moved else DEFAULT_DURATION
-    return ActionCheck(action, blocked_reason=blocked_reason(check_slot(action.start, duration, moved)))
+    return ActionCheck(action, blocked_reason=blocked_reason(check_slot(action.start, action.duration, moved)))
 
 
 def blocked_reason(check: SlotCheck) -> str:
@@ -142,20 +153,28 @@ def _parse(raw: object, *, patient_ids: Collection[int], appointment_ids: Collec
         times = raw.get("offered_times")
         if not isinstance(times, list) or not times:
             raise _Invalid("no offered times")
-        return SchedulingAction(kind, offered_times=tuple(_time(t) for t in times))
+        duration = _duration(raw, DEFAULT_DURATION)
+        return SchedulingAction(kind, duration, offered_times=tuple(_time(t) for t in times))
     if kind == ActionType.BOOK:
-        patient_id, new_patient = raw.get("patient_id"), raw.get("new_patient")
-        if patient_id is not None:
-            known = _known(patient_id, patient_ids, "Patient")
-            return SchedulingAction(kind, patient_id=known, start=_time(raw.get("start")))
-        if not isinstance(new_patient, str) or not new_patient.strip():
-            raise _Invalid("no Patient")
-        return SchedulingAction(kind, new_patient=new_patient.strip(), start=_time(raw.get("start")))
+        start, duration = _time(raw.get("start")), _duration(raw, DEFAULT_DURATION)
+        if (patient_id := raw.get("patient_id")) is not None:
+            return SchedulingAction(kind, duration, patient_id=_known(patient_id, patient_ids, "Patient"), start=start)
+        new_patient = raw.get("new_patient")
+        new_patient = new_patient.strip() if isinstance(new_patient, str) else ""
+        return SchedulingAction(kind, duration, new_patient=new_patient, start=start)
     appointment_id = _known(raw.get("appointment_id"), appointment_ids, "Appointment")
-    if not Appointment.objects.filter(pk=appointment_id).exclude(status=Appointment.Status.CANCELLED).exists():
+    appointment = Appointment.objects.exclude(status=Appointment.Status.CANCELLED).filter(pk=appointment_id).first()
+    if appointment is None:
         raise _Invalid("Appointment gone or cancelled")
     start = _time(raw.get("start")) if kind == ActionType.MOVE else None
-    return SchedulingAction(kind, appointment_id=appointment_id, start=start)
+    return SchedulingAction(kind, _duration(raw, appointment.duration), appointment_id=appointment_id, start=start)
+
+
+def _duration(raw: dict[Any, Any], fallback: int) -> int:
+    value = raw.get("duration")
+    if isinstance(value, int) and not isinstance(value, bool) and MIN_DURATION <= value <= MAX_DURATION:
+        return value
+    return fallback
 
 
 def _known(value: object, allowed: Collection[int], what: str) -> int:
