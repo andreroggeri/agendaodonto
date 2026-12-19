@@ -379,6 +379,24 @@ describe('Draft scheduling action', () => {
     expect(screen.getByText(notice)).toBeInTheDocument()
   })
 
+  it('starts the delivery over when a failure carries a different Appointment', async () => {
+    const other = { ...appointment, id: 4, start: '2027-01-15T10:00:00-03:00' }
+    let tries = 0
+    serveDraft(book, true, [], () => ({
+      response:
+        ++tries === 1
+          ? HttpResponse.json(unavailable, { status: 503 })
+          : HttpResponse.json({ code: 'no_whatsapp', detail: 'Sem WhatsApp.', appointment: other }, { status: 422 }),
+    }))
+    const card = await findCard()
+    await userEvent.click(await card.findByRole('button', { name: 'Enviar sugestão' }))
+    expect(await screen.findByText(`Consulta agendada para qui 14/01, 15:00.${UNCONFIRMED}`)).toBeInTheDocument()
+    await userEvent.click(card.getByRole('button', { name: 'Enviar sugestão' }))
+    expect(
+      await screen.findByText('Consulta agendada para sex 15/01, 10:00. A mensagem não foi enviada.'),
+    ).toBeInTheDocument()
+  })
+
   it('drops the not-sent sentence but keeps the booking after a later timeout', async () => {
     let tries = 0
     serveDraft(book, true, [], () => ({

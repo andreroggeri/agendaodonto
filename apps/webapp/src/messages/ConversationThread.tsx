@@ -305,8 +305,10 @@ function ReplyComposer({ conversation, composerSlot }: { conversation: Conversat
   function sendFailed(error: unknown, type: SuggestedReplyAction['type'] | undefined) {
     const failed = deliveryOf(error)
     if (failed === 'maybe') setMaybeSent(replyErrorMessage(error))
-    setDelivery((prev) => lessSure(prev, failed))
     const { appointment } = sendFailure(error)
+    // A different Appointment starts its own notice; a retry of the same one can only get less sure.
+    const fresh = appointment ? appointment.id !== ran?.appointment.id : false
+    setDelivery((prev) => (fresh ? failed : lessSure(prev, failed)))
     // Kept through later failed retries: only a successful send clears it.
     if (appointment) setRan({ type, appointment })
   }
