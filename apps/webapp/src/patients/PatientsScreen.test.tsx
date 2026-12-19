@@ -8,6 +8,7 @@ import { server } from '../test/server'
 import { PAGE_SIZE } from './PatientsScreen'
 
 const PHONE_ERROR = { phone: ['Telefone inválido. Use DDD e número, ex.: (11) 91234-5678.'] }
+const FUTURE_BIRTH_DATE = 'A data de nascimento não pode ser no futuro.'
 const PLANS: DentalPlan[] = [
   { id: 1, name: 'Plano Alfa' },
   { id: 2, name: 'Plano Beta' },
@@ -171,7 +172,14 @@ describe.each(['laptop', 'phone'] as const)('Pacientes screen (%s)', (kind) => {
 
     await waitFor(async () => expect(await shownPatients()).toEqual(['PTPaciente Teste(11) 91234-5678 · Plano Beta']))
     expect(received.created).toEqual([
-      { name: 'Paciente Teste', phone: '(11) 91234-5678', sex: 'M', dental_plan: 2, card_number: '000123' },
+      {
+        name: 'Paciente Teste',
+        phone: '(11) 91234-5678',
+        sex: 'M',
+        dental_plan: 2,
+        card_number: '000123',
+        birth_date: null,
+      },
     ])
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
@@ -214,9 +222,96 @@ describe.each(['laptop', 'phone'] as const)('Pacientes screen (%s)', (kind) => {
     expect(received.updated).toEqual([
       {
         id: 1,
-        body: { name: 'Paciente Editado', phone: '(11) 91234-5678', sex: 'F', dental_plan: 1, card_number: '42' },
+        body: {
+          name: 'Paciente Editado',
+          phone: '(11) 91234-5678',
+          sex: 'F',
+          dental_plan: 1,
+          card_number: '42',
+          birth_date: null,
+        },
       },
     ])
+  })
+
+  it('shows the birth date in pt-BR format on its own line', async () => {
+    servePatients([
+      patient(1, 'Paciente Teste', { birth_date: '1990-05-07', dental_plan: 1, dental_plan_name: 'Plano Alfa' }),
+      patient(2, 'Ana Exemplo'),
+    ])
+    open()
+    expect(await shownPatients()).toEqual([
+      'AEAna Exemplo(11) 90000-0000',
+      'PTPaciente Teste(11) 90000-0000 · Plano AlfaNasc. 07/05/1990',
+    ])
+    // Not in the phone · plan line, which is cut with an ellipsis when long.
+    expect(screen.getByText('Nasc. 07/05/1990')).not.toHaveTextContent('Plano Alfa')
+  })
+
+  it('sets a birth date on a Patient', async () => {
+    const received = servePatients([patient(1, 'Paciente Teste')])
+    open()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Editar Paciente Teste' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Editar paciente' })
+    const birthDate = within(dialog).getByLabelText('Data de nascimento')
+    expect(birthDate).toHaveValue('')
+    await userEvent.type(birthDate, '1990-05-07')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }))
+
+    await waitFor(async () =>
+      expect(await shownPatients()).toEqual(['PTPaciente Teste(11) 90000-0000Nasc. 07/05/1990']),
+    )
+    expect(received.updated.map((u) => u.body.birth_date)).toEqual(['1990-05-07'])
+  })
+
+  it('clears a birth date', async () => {
+    const received = servePatients([patient(1, 'Paciente Teste', { birth_date: '1990-05-07' })])
+    open()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Editar Paciente Teste' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Editar paciente' })
+    const birthDate = within(dialog).getByLabelText('Data de nascimento')
+    expect(birthDate).toHaveValue('1990-05-07')
+    await userEvent.clear(birthDate)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }))
+
+    await waitFor(async () => expect(await shownPatients()).toEqual(['PTPaciente Teste(11) 90000-0000']))
+    expect(received.updated.map((u) => u.body.birth_date)).toEqual([null])
+  })
+
+  it('rejects a birth date in the future before calling the API', async () => {
+    const received = servePatients([patient(1, 'Paciente Teste')])
+    open()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Editar Paciente Teste' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Editar paciente' })
+    const birthDate = within(dialog).getByLabelText('Data de nascimento')
+    await userEvent.type(birthDate, '2999-01-01')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }))
+
+    expect(birthDate).toHaveAccessibleDescription(FUTURE_BIRTH_DATE)
+    expect(received.updated).toEqual([])
+  })
+
+  it('shows the server birth date error under the field', async () => {
+    servePatients([patient(1, 'Paciente Teste')])
+    // The server's today can be ahead of the browser's (time zones), so its check can still fail.
+    server.use(
+      http.patch<PathParams, PatientRequest, FieldErrors>('/api/patients/:id/', () =>
+        HttpResponse.json({ birth_date: [FUTURE_BIRTH_DATE] }, { status: 400 }),
+      ),
+    )
+    open()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Editar Paciente Teste' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Editar paciente' })
+    const birthDate = within(dialog).getByLabelText('Data de nascimento')
+    await userEvent.type(birthDate, '1990-05-07')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }))
+
+    await waitFor(() => expect(birthDate).toHaveAccessibleDescription(FUTURE_BIRTH_DATE))
+    expect(screen.getByRole('dialog', { name: 'Editar paciente' })).toBeInTheDocument()
   })
 
   it('shows the server phone error under the phone field', async () => {

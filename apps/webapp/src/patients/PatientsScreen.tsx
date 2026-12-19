@@ -7,6 +7,7 @@ import { useState } from 'react'
 import { useApiPatientsList } from '../api/generated/endpoints'
 import type { Patient } from '../api/generated/model'
 import { iconSize } from '../tokens'
+import { formatBirthDate } from './birth-date'
 import { PatientFormModal, type PatientFormTarget } from './PatientFormModal'
 import classes from './Patients.module.css'
 import { formatPhone } from './phone'
@@ -118,6 +119,10 @@ function PatientRow({ patient, onEdit }: { patient: Patient; onEdit: () => void 
         <span className={classes.rowText}>
           <span className={classes.name}>{patient.name}</span>
           <span className={`${classes.details} ao-num`}>{details}</span>
+          {/* Own line, so a long plan name can't push it out of view on phone. */}
+          {patient.birth_date && (
+            <span className={`${classes.details} ao-num`}>Nasc. {formatBirthDate(patient.birth_date)}</span>
+          )}
         </span>
       </button>
       {patient.phone.trim() && (

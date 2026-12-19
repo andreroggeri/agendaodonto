@@ -11,6 +11,7 @@ import {
 import type { Appointment, AppointmentRequest, Patient } from '../api/generated/model'
 import { useApiSubmit } from '../api/use-api-submit'
 import { FormError } from '../components/FormError'
+import { toDateInput, toTimeInput } from '../dates'
 import { formatPhone } from '../patients/phone'
 import { media } from '../tokens'
 import { AppointmentReminders } from './AppointmentReminders'
@@ -70,9 +71,6 @@ type Values = {
 
 const SEARCH_DEBOUNCE_MS = 300
 const PATIENT_OPTIONS = 20
-const pad = (n: number) => String(n).padStart(2, '0')
-const toDateInput = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-const toTimeInput = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`
 const STATUS_OPTIONS = (Object.keys(STATUS_LABEL) as Status[]).map((value) => ({ value, label: STATUS_LABEL[value] }))
 
 type FormProps = { appointment: Appointment | null; start: Date; duration: number; onDone: () => void }
