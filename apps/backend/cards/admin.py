@@ -32,3 +32,7 @@ class CardReadAdmin(CardReadAdminBase):
         "created_at",
         "updated_at",
     ]
+
+    def has_add_permission(self, request):
+        # Reads come only from the pipeline: a hand-made one would have no photo behind it.
+        return False

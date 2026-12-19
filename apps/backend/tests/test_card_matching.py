@@ -188,3 +188,6 @@ class TestCardRead:
         response = client.get(f"/admin/cards/cardread/{card_read.pk}/change/", headers=as_dentist)
         assert response.status_code == 200
         assert b"cards/img-1" in response.content
+
+    def test_admin_cannot_add_card_reads(self, client, as_dentist):
+        assert client.get("/admin/cards/cardread/add/", headers=as_dentist).status_code == 403
