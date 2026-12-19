@@ -13,6 +13,8 @@ if TYPE_CHECKING:
 
 WHATSAPP_USER_JID_SUFFIX = "@s.whatsapp.net"
 AUDIO_MESSAGE_TYPE = "audioMessage"
+# Its caption, if any, is stored as the ChatMessage text.
+IMAGE_MESSAGE_TYPE = "imageMessage"
 
 
 def _try_e164(raw: str) -> str | None:

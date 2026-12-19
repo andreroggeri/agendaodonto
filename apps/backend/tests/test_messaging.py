@@ -131,3 +131,29 @@ class TestSession:
 
         with pytest.raises(MessagingError):
             messaging.session_qr()
+
+
+class TestFetchImage:
+    def test_returns_bytes_and_mimetype(self, mocked):
+        mocked.post(f"{URL}/messages/image", body=b"\xff\xd8fake-jpeg", headers={"Content-Type": "image/jpeg"})
+
+        assert messaging.fetch_image("5511999999999@s.whatsapp.net", "IMG_1") == (b"\xff\xd8fake-jpeg", "image/jpeg")
+        request = mocked.calls[0].request
+        assert request.headers["Authorization"] == "Bearer test-messaging-token"
+        assert json.loads(request.body) == {"remoteJid": "5511999999999@s.whatsapp.net", "id": "IMG_1", "fromMe": False}
+
+    @pytest.mark.parametrize(
+        ("kwargs", "exc_cls"),
+        [
+            ({"status": 422, "json": {"error": "not a live image"}}, MessagingError),
+            ({"status": 200, "body": b""}, MessagingError),
+            ({"status": 502, "body": "download failed"}, MessagingUnavailable),
+            ({"body": requests.ConnectionError("refused")}, MessagingUnavailable),
+        ],
+    )
+    def test_errors(self, mocked, kwargs, exc_cls):
+        mocked.post(f"{URL}/messages/image", **kwargs)
+
+        with pytest.raises(MessagingError) as excinfo:
+            messaging.fetch_image("5511999999999@s.whatsapp.net", "IMG_1")
+        assert excinfo.type is exc_cls
