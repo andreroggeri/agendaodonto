@@ -1486,6 +1486,10 @@ components:
         card_number:
           type: string
           maxLength: 50
+        birth_date:
+          type: string
+          format: date
+          nullable: true
     PatchedReminderRuleRequest:
       type: object
       properties:
@@ -1521,6 +1525,10 @@ components:
         card_number:
           type: string
           maxLength: 50
+        birth_date:
+          type: string
+          format: date
+          nullable: true
       required:
       - dental_plan_name
       - id
@@ -1546,6 +1554,10 @@ components:
         card_number:
           type: string
           maxLength: 50
+        birth_date:
+          type: string
+          format: date
+          nullable: true
       required:
       - name
       - phone
