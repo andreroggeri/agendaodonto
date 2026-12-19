@@ -49,6 +49,7 @@ const makeMessage = (id: number, extra: Partial<ChatMessage> = {}): ChatMessage 
   source: 'live',
   is_reminder: false,
   timestamp: '2026-05-10T10:00:00Z',
+  card_read: null,
   ...extra,
 })
 
