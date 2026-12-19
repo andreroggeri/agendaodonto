@@ -8,7 +8,7 @@ import {
   useApiAppointmentsPartialUpdate,
   useApiPatientsList,
 } from '../api/generated/endpoints'
-import type { Appointment, AppointmentRequest } from '../api/generated/model'
+import type { Appointment, AppointmentRequest, Patient } from '../api/generated/model'
 import { useApiSubmit } from '../api/use-api-submit'
 import { FormError } from '../components/FormError'
 import { formatPhone } from '../patients/phone'
@@ -161,6 +161,16 @@ type PickerProps = Omit<SelectProps, 'value' | 'onChange' | 'data' | 'error'> & 
   lazy?: boolean
 }
 
+type PhoneOption = Option & { phone: string }
+
+// Pinned options first, then the chosen Patient (if the search dropped them), then the search results.
+function pickerOptions(results: readonly Patient[], chosen: PhoneOption | null, pinned: Option[]): PhoneOption[] {
+  const found = results.map((p) => ({ value: String(p.id), label: p.name, phone: formatPhone(p.phone) }))
+  const listed = chosen && !found.some((o) => o.value === chosen.value) ? [chosen, ...found] : found
+  const pinnedValues = new Set(pinned.map((o) => o.value))
+  return [...pinned.map((o) => ({ ...o, phone: '' })), ...listed.filter((o) => !pinnedValues.has(o.value))]
+}
+
 // Searches Patients on the server as the Dentist types (name, phone digits or card number).
 export function PatientPicker({ initial, value, onChange, error, pinned = [], lazy = false, ...rest }: PickerProps) {
   const [search, setSearch] = useState(initial?.name ?? '')
@@ -169,20 +179,16 @@ export function PatientPicker({ initial, value, onChange, error, pinned = [], la
   const query = pinned.some((o) => o.label === search) ? '' : search.trim()
   const [debounced] = useDebouncedValue(query, SEARCH_DEBOUNCE_MS)
   // Remembered so the chosen Patient stays an option when a new search no longer lists them.
-  const [chosen, setChosen] = useState(initial ? { value: String(initial.id), label: initial.name, phone: '' } : null)
+  const [chosen, setChosen] = useState<PhoneOption | null>(
+    initial ? { value: String(initial.id), label: initial.name, phone: '' } : null,
+  )
   const patients = useApiPatientsList(
     { search: debounced || undefined, page_size: PATIENT_OPTIONS },
     { query: { placeholderData: keepPreviousData, enabled: opened } },
   )
 
-  const found = (patients.data?.results ?? []).map((p) => ({
-    value: String(p.id),
-    label: p.name,
-    phone: formatPhone(p.phone),
-  }))
-  const listed = chosen && !found.some((o) => o.value === chosen.value) ? [chosen, ...found] : found
+  const options = pickerOptions(patients.data?.results ?? [], chosen, pinned)
   const pinnedValues = new Set(pinned.map((o) => o.value))
-  const options = [...pinned.map((o) => ({ ...o, phone: '' })), ...listed.filter((o) => !pinnedValues.has(o.value))]
   const phones = new Map(options.map((o) => [o.value, o.phone]))
 
   return (
