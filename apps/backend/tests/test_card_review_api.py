@@ -493,3 +493,14 @@ def test_payload_has_current_values_and_warnings(api, conversation, matched, pat
     assert tie_read["candidates"][0]["card_number"] == "42"
     assert (read["expired"], tie_read["expired"]) == (False, True)
     assert tie_read["unreadable"] == ["plan", "card_number", "beneficiary_name", "birth_date"]
+
+
+def test_expired_card_can_still_be_saved(api, matched, patient, plan):
+    CardRead.objects.filter(pk=matched.pk).update(expiry=timezone.localdate() - timedelta(days=1))
+    assert api.get(f"/api/conversations/{matched.message.conversation_id}/messages/").json()[0]["card_read"]["expired"]
+
+    response = api.post(f"/api/card-reads/{matched.id}/save/", {})
+
+    assert (response.status_code, response.json()["status"], response.json()["expired"]) == (200, "saved", True)
+    patient.refresh_from_db()
+    assert (patient.dental_plan, patient.card_number) == (plan, "987654321")
