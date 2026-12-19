@@ -8,6 +8,7 @@ import logging
 from dataclasses import dataclass
 from functools import partial
 
+from botocore.exceptions import BotoCoreError, ClientError
 from celery import Task, shared_task
 from celery.exceptions import OperationalError
 from django.utils import timezone
@@ -25,6 +26,7 @@ from .models import CardRead
 from .reading import CardReading, UnreadableImageError, ocr_text, read_card
 
 logger = logging.getLogger("cards")
+_UNAVAILABLE = (MessagingUnavailable, BotoCoreError, ClientError)  # retried like a busy AI
 
 
 def is_enabled() -> bool:
@@ -80,7 +82,7 @@ def read_insurance_card(
     work = partial(_read, message, photo, AIPriority(priority), had_row=existing is not None)
 
     def on_exhausted(exc: AIUnavailableError) -> str:
-        cause = exc.__cause__ if isinstance(exc.__cause__, MessagingUnavailable) else exc
+        cause = exc.__cause__ if isinstance(exc.__cause__, _UNAVAILABLE) else exc
         return _finish_failed(message, photo.key, type(cause).__name__)
 
     max_retries = 0 if priority == AIPriority.HIGH else AI_TASK_MAX_RETRIES
@@ -93,8 +95,8 @@ def _read(message: ChatMessage, photo: _Photo, priority: AIPriority, *, had_row:
         lines = ocr_text(photo.data)
         plans = list(DentalPlan.objects.values_list("name", flat=True))
         reading = read_card(photo.data, photo.mimetype, lines, plans, priority=priority)
-    except MessagingUnavailable as exc:
-        raise AIUnavailableError("Messaging unavailable while fetching the image.") from exc
+    except _UNAVAILABLE as exc:
+        raise AIUnavailableError("Messaging or the card photo store is unavailable.") from exc
     except AIUnavailableError:
         raise
     except MessagingError:
