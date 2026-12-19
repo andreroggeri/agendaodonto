@@ -71,7 +71,7 @@ function serveThread(initial: CardRead) {
   )
   mockScreen('laptop')
   renderApp('/mensagens')
-  return requests
+  return { requests, review: (status: CardRead['status']) => (current = { ...current, status }) }
 }
 
 it('shows the pending read: photo, Patient, plan, grouped card number and birth date', async () => {
@@ -89,7 +89,7 @@ it('shows the pending read: photo, Patient, plan, grouped card number and birth 
 })
 
 it('says the photo expired and still saves', async () => {
-  const requests = serveThread({ ...PENDING, photo_available: false })
+  const { requests } = serveThread({ ...PENDING, photo_available: false })
   const card = await screen.findByRole('region', { name: 'Carteirinha detectada' })
   expect(within(card).getByText('Foto expirada')).toBeInTheDocument()
   expect(within(card).queryByRole('img')).not.toBeInTheDocument()
@@ -106,7 +106,7 @@ it('says the photo expired when it fails to load', async () => {
 })
 
 it('Salvar sends the request and collapses to a note', async () => {
-  const requests = serveThread(PENDING)
+  const { requests } = serveThread(PENDING)
   await userEvent.click(await screen.findByRole('button', { name: 'Salvar' }))
   expect(await screen.findByText('Carteirinha salva em Caio Fictício Souza')).toBeInTheDocument()
   expect(requests).toEqual(['/api/card-reads/7/save/'])
@@ -114,7 +114,7 @@ it('Salvar sends the request and collapses to a note', async () => {
 })
 
 it('Ignorar sends the request and collapses to a note', async () => {
-  const requests = serveThread(PENDING)
+  const { requests } = serveThread(PENDING)
   await userEvent.click(await screen.findByRole('button', { name: 'Ignorar' }))
   expect(await screen.findByText('Carteirinha ignorada')).toBeInTheDocument()
   expect(requests).toEqual(['/api/card-reads/7/ignore/'])
@@ -132,12 +132,25 @@ it('shows the API error and keeps the card', async () => {
   serveThread(PENDING)
   server.use(
     http.post<PathParams, never, CardReviewError>('/api/card-reads/:id/save/', () =>
-      HttpResponse.json({ code: 'not_pending', detail: 'Esta carteirinha já foi revisada.' }, { status: 400 }),
+      HttpResponse.json({ code: 'unknown_plan', detail: 'Convênio não cadastrado.' }, { status: 400 }),
     ),
   )
   await userEvent.click(await screen.findByRole('button', { name: 'Salvar' }))
-  expect(await screen.findByRole('alert')).toHaveTextContent('Esta carteirinha já foi revisada.')
+  expect(await screen.findByRole('alert')).toHaveTextContent('Convênio não cadastrado.')
   expect(screen.getByRole('region', { name: 'Carteirinha detectada' })).toBeInTheDocument()
+})
+
+it('refreshes the thread when the read was already reviewed elsewhere', async () => {
+  const { review } = serveThread(PENDING)
+  server.use(
+    http.post<PathParams, never, CardReviewError>('/api/card-reads/:id/ignore/', () => {
+      review('saved')
+      return HttpResponse.json({ code: 'not_pending', detail: 'Esta carteirinha já foi revisada.' }, { status: 409 })
+    }),
+  )
+  await userEvent.click(await screen.findByRole('button', { name: 'Ignorar' }))
+  expect(await screen.findByText('Carteirinha salva em Caio Fictício Souza')).toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: 'Carteirinha detectada' })).not.toBeInTheDocument()
 })
 
 it('keeps the plain placeholder for a failed read', async () => {
