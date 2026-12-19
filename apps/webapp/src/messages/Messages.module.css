@@ -159,6 +159,12 @@
   border-bottom: var(--ao-border-hairline) solid var(--ao-border);
   overflow-wrap: anywhere;
 }
+.actionFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: var(--ao-space-xs);
+}
+
 .warning {
   margin: 0;
   color: var(--ao-status-pending-fg);
