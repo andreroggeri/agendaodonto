@@ -192,12 +192,8 @@ def test_card_is_stored_before_the_ai_call_and_saved_pending_with_match(ai, mess
     assert json.loads(messaging.calls[0].request.body) == {"remoteJid": JID, "id": "IMG_1", "fromMe": False}
     read = CardRead.objects.get(message=message)
     assert (read.status, read.match_kind, read.patient, read.dental_plan) == ("pending", "card_number", patient, plan)
-    assert (read.card_number, read.beneficiary_name, read.photo_key, read.attempts) == (
-        "012345678901",
-        "Maria Exemplo",
-        key,
-        1,
-    )
+    saved = (read.card_number, read.beneficiary_name, read.photo_key, read.attempts)
+    assert saved == ("012345678901", "Maria Exemplo", key, 1)
     assert all(secret not in caplog.text for secret in SECRETS)
 
     # Idempotent: a finished read is never redone.
@@ -225,12 +221,8 @@ def test_busy_ai_retries_then_fails_keeping_the_photo_and_a_retry_reuses_it(ai, 
 
     assert (len(calls), len(messaging.calls)) == (AI_TASK_MAX_RETRIES + 1, 1)
     read = CardRead.objects.get(message=message)
-    assert (read.status, read.photo_key, read.error, read.attempts) == (
-        "failed",
-        f"card-photos/{message.id}",
-        "AIUnavailableError",
-        1,
-    )
+    failed = (read.status, read.photo_key, read.error, read.attempts)
+    assert failed == ("failed", f"card-photos/{message.id}", "AIUnavailableError", 1)
     assert _stored_keys(s3) == [read.photo_key]
 
     # "Tentar novamente": high priority reruns a failed read from the stored photo, without downloading again.
@@ -284,7 +276,9 @@ def test_task_skips_ineligible_messages(ai, eager_celery):
     assert not CardRead.objects.exists()
 
 
-def test_cleanup_clears_photo_keys_past_retention():
+def test_cleanup_clears_photo_keys_past_retention(settings):
+    for name in ("ENDPOINT", "ACCESS_KEY_ID", "SECRET_ACCESS_KEY"):  # store off, even with CARD_PHOTOS_S3_* exported
+        setattr(settings, f"CARD_PHOTOS_S3_{name}", "")
     old, recent = _image("OLD"), _image("RECENT")
     for message in (old, recent):
         CardRead.objects.create(message=message, photo_key=f"card-photos/{message.id}")
