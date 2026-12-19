@@ -70,7 +70,7 @@ describe('Horário de atendimento', () => {
     await user.click(screen.getByRole('button', { name: 'Adicionar horário em Terça' }))
     await user.click(screen.getByRole('button', { name: 'Adicionar horário em Segunda' }))
     expect(screen.getByLabelText('Início do 3º horário de Segunda')).toHaveValue('20:00')
-    expect(screen.getByLabelText('Fim do 3º horário de Segunda')).toHaveValue('23:59')
+    expect(screen.getByLabelText('Fim do 3º horário de Segunda')).toHaveValue('23:55')
     await user.click(screen.getByRole('button', { name: 'Remover 1º horário de Sábado' }))
     expect(dayRow('Sábado').getByText('Fechado')).toBeInTheDocument()
     await user.click(save)
@@ -80,13 +80,30 @@ describe('Horário de atendimento', () => {
       ranges: [
         { weekday: 0, start_time: '08:00', end_time: '12:00' },
         { weekday: 0, start_time: '13:00', end_time: '18:00' },
-        { weekday: 0, start_time: '20:00', end_time: '23:59' },
+        { weekday: 0, start_time: '20:00', end_time: '23:55' },
         { weekday: 1, start_time: '08:00', end_time: '12:00' },
         { weekday: 1, start_time: '14:00', end_time: '18:00' },
       ],
     })
     expect(screen.getByLabelText('Fim do 2º horário de Terça')).toHaveValue('18:00')
     expect(save).toBeDisabled()
+  })
+
+  it('stops adding ranges once the day is full', async () => {
+    const user = userEvent.setup()
+    renderApp('/configuracoes')
+    await screen.findByLabelText('Início do 1º horário de Segunda')
+    const add = screen.getByRole('button', { name: 'Adicionar horário em Segunda' })
+    const end = screen.getByLabelText('Fim do 2º horário de Segunda')
+    await user.clear(end)
+    await user.type(end, '18:02')
+    await user.click(add)
+
+    expect(screen.getByLabelText('Início do 3º horário de Segunda')).toHaveValue('20:05')
+    expect(screen.getByLabelText('Fim do 3º horário de Segunda')).toHaveValue('23:55')
+    expect(add).toBeDisabled()
+    expect(add).toHaveAccessibleDescription('Não há mais horário livre neste dia.')
+    expect(dayRow('Terça').queryByText('Não há mais horário livre neste dia.')).not.toBeInTheDocument()
   })
 
   it('blocks overlapping ranges before saving', async () => {

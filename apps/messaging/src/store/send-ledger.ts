@@ -1,4 +1,4 @@
-import { OutgoingMessage, Prisma, PrismaClient } from '@prisma/client';
+import { OutgoingMessage, Prisma, PrismaClient } from '../generated/prisma/client';
 
 type FailReason = 'not_connected' | 'send_error' | 'timeout';
 
