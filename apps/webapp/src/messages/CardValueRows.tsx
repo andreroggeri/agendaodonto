@@ -1,7 +1,11 @@
-import { Select, TextInput } from '@mantine/core'
+import { Button, Select, Stack, TextInput } from '@mantine/core'
+import { Plus } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { useApiDentalPlansList } from '../api/generated/endpoints'
+import { ApiError } from '../api/fetcher'
+import { useApiDentalPlansCreate, useApiDentalPlansList } from '../api/generated/endpoints'
 import type { CardRead, CardReadPatient, CardValuesRequest, DentalPlan } from '../api/generated/model'
+import { useRefreshDentalPlans } from '../dental-plans/queries'
+import { iconSize } from '../tokens'
 import classes from './Messages.module.css'
 
 // "0012345678901234" → "0012 3456 7890 1234"
@@ -92,7 +96,7 @@ type RowsProps = {
 
 // The plan, card number and birth date rows: the read values, or inputs while editing.
 export function CardValueRows({ read, values, onChange, editing, patient }: RowsProps) {
-  const plans = useApiDentalPlansList({ query: { enabled: editing } }).data ?? []
+  const plans = useApiDentalPlansList({ query: { enabled: editing || planUnknown(read) } }).data ?? []
   const set = (patch: Partial<CardValues>) => onChange({ ...values, ...patch })
   const planName = planNameOf(read, values.plan, plans)
   const changes = changesFor(patient, values, planName)
@@ -102,7 +106,11 @@ export function CardValueRows({ read, values, onChange, editing, patient }: Rows
       <ValueRow
         label="Convênio"
         shown={planName || read.plan_text_read || emptyText(read, 'plan')}
-        input={editing && <PlanInput value={values.plan} plans={plans} onChange={(plan) => set({ plan })} />}
+        input={
+          (editing || planUnknown(read)) && (
+            <PlanInput read={read} value={values.plan} plans={plans} onChange={(plan) => set({ plan })} />
+          )
+        }
         change={changes.plan}
         hint={values.plan === null && emptyHint(read, 'plan')}
       />
@@ -168,28 +176,55 @@ function ValueRow({ label, shown, input, change: diff, hint }: RowProps) {
   )
 }
 
-// Pick a Dental plan, from the existing ones.
-function PlanInput({
-  value,
-  plans,
-  onChange,
-}: {
+function createError(error: unknown) {
+  if (!error) return undefined
+  const name = error instanceof ApiError ? (error.data as { name?: string[] } | undefined)?.name?.[0] : undefined
+  return name ?? 'Não foi possível criar o convênio.'
+}
+
+type PlanInputProps = {
+  read: CardRead
   value: string | null
   plans: readonly DentalPlan[]
   onChange: (plan: string) => void
-}) {
+}
+
+// Pick a Dental plan; for a plan read as "outra", also create it from the text read, in one tap.
+function PlanInput({ read, value, plans, onChange }: PlanInputProps) {
+  const create = useApiDentalPlansCreate()
+  const refresh = useRefreshDentalPlans()
+  const text = planUnknown(read) ? read.plan_text_read.trim() : ''
   return (
-    <Select
-      size="xs"
-      aria-label="Convênio"
-      placeholder="Escolher convênio"
-      data={plans.map((p) => ({ value: String(p.id), label: p.name }))}
-      searchable
-      nothingFoundMessage="Nenhum convênio encontrado"
-      allowDeselect={false}
-      value={value}
-      onChange={(v) => v && onChange(v)}
-      className={classes.cardReadPicker}
-    />
+    <Stack gap={4} className={classes.cardReadPicker}>
+      <Select
+        size="xs"
+        aria-label="Convênio"
+        placeholder="Escolher convênio"
+        description={text ? `Lido: ${text}` : undefined}
+        data={plans.map((p) => ({ value: String(p.id), label: p.name }))}
+        searchable
+        nothingFoundMessage="Nenhum convênio encontrado"
+        allowDeselect={false}
+        value={value}
+        onChange={(v) => v && onChange(v)}
+        error={createError(create.error)}
+      />
+      {text && value === null && (
+        <Button
+          size="xs"
+          variant="subtle"
+          leftSection={<Plus size={iconSize.sm} aria-hidden />}
+          loading={create.isPending}
+          onClick={() =>
+            create.mutate(
+              { data: { name: text } },
+              { onSuccess: (plan) => void refresh().then(() => onChange(String(plan.id))) },
+            )
+          }
+        >
+          Criar convênio {text}
+        </Button>
+      )}
+    </Stack>
   )
 }
