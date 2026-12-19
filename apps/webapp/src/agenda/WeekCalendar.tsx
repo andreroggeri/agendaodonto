@@ -9,9 +9,15 @@ import timeGridPlugin from '@fullcalendar/react/timegrid'
 import { Paper, Text } from '@mantine/core'
 import { keepPreviousData } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
-import { useApiAppointmentsList, useApiAppointmentsPartialUpdate } from '../api/generated/endpoints'
+import {
+  useApiAppointmentsList,
+  useApiAppointmentsPartialUpdate,
+  useApiSettingsTimeOffList,
+  useApiSettingsWorkingHoursRetrieve,
+} from '../api/generated/endpoints'
 import type { Appointment } from '../api/generated/model'
-import { calendarBounds, minutesBetween, movedTimes, toCalendarEvent } from './appointments'
+import { addDays, calendarBounds, minutesBetween, movedTimes, toCalendarEvent } from './appointments'
+import { blockedTimes } from './availability'
 import classes from './Agenda.module.css'
 import { useRefreshAppointments } from './queries'
 
@@ -33,14 +39,28 @@ export function WeekCalendar({ day, onCreate, onEdit }: Props) {
   const appointments = useApiAppointmentsList(range ? { start__gte: range.start, start__lt: range.end } : undefined, {
     query: { enabled: range !== null, placeholderData: keepPreviousData },
   })
+  const workingHours = useApiSettingsWorkingHoursRetrieve()
+  const timeOff = useApiSettingsTimeOffList()
   const update = useApiAppointmentsPartialUpdate()
   const refresh = useRefreshAppointments()
   const [moveFailed, setMoveFailed] = useState(false)
 
-  const events = useMemo(
-    () => (appointments.data ?? []).map((a) => toCalendarEvent(a, classes.cancelledEvent)),
-    [appointments.data],
-  )
+  // Closed hours and time off are greyed out behind the Appointments; she can still book over them.
+  const events = useMemo(() => {
+    const days: Date[] = []
+    if (range) for (let day = new Date(range.start); day < new Date(range.end); day = addDays(day, 1)) days.push(day)
+    const blocked = days
+      .flatMap((day) => blockedTimes(day, workingHours.data?.ranges ?? [], timeOff.data ?? []))
+      .map(({ start, end, kind, label }) => ({
+        start,
+        end,
+        // Only time off has a title; an undefined one would show as "undefined".
+        ...(label && { title: label }),
+        display: 'background',
+        className: kind === 'closed' ? classes.closedTime : classes.timeOff,
+      }))
+    return [...(appointments.data ?? []).map((a) => toCalendarEvent(a, classes.cancelledEvent)), ...blocked]
+  }, [appointments.data, range, workingHours.data, timeOff.data])
   const bounds = useMemo(() => {
     const { hiddenDays, ...hours } = calendarBounds(appointments.data ?? [])
     // A day view must not hide its own day (a Sunday).

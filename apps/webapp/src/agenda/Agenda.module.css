@@ -233,6 +233,20 @@
   opacity: 0.55;
 }
 
+/* Closed hours and time off. Two classes, to win over the theme's background-event tint. */
+.calendar .closedTime {
+  background: var(--ao-surface-sunken);
+}
+
+.calendar .timeOff {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--ao-surface-sunken) 0 var(--ao-space-xs),
+    var(--ao-surface) var(--ao-space-xs) var(--ao-space-sm)
+  );
+  color: var(--ao-text-muted);
+}
+
 /* Appointment form */
 .form {
   display: flex;
