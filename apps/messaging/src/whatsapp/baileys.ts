@@ -16,34 +16,46 @@ import logger from '../logging';
 import { MessageSource, MessageStore } from '../store/message-store';
 import { clearPostgresAuthState, usePostgresAuthState } from './pg-auth-state';
 import { RetryCounterCache } from './retry-counter-cache';
-import { AudioDownload, SendTextOptions, SessionState, SessionStatus, WhatsApp } from './types';
+import { MediaDownload, MediaType, SendTextOptions, SessionState, SessionStatus, WhatsApp } from './types';
 
 const RECONNECT_DELAY_MS = 3_000;
-const DEFAULT_AUDIO_MIMETYPE = 'audio/ogg; codecs=opus';
-const AUDIO_BINARY_FIELDS = ['mediaKey', 'fileSha256', 'fileEncSha256', 'waveform', 'streamingSidecar'] as const;
+const DEFAULT_MIMETYPES: Record<MediaType, string> = {
+  audioMessage: 'audio/ogg; codecs=opus',
+  imageMessage: 'image/jpeg',
+};
+/** Binary fields Baileys needs as `Buffer`s; the store keeps them as base64 strings. */
+const MEDIA_BINARY_FIELDS = [
+  'mediaKey',
+  'fileSha256',
+  'fileEncSha256',
+  'waveform',
+  'streamingSidecar',
+  'jpegThumbnail',
+  'scansSidecar',
+] as const;
 
-/** Rehydrates base64-encoded binary fields on a stored `audioMessage` back into `Buffer`s for Baileys. */
-export function rehydrateAudioMessage(raw: unknown): WAMessage {
+/** Rehydrates base64-encoded binary fields on a stored media message back into `Buffer`s for Baileys. */
+export function rehydrateMediaMessage(raw: unknown, type: MediaType): WAMessage {
   if (!raw || typeof raw !== 'object') throw new Error('Stored message is not an object');
   const record = raw as Record<string, unknown>;
   const message = record.message;
   if (!message || typeof message !== 'object') throw new Error('Stored message has no message payload');
   // Disappearing-message chats wrap the content (`ephemeralMessage.message`); unwrap it first.
   const messageRecord = (normalizeMessageContent(message) ?? {}) as Record<string, unknown>;
-  const audio = messageRecord.audioMessage;
-  if (!audio || typeof audio !== 'object') throw new Error('Stored message has no audioMessage payload');
+  const media = messageRecord[type];
+  if (!media || typeof media !== 'object') throw new Error(`Stored message has no ${type} payload`);
 
-  const hydratedAudio: Record<string, unknown> = { ...(audio as Record<string, unknown>) };
+  const hydrated: Record<string, unknown> = { ...(media as Record<string, unknown>) };
   // Baileys appends directPath to its media host; anything not starting with '/' could change the host.
-  const { directPath } = hydratedAudio;
+  const { directPath } = hydrated;
   if (directPath != null && (typeof directPath !== 'string' || !directPath.startsWith('/'))) {
-    throw new Error('Stored audio directPath must start with "/"');
+    throw new Error('Stored media directPath must start with "/"');
   }
-  for (const field of AUDIO_BINARY_FIELDS) {
-    const value = hydratedAudio[field];
-    if (typeof value === 'string') hydratedAudio[field] = Buffer.from(value, 'base64');
+  for (const field of MEDIA_BINARY_FIELDS) {
+    const value = hydrated[field];
+    if (typeof value === 'string') hydrated[field] = Buffer.from(value, 'base64');
   }
-  return { ...record, message: { ...messageRecord, audioMessage: hydratedAudio } } as unknown as WAMessage;
+  return { ...record, message: { ...messageRecord, [type]: hydrated } } as unknown as WAMessage;
 }
 
 interface Options {
@@ -129,16 +141,16 @@ export class BaileysWhatsApp implements WhatsApp {
     return sent.key.id;
   };
 
-  downloadAudio = async (rawMessage: unknown, signal?: AbortSignal): Promise<AudioDownload> => {
+  downloadMedia = async (rawMessage: unknown, type: MediaType, signal?: AbortSignal): Promise<MediaDownload> => {
     const socket = this.connectedSocket();
-    const message = rehydrateAudioMessage(rawMessage);
+    const message = rehydrateMediaMessage(rawMessage, type);
     const buffer = await downloadMediaMessage(
       message,
       'buffer',
       { options: { signal } },
       { logger: this.baileysLogger, reuploadRequest: socket.updateMediaMessage },
     );
-    const mimetype = message.message?.audioMessage?.mimetype || DEFAULT_AUDIO_MIMETYPE;
+    const mimetype = message.message?.[type]?.mimetype || DEFAULT_MIMETYPES[type];
     return { buffer, mimetype };
   };
 

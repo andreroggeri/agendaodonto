@@ -30,6 +30,7 @@ spec:
           command: ["celery", "-A", "config", "beat", "--loglevel", "info", "--schedule", "/tmp/celerybeat-schedule"]
           env:
             {{- include "agendaodonto.backendEnv" . | nindent 12 }}
+            {{- include "agendaodonto.cardPhotosEnv" . | nindent 12 }}
           resources:
             {{- toYaml .Values.backend.beat.resources | nindent 12 }}
       {{- with .Values.nodeSelector }}
