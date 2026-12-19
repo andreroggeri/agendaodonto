@@ -13,7 +13,7 @@ from openai.types.chat import ChatCompletionMessageParam
 from openai.types.chat.completion_create_params import ResponseFormat
 
 from ai import client as ai_client
-from ai.client import AICompletionResult, AIError, AIPriority, AIUnavailableError, ModelSlot
+from ai.client import AICompletionResult, AIError, AIPriority, ModelSlot
 from appointments.models import Appointment
 from availability.checks import free_ranges
 from dental_plans.models import DentalPlan
@@ -352,13 +352,11 @@ def draft_suggestion(conversation: Conversation, *, priority: AIPriority, steeri
         }
         try:
             second, second_completion = _generate((*messages, retry), priority, scheduling)
-        except AIUnavailableError:
-            raise
         except _StyleCheckFailed as error:
             unverified = True  # The retry broke the style rules: keep the first Draft, flagged.
             completion = _merge(completion, error.completion)
         except AIError:
-            unverified = True
+            unverified = True  # The retry is optional: any failure, even a transient one, keeps the first Draft.
         else:
             outcome, check, completion = second, _check(second, sent), _merge(completion, second_completion)
             unverified = bool(check.failed_offered_times)

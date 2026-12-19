@@ -264,6 +264,8 @@ class ConversationViewSet(viewsets.GenericViewSet):
         body.is_valid(raise_exception=True)
         data = cast(dict[str, Any], body.validated_data)
         try:
+            if data.get("action") is not None and "suggestion_id" not in data:
+                raise ActionError(INVALID_ACTION_DETAIL)  # only a Draft carries an action: never drop it silently
             _refuse_action_if_scheduling_off(data)
             if "suggestion_id" in data:
                 return _send_suggestion(conversation, data["suggestion_id"], data)
