@@ -182,6 +182,17 @@ def test_busy_offered_time_twice_is_kept_unverified(model, suggestion, consulta)
     assert (stored.action_proposed, stored.action_times_unverified) == ({**busy, "duration": 30}, True)
 
 
+def test_regenerated_draft_breaking_style_keeps_the_first_unverified(model, suggestion, consulta):
+    busy = action("offer_times", offered_times=[at(9)])
+    styled = reply(action("offer_times", offered_times=[at(15)]), text="**Oi!** Tenho segunda às 15h.")
+    model.queue([reply(busy), styled, styled])
+    stored = run(suggestion)
+    assert model.call_count == 3
+    assert stored.status == SuggestedReply.Status.READY
+    assert stored.draft_text == "Oi, Maria! Tenho segunda às 15h, pode ser?"
+    assert (stored.action_proposed, stored.action_times_unverified) == ({**busy, "duration": 30}, True)
+
+
 def test_unknown_ids_drop_the_action_but_keep_the_draft(model, suggestion, maria, caplog):
     model.queue([reply(action("book", patient_id=maria.id + 1000, start=at(15)))])
     with caplog.at_level("INFO", logger="conversations.suggestions"):
