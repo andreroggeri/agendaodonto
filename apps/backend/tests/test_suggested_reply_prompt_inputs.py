@@ -1,5 +1,5 @@
 import json
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -7,8 +7,10 @@ import openai
 import pytest
 
 from ai.client import AIError, AIPriority
+from cards.models import CardRead
 from conversations import suggestions
 from conversations.models import ChatMessage, Conversation
+from dental_plans.models import DentalPlan
 
 pytestmark = pytest.mark.django_db
 T0 = datetime(2026, 12, 7, 12, 0, tzinfo=UTC)
@@ -74,3 +76,44 @@ def test_draft_continues_without_examples_when_embeddings_are_unavailable(ai_con
 def test_json_decoder_limits_map_to_ai_error(content):
     with pytest.raises(AIError, match="invalid suggested reply"):
         suggestions._parse(content)
+
+
+def test_card_reads_add_a_context_line_without_the_card_number(ai_configured, monkeypatch):
+    embed = MagicMock(return_value=SimpleNamespace(data=[SimpleNamespace(embedding=[0.1, 0.2])], model="e", usage=None))
+    chat = _patch_sdk(monkeypatch, embed)
+    plan = DentalPlan.objects.create(name="Plano Exemplo")
+    conv = Conversation.objects.create(remote_jid="5511977777777@s.whatsapp.net", phone="+5511977777777")
+    reads = [
+        ("PHOTO", "", None),  # not a card: no row, no line
+        ("SAVED", "", {"status": "saved", "dental_plan": plan, "beneficiary_name": "Ana Teste"}),
+        ("BLURRY", "", {"plan_name": "outra", "beneficiary_name": "", "birth_date": None}),
+        ("NO_BIRTH_DATE", "", {"dental_plan": plan, "birth_date": None}),
+        ("FAILED", "", {"status": "failed"}),
+        ("CARD", "Segue a carteirinha", {"dental_plan": plan}),
+    ]
+    for i, (ext_id, caption, fields) in enumerate(reads):
+        message = ChatMessage.objects.create(
+            conversation=conv,
+            external_id=ext_id,
+            from_me=False,
+            type="imageMessage",
+            text=caption,
+            timestamp=T0 + timedelta(minutes=i),
+        )
+        if fields is not None:
+            defaults = {"beneficiary_name": "Bruno Teste", "birth_date": date(2015, 4, 3), "card_number": "987654321"}
+            CardRead.objects.create(message=message, **{**defaults, **fields})
+
+    suggestions.draft_suggestion(conv, priority=AIPriority.HIGH)
+
+    messages = chat.call_args.kwargs["messages"]
+    texts = [item["texto"] for item in json.loads(messages[1]["content"])["mensagens_recentes"]]
+    assert texts == [
+        "[Carteirinha lida: Plano Exemplo · Ana Teste · nasc. 03/04/2015 · salva]",
+        "[Carteirinha lida: convênio ilegível · nome ilegível · aguardando revisão]",
+        "[Carteirinha lida: Plano Exemplo · Bruno Teste · aguardando revisão]",
+        "[Imagem: não foi possível ler]",
+        "Segue a carteirinha\n[Carteirinha lida: Plano Exemplo · Bruno Teste · nasc. 03/04/2015 · aguardando revisão]",
+    ]
+    assert all("987654321" not in message["content"] for message in messages)
+    assert embed.call_args.kwargs["input"] == "Segue a carteirinha"
