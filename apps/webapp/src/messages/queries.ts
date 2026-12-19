@@ -4,6 +4,9 @@ import {
   getApiConversationsMessagesListQueryKey,
   getApiConversationsRetrieveQueryKey,
   getApiConversationsSummaryQueryKey,
+  useApiCardReadsIgnore,
+  useApiCardReadsRetry,
+  useApiCardReadsSave,
   useApiConversationsList,
   useApiConversationsMessagesCreate,
   useApiConversationsMessagesList,
@@ -17,7 +20,7 @@ import {
   useApiMeRetrieve,
 } from '../api/generated/endpoints'
 import { ApiError } from '../api/fetcher'
-import type { ApiConversationsListFilter } from '../api/generated/model'
+import type { ApiConversationsListFilter, CardRead, ChatMessage } from '../api/generated/model'
 import { sendFailure } from './schedulingAction'
 
 const ACTIVE_MS = 5_000
@@ -127,4 +130,36 @@ export function useRetryTranscription() {
       onSuccess: (_data, vars) => qc.invalidateQueries({ queryKey: getApiConversationsMessagesListQueryKey(vars.id) }),
     },
   })
+}
+
+// Salvar, Ignorar and Tentar novamente write the answer into the thread at once, then refetch: the Patient's plan
+// may have changed, and a pending read counts as awaiting reply, so the badge and the list change too.
+export function useCardReview(conversationId: number) {
+  const qc = useQueryClient()
+  const messagesKey = getApiConversationsMessagesListQueryKey(conversationId)
+  const refresh = () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: messagesKey }),
+      qc.invalidateQueries({ queryKey: getApiConversationsRetrieveQueryKey(conversationId) }),
+      qc.invalidateQueries({ queryKey: getApiConversationsListQueryKey() }),
+      qc.invalidateQueries({ queryKey: getApiConversationsSummaryQueryKey() }),
+    ])
+  const options = {
+    mutation: {
+      onSuccess: (read: CardRead) => {
+        qc.setQueryData<ChatMessage[]>(messagesKey, (messages) =>
+          messages?.map((m) => (m.card_read?.id === read.id ? { ...m, card_read: read } : m)),
+        )
+        void refresh()
+      },
+      onError: (error: unknown) => {
+        if (error instanceof ApiError && error.status === 409) void refresh()
+      },
+    },
+  }
+  return {
+    save: useApiCardReadsSave(options),
+    ignore: useApiCardReadsIgnore(options),
+    retry: useApiCardReadsRetry(options),
+  }
 }

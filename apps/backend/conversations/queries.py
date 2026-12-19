@@ -6,14 +6,27 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from django.db.models import F, QuerySet, Window
+from django.db.models import BooleanField, Exists, ExpressionWrapper, F, OuterRef, Q, QuerySet, Window
 from django.db.models.functions import RowNumber
 from django.utils import timezone
 
 from appointments.models import Appointment
+from cards.models import CardRead
 from patients.models import Patient
 
 from .models import ACTIVE_SUGGESTION_STATUSES, ChatMessage, Conversation, SuggestedReply
+
+
+def pending_card_reads() -> QuerySet[CardRead]:
+    """Card reads waiting for Salvar or Ignorar. Their chat stays awaiting reply until then."""
+    return CardRead.objects.filter(status=CardRead.Status.PENDING, auto_saved=False)
+
+
+def with_needs_reply(queryset: QuerySet[Conversation]) -> QuerySet[Conversation]:
+    """Alias ``needs_reply``: unmuted and awaiting a reply or holding a pending card read."""
+    pending_card = Exists(pending_card_reads().filter(message__conversation=OuterRef("pk")))
+    needs_reply = Q(muted=False) & (Q(awaiting_reply=True) | pending_card)
+    return queryset.alias(needs_reply=ExpressionWrapper(needs_reply, output_field=BooleanField()))
 
 
 def _appt_data(a: Appointment | None) -> dict[str, Any] | None:
@@ -101,6 +114,11 @@ def enrich_conversations(conversations: Sequence[Conversation]) -> list[dict[str
         .distinct("conversation_id")
     }
     _load_action_targets(list(active_suggestions.values()))
+    with_pending_card = set(
+        pending_card_reads()
+        .filter(message__conversation_id__in=[c.id for c in conversations if not c.muted])
+        .values_list("message__conversation_id", flat=True)
+    )
     return [
         {
             "id": c.id,
@@ -108,7 +126,7 @@ def enrich_conversations(conversations: Sequence[Conversation]) -> list[dict[str
             "phone": c.phone,
             "push_name": c.push_name,
             "muted": c.muted,
-            "awaiting_reply": c.awaiting_reply,
+            "awaiting_reply": c.awaiting_reply or c.id in with_pending_card,
             "last_message_at": c.last_message_at,
             "last_message": last_msgs.get(c.id),
             "patients": [_inbox_patient(context) for context in patients_by_phone.get(c.phone, [])],

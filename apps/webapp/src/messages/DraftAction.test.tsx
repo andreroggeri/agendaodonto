@@ -41,6 +41,7 @@ const sent: ChatMessage = {
   source: 'live',
   is_reminder: false,
   timestamp: '2027-01-10T10:00:00Z',
+  card_read: null,
 }
 
 // aiScheduling 'pending' never answers /api/me/; 'failed' answers 400.

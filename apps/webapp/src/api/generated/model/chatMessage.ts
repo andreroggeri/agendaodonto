@@ -4,6 +4,7 @@
  * Agenda Odonto API
  * OpenAPI spec version: 1.0.0
  */
+import type { CardRead } from './cardRead';
 import type { ChatMessageSourceEnum } from './chatMessageSourceEnum';
 import type { ChatMessageTranscriptStatus } from './chatMessageTranscriptStatus';
 
@@ -18,4 +19,6 @@ export interface ChatMessage {
   readonly source: ChatMessageSourceEnum;
   readonly is_reminder: boolean;
   readonly timestamp: string;
+  /** Insurance card read from this image. */
+  readonly card_read: CardRead | null;
 }

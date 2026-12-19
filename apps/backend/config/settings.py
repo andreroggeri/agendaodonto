@@ -172,6 +172,10 @@ SPECTACULAR_SETTINGS = {
         "MessagingErrorCodeEnum": "core.whatsapp.ERROR_CODES",
         "ChatMessageSourceEnum": "conversations.models.ChatMessage.Source",
         "TranscriptStatusEnum": "conversations.models.ChatMessage.TranscriptStatus",
+        "SexEnum": "patients.models.Patient.Sex",
+        "CardReadStatusEnum": "cards.models.CardRead.Status",
+        "CardReadMatchKindEnum": "cards.models.CardRead.MatchKind",
+        "CardReviewErrorCodeEnum": "cards.serializers.REVIEW_ERROR_CODES",
         "ConversationFilterEnum": "conversations.filters.InboxFilter",
         "ReplyErrorCodeEnum": "conversations.serializers.REPLY_ERROR_CODES",
         "SuggestedReplyStatusEnum": "conversations.models.SuggestedReply.Status",
@@ -187,6 +191,7 @@ CELERY_TASK_ROUTES = {
     "conversations.tasks.transcribe_voice_note": {"queue": "ai"},
     "conversations.tasks.index_dentist_reply": {"queue": "ai"},
     "conversations.tasks.generate_suggested_reply": {"queue": "ai"},
+    "cards.tasks.read_insurance_card": {"queue": "ai"},
 }
 CELERY_BEAT_SCHEDULE = {
     "send-due-reminders": {"task": "reminders.tasks.send_due_reminders", "schedule": 5 * 60},

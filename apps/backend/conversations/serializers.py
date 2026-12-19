@@ -5,6 +5,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from appointments.models import MAX_DURATION, MIN_DURATION, Appointment
+from cards.serializers import CardReadSerializer
 from patients.models import Patient
 
 from .models import ChatMessage, ClinicSettings, SuggestedReply
@@ -125,7 +126,9 @@ class ConversationSerializer(serializers.Serializer):
     phone = serializers.CharField(read_only=True)
     push_name = serializers.CharField(read_only=True)
     muted = serializers.BooleanField(read_only=True)
-    awaiting_reply = serializers.BooleanField(read_only=True)
+    awaiting_reply = serializers.BooleanField(
+        read_only=True, help_text="Awaiting the Dentist's reply, or holding a card read to Salvar or Ignorar."
+    )
     last_message_at = serializers.DateTimeField(allow_null=True, read_only=True)
     last_message = ConversationLastMessageSerializer(allow_null=True, read_only=True)
     patients = ConversationPatientSerializer(many=True, read_only=True)
@@ -141,6 +144,8 @@ class ConversationSummarySerializer(serializers.Serializer):
 
 
 class ChatMessageSerializer(serializers.ModelSerializer):
+    card_read = CardReadSerializer(allow_null=True, read_only=True, help_text="Insurance card read from this image.")
+
     class Meta:
         model = ChatMessage
         fields = [
@@ -154,6 +159,7 @@ class ChatMessageSerializer(serializers.ModelSerializer):
             "source",
             "is_reminder",
             "timestamp",
+            "card_read",
         ]
         read_only_fields = fields
 
