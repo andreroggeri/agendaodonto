@@ -17,6 +17,7 @@ from datetime import date, datetime
 from functools import cache
 from typing import TYPE_CHECKING
 
+from django.utils import timezone
 from openai.types.chat import ChatCompletionMessageParam
 from openai.types.chat.completion_create_params import ResponseFormat
 
@@ -178,6 +179,14 @@ def parse_card_date(value: str, *, month_end: bool = False) -> date | None:
     return None
 
 
+def parse_birth_date(value: str) -> date | None:
+    """Like parse_card_date, but a two-digit year that lands in the future means the last century."""
+    parsed = parse_card_date(value)
+    if parsed is not None and parsed > timezone.localdate():
+        return parsed.replace(year=parsed.year - 100)
+    return parsed
+
+
 def _parse(content: str) -> dict[str, object]:
     try:
         payload = json.loads(content)
@@ -226,7 +235,7 @@ def read_card(
         plan_text_read=texts["plan_text_read"],
         card_number=card_number if card_number in candidates else "",
         beneficiary_name=texts["beneficiary_name"],
-        birth_date=parse_card_date(texts["birth_date"]),
+        birth_date=parse_birth_date(texts["birth_date"]),
         expiry=parse_card_date(texts["expiry"], month_end=True),
         product=texts["product"],
         sex_guess=sex if sex in SEXES else "",
