@@ -7,13 +7,14 @@ transaction, re-checking the slot at that moment. On `ActionError` nothing is wr
 from typing import Any
 
 from django.db import transaction
+from django.utils import timezone
 
 from appointments.models import Appointment
 from patients.models import Patient
 from reminders.services import plan_for_appointment
 
 from .models import SuggestedReply, normalize_phone
-from .scheduling_action import ActionType, SchedulingAction, check_action
+from .scheduling_action import ActionType, SchedulingAction, _duration, _Invalid, _time, check_action
 
 _Outcome = SuggestedReply.ActionOutcome
 _DONE = (_Outcome.ACCEPTED, _Outcome.EDITED, _Outcome.REMOVED)
@@ -28,11 +29,14 @@ def execute_action(reply: SuggestedReply, final: dict[str, Any] | None) -> Appoi
 
     `final` has the shape of the model's `scheduling` value. The type can't change; for move/cancel the
     Appointment must be the proposed one, for book any Patient may be picked. Returns the Appointment
-    booked, moved or cancelled. A reply already executed is not executed again: its Appointment is returned.
+    booked, moved or cancelled. A reply already executed is not executed again: the same values (a send retry)
+    return its Appointment; other values raise `ActionError`, as the Appointment must then change in the Agenda.
     """
     with transaction.atomic():
         locked = SuggestedReply.objects.select_for_update().select_related("conversation").get(pk=reply.pk)
         if locked.action_outcome in _DONE:
+            if not _same(final, locked.action_final):
+                raise ActionError(_already_done(locked.action_appointment))
             return locked.action_appointment
         proposed = locked.action_proposed
         if final is None:
@@ -59,7 +63,9 @@ def _check(final: dict[str, Any], proposed: dict[str, Any] | None) -> Scheduling
     appointment_id = proposed.get("appointment_id")
     appointments = {appointment_id} if appointment_id is not None else ()
     if appointment_id is not None:  # lock it so a parallel edit can't slip in between check and write
-        list(Appointment.objects.select_for_update().filter(pk=appointment_id))
+        appointment = Appointment.objects.select_for_update().filter(pk=appointment_id).first()
+        if appointment is None or appointment.status == Appointment.Status.CANCELLED:
+            raise ActionError("Essa consulta foi cancelada ou não existe mais.")
     check = check_action(final, patient_ids=patients, appointment_ids=appointments)
     if check.action is None:
         raise ActionError("Ação de agendamento inválida.")
@@ -109,3 +115,40 @@ def _record(
     reply.action_outcome = outcome
     reply.action_appointment = appointment
     reply.save(update_fields=["action_final", "action_outcome", "action_appointment", "updated_at"])
+
+
+def _same(final: dict[str, Any] | None, done: dict[str, Any] | None) -> bool:
+    """Whether a re-sent action has the values already carried out (`done` is in `to_json()` form)."""
+    if final is None or done is None:
+        return final is None and done is None
+    try:
+        return _normalized(final, done["duration"]) == done
+    except (_Invalid, ValueError, AttributeError):
+        return False
+
+
+def _normalized(final: dict[str, Any], duration: int) -> dict[str, Any]:
+    """`final` in `to_json()` form, keeping only what its type uses, as parsing does. Reads no rows."""
+    kind = ActionType(final.get("type"))
+    start = _time(final.get("start")) if kind in (ActionType.BOOK, ActionType.MOVE) else None
+    patient_id = final.get("patient_id") if kind == ActionType.BOOK else None
+    new_patient = final.get("new_patient") if kind == ActionType.BOOK and patient_id is None else None
+    appointment_id = final.get("appointment_id") if kind in (ActionType.MOVE, ActionType.CANCEL) else None
+    offered = (final.get("offered_times") or []) if kind == ActionType.OFFER_TIMES else []
+    action = SchedulingAction(
+        kind,
+        _duration(final, duration),
+        patient_id=patient_id,
+        new_patient=new_patient.strip() if isinstance(new_patient, str) else "",
+        appointment_id=appointment_id,
+        start=start,
+        offered_times=tuple(_time(t) for t in offered),
+    )
+    return action.to_json()
+
+
+def _already_done(appointment: Appointment | None) -> str:
+    if appointment is None:
+        return "Esta resposta já foi enviada com outra ação de agendamento. Para mudar, use a Agenda."
+    start = timezone.localtime(appointment.start)
+    return f"A ação já foi feita: consulta de {appointment.patient.name} em {start:%d/%m às %H:%M}. Para mudar, use a Agenda."
