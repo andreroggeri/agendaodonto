@@ -123,6 +123,22 @@ const PLANS: DentalPlan[] = [
 // Bodies of the Salvar requests in the current test.
 let savedBodies: unknown[] = []
 
+// The Dental plans API: a list, and create with the case-insensitive uniqueness rule.
+function servePlans() {
+  let plans = PLANS
+  server.use(
+    http.get<PathParams, never, DentalPlan[]>('/api/dental-plans/', () => HttpResponse.json(plans)),
+    http.post<PathParams, { name: string }>('/api/dental-plans/', async ({ request }) => {
+      const { name } = await request.json()
+      if (plans.some((p) => p.name.toLowerCase() === name.toLowerCase())) {
+        return HttpResponse.json({ name: ['Já existe um convênio com este nome.'] }, { status: 400 })
+      }
+      plans = [...plans, { id: 50, name }]
+      return HttpResponse.json({ id: 50, name }, { status: 201 })
+    }),
+  )
+}
+
 const LAYOUTS = ['laptop', 'phone'] as const
 type Layout = (typeof LAYOUTS)[number]
 
@@ -149,13 +165,13 @@ function serveThread(initial: CardRead, kind: Layout) {
       current = { ...current, status: 'saved' }
       return HttpResponse.json(current)
     }),
-    http.get<PathParams, never, DentalPlan[]>('/api/dental-plans/', () => HttpResponse.json(PLANS)),
     http.post<PathParams, never, CardRead>('/api/card-reads/:id/ignore/', ({ request }) => {
       requests.push(new URL(request.url).pathname)
       current = { ...current, status: 'ignored' }
       return HttpResponse.json(current)
     }),
   )
+  servePlans()
   mockScreen(kind)
   renderApp('/mensagens?conversationId=1')
   return requests
@@ -351,6 +367,14 @@ async function pickPlan(card: HTMLElement, option: string) {
   await userEvent.click(await screen.findByRole('option', { name: option }))
 }
 
+const OUTRA: CardRead = {
+  ...PENDING,
+  plan_name: 'outra',
+  dental_plan: null,
+  plan_text_read: 'ODONTO NOVA',
+  save_blocked_reason: 'Convênio não cadastrado.',
+}
+
 it.each(LAYOUTS)('Editar: saves the edited plan, card number and birth date (%s)', async (kind) => {
   serveThread(PENDING, kind)
   const card = await screen.findByRole('region', { name: 'Carteirinha detectada' })
@@ -411,6 +435,36 @@ it.each(LAYOUTS)('shows current → new only for differing fields, and again aft
   expect(card).not.toHaveTextContent('Atual: 5555')
 })
 
+it.each(LAYOUTS)('other plan: shows the text read and saves the Dental plan she picks (%s)', async (kind) => {
+  serveThread(OUTRA, kind)
+  const card = await screen.findByRole('region', { name: 'Carteirinha detectada' })
+  expect(within(card).getByText('Lido: ODONTO NOVA')).toBeInTheDocument()
+  await pickPlan(card, 'Sorriso Fictício')
+  expect(within(card).queryByText('Convênio não cadastrado.')).not.toBeInTheDocument()
+  await userEvent.click(within(card).getByRole('button', { name: 'Salvar' }))
+  await waitFor(() => expect(savedBodies).toEqual([{ patient_id: 3, values: { dental_plan_id: 6 } }]))
+})
+
+it.each(LAYOUTS)('other plan: creates the Dental plan in one tap and saves it (%s)', async (kind) => {
+  serveThread(OUTRA, kind)
+  const card = await screen.findByRole('region', { name: 'Carteirinha detectada' })
+  await userEvent.click(within(card).getByRole('button', { name: 'Criar convênio ODONTO NOVA' }))
+  await waitFor(() => expect(within(card).getByRole('button', { name: 'Salvar' })).toBeEnabled())
+  await userEvent.click(within(card).getByRole('button', { name: 'Salvar' }))
+  await waitFor(() => expect(savedBodies).toEqual([{ patient_id: 3, values: { dental_plan_id: 50 } }]))
+})
+
+it.each(LAYOUTS)('other plan: says when the Dental plan already exists (%s)', async (kind) => {
+  serveThread({ ...OUTRA, plan_text_read: 'SORRISO FICTÍCIO' }, kind)
+  const card = await screen.findByRole('region', { name: 'Carteirinha detectada' })
+  await userEvent.click(within(card).getByRole('button', { name: 'Criar convênio SORRISO FICTÍCIO' }))
+  expect(await within(card).findByText('Já existe um convênio com este nome.')).toBeInTheDocument()
+  expect(within(card).getByRole('button', { name: 'Salvar' })).toBeDisabled()
+  await pickPlan(card, 'Sorriso Fictício')
+  expect(within(card).queryByText('Já existe um convênio com este nome.')).not.toBeInTheDocument()
+  expect(within(card).getByRole('button', { name: 'Salvar' })).toBeEnabled()
+})
+
 it.each(LAYOUTS)('an expired card shows "vencida" and still saves (%s)', async (kind) => {
   const requests = serveThread({ ...PENDING, expired: true, expiry: '2020-01-31' }, kind)
   const card = await screen.findByRole('region', { name: 'Carteirinha detectada' })
@@ -424,6 +478,13 @@ it.each(LAYOUTS)('marks an unreadable field and asks for another photo (%s)', as
   const card = await screen.findByRole('region', { name: 'Carteirinha detectada' })
   expect(within(card).getByText('ilegível')).toBeInTheDocument()
   expect(within(card).getByText('peça outra foto')).toBeInTheDocument()
+})
+
+it.each(LAYOUTS)('an unreadable plan shows "ilegível", not the picker (%s)', async (kind) => {
+  serveThread({ ...PENDING, plan_name: '', dental_plan: null, plan_text_read: '', unreadable: ['plan'] }, kind)
+  const card = await screen.findByRole('region', { name: 'Carteirinha detectada' })
+  expect(within(card).getByText('ilegível')).toBeInTheDocument()
+  expect(within(card).queryByRole('textbox', { name: 'Convênio' })).not.toBeInTheDocument()
 })
 
 it.each(LAYOUTS)('highlights an empty card number (%s)', async (kind) => {
