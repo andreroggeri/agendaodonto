@@ -13,6 +13,7 @@ from django.utils import timezone
 from ai.client import AIDisabledError, AIError, AIPriority, AIUnavailableError
 from ai.tasks import AI_TASK_MAX_RETRIES, require_live_source, run_ai_task
 from ai.whisper import resolve_whisper_url, transcribe_audio
+from cards.models import CardRead
 from core.messaging import MessagingError, MessagingUnavailable, fetch_audio
 
 from .models import ACTIVE_SUGGESTION_STATUSES, AUDIO_MESSAGE_TYPE, ChatMessage, Conversation, SuggestedReply
@@ -53,11 +54,35 @@ def record_live_suggestion_message(conversation: Conversation, message: ChatMess
 
     next_status = SuggestedReply.Status.REPLIED_ELSEWHERE if message.from_me else SuggestedReply.Status.SUPERSEDED
     suggestions.filter(status__in=ACTIVE_SUGGESTION_STATUSES).update(status=next_status, updated_at=timezone.now())
-    if message.from_me or conversation.muted or not (message.text.strip() or message.transcript.strip()):
+    if message.from_me or conversation.muted or not _has_draftable_content(message):
         return
 
     suggestion = suggestions.create(trigger_message=message)
     transaction.on_commit(partial(_enqueue_suggested_reply, suggestion.id, AIPriority.LOW, SUGGESTION_DEBOUNCE_SECONDS))
+
+
+def _has_draftable_content(message: ChatMessage) -> bool:
+    if message.text.strip() or message.transcript.strip():
+        return True
+    return CardRead.objects.filter(message=message).exclude(status=CardRead.Status.FAILED).exists()
+
+
+def on_card_read_finished(conversation_id: int, message_id: int) -> None:
+    """Draft again for a newly read card photo if it is still the latest live Patient message.
+
+    Supersedes an attempt queued for the caption, so the draft sees the card, but never one the Dentist
+    requested. Runs once per read.
+    """
+    with transaction.atomic():
+        conversation = Conversation.objects.select_for_update().filter(pk=conversation_id).first()
+        if conversation is None or conversation.muted:
+            return
+        active = conversation.suggested_replies.filter(status__in=ACTIVE_SUGGESTION_STATUSES)
+        if active.filter(trigger_message__isnull=True).exists():
+            return  # The Dentist asked for a draft; it outranks an automatic one.
+        message = conversation.messages.filter(pk=message_id, from_me=False, source=ChatMessage.Source.LIVE).first()
+        if message is not None and is_latest_live_message(conversation, message):
+            record_live_suggestion_message(conversation, message)
 
 
 def request_suggested_reply(conversation: Conversation, *, steering_hint: str = "") -> SuggestedReply:

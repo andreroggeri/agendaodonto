@@ -8,6 +8,7 @@ import json
 import logging
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
+from unittest.mock import MagicMock
 
 import boto3
 import httpx2
@@ -22,7 +23,8 @@ from cards import tasks as card_tasks
 from cards.models import CardRead
 from cards.reading import CardReading
 from config.celery import app as celery_app
-from conversations.models import IMAGE_MESSAGE_TYPE, ChatMessage, Conversation
+from conversations import tasks as conversation_tasks
+from conversations.models import IMAGE_MESSAGE_TYPE, ChatMessage, Conversation, SuggestedReply
 from dental_plans.models import DentalPlan
 from patients.models import Patient
 from tests.test_card_reading import _synthetic_card
@@ -251,7 +253,8 @@ def test_tentar_novamente_runs_the_read_at_high_priority_and_leaves_the_reading_
 
     failed.refresh_from_db()
     assert (failed.status, failed.retrying) == (ends, False)
-    assert [call["priority"] for call in calls] == ["high"]  # one attempt, no backoff
+    reads = [call for call in calls if "image_url" in json.dumps(call["body"]["messages"])]
+    assert [call["priority"] for call in reads] == ["high"]  # one attempt, no backoff (a pending read also drafts)
     assert len(messaging.calls) == 0  # the stored photo, not a new download
     awaiting = api.get("/api/conversations/summary/").json()["awaiting_reply_count"]
     assert awaiting == (1 if ends == "pending" else 0)
@@ -382,3 +385,63 @@ def test_empty_card_number_and_birth_date_are_never_ja_cadastrado(ai, messaging,
 
     read = CardRead.objects.get()
     assert (read.patient, read.card_number, read.birth_date, read.auto_saved) == (patient, "", None, False)
+
+
+def test_a_card_on_the_latest_message_queues_a_draft_and_other_images_do_not(
+    ai, messaging, eager_celery, monkeypatch, django_capture_on_commit_callbacks
+):
+    queued = MagicMock()
+    monkeypatch.setattr(conversation_tasks.generate_suggested_reply, "apply_async", queued)
+    _, reply = ai
+    start = datetime(2026, 12, 6, 12, 0, tzinfo=UTC)
+
+    reply({"is_card": False})
+    with django_capture_on_commit_callbacks(execute=True):
+        assert _run(_image("PHOTO", timestamp=start)) == "not_a_card"
+    assert not SuggestedReply.objects.exists()
+
+    reply()
+    card = _image("CARD", timestamp=start + timedelta(minutes=1))
+    with django_capture_on_commit_callbacks(execute=True):
+        assert _run(card) == CardRead.Status.PENDING
+    suggestion = SuggestedReply.objects.get()
+    assert (suggestion.trigger_message, suggestion.status) == (card, SuggestedReply.Status.PENDING)
+    queued.assert_called_once_with(args=(suggestion.id, "low"), countdown=25, retry=False)
+
+    # A card read that finishes after a newer message arrived does not draft.
+    with django_capture_on_commit_callbacks(execute=True):
+        assert _run(_image("OLDER_CARD", timestamp=start - timedelta(minutes=1))) == CardRead.Status.PENDING
+    assert SuggestedReply.objects.count() == 1
+
+
+def test_a_captioned_card_read_after_the_debounce_drafts_again_with_the_card(
+    ai, messaging, eager_celery, monkeypatch, django_capture_on_commit_callbacks
+):
+    queued = MagicMock()
+    monkeypatch.setattr(conversation_tasks.generate_suggested_reply, "apply_async", queued)
+    card = _image("CAPTIONED", text="Boa tarde, segue a carteirinha")
+    conversation_tasks.record_live_suggestion_message(card.conversation, card)  # what ingest does for the caption
+    caption_attempt = SuggestedReply.objects.get()
+
+    with django_capture_on_commit_callbacks(execute=True):
+        assert _run(card) == CardRead.Status.PENDING
+
+    caption_attempt.refresh_from_db()
+    card_attempt = SuggestedReply.objects.exclude(pk=caption_attempt.pk).get()
+    assert (caption_attempt.status, card_attempt.status) == (SuggestedReply.Status.SUPERSEDED, "pending")
+    assert card_attempt.trigger_message == card
+    assert queued.call_args.kwargs["args"] == (card_attempt.id, "low")
+
+
+def test_a_finished_card_read_keeps_the_draft_the_dentist_asked_for(
+    ai, messaging, eager_celery, monkeypatch, django_capture_on_commit_callbacks
+):
+    monkeypatch.setattr(conversation_tasks.generate_suggested_reply, "apply_async", MagicMock())
+    card = _image("UNCAPTIONED")
+    requested = conversation_tasks.request_suggested_reply(card.conversation, steering_hint="Agradeça a carteirinha")
+    SuggestedReply.objects.filter(pk=requested.pk).update(status=SuggestedReply.Status.READY, draft_text="Obrigada!")
+
+    with django_capture_on_commit_callbacks(execute=True):
+        assert _run(card) == CardRead.Status.PENDING
+
+    assert list(SuggestedReply.objects.values_list("pk", "status")) == [(requested.pk, SuggestedReply.Status.READY)]
