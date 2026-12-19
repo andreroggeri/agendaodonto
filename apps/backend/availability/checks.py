@@ -2,7 +2,7 @@
 
 Used by the AI scheduling actions (see #207): `free_ranges` lists the free time to offer, and
 `check_slot` says whether one proposed time can be booked. All times are in America/Sao_Paulo.
-Ranges are half-open, so an Appointment ending at 10:00 does not clash with one starting at 10:00.
+Returned ranges are in São Paulo time. Ranges are half-open, so an Appointment ending at 10:00 does not clash with one starting at 10:00.
 Past times are never free.
 """
 
@@ -19,6 +19,7 @@ from appointments.models import MAX_DURATION, Appointment
 from .models import TimeOff, WorkingHours
 
 SP = ZoneInfo("America/Sao_Paulo")
+ROUND_MINUTES = 5  # the free time left today starts on a whole 5 minutes
 
 
 @dataclass(frozen=True)
@@ -53,10 +54,11 @@ class SlotCheck:
 def free_ranges(start_date: date, days: int = 14) -> list[Range]:
     """Free time from the start of `start_date` for `days` days, sorted."""
     window = Range(_at(start_date, time()), _at(start_date + timedelta(days=days), time()))
-    busy = [Range(window.start, max(window.start, timezone.now()))]
+    busy = [Range(window.start, max(window.start, _now_rounded_up()))]
     busy += [_time_off_range(t) for t in _time_off_in(window)]
     busy += [_appointment_range(a) for a in _appointments_in(window)]
-    return _subtract(_open_ranges(window), busy)
+    free = _subtract(_open_ranges(window), busy)
+    return [Range(r.start.astimezone(SP), r.end.astimezone(SP)) for r in free]
 
 
 def check_slot(start: datetime, duration: int, ignore_appointment: Appointment | None = None) -> SlotCheck:
@@ -72,6 +74,13 @@ def check_slot(start: datetime, duration: int, ignore_appointment: Appointment |
     if clashes := [a for a in _appointments_in(slot) if a.pk != ignored]:
         return SlotCheck(Blocker.APPOINTMENT, appointment=clashes[0])
     return SlotCheck()
+
+
+def _now_rounded_up() -> datetime:
+    """Now, rounded up to a whole ROUND_MINUTES, so the first free range today starts at a time worth offering."""
+    now = timezone.now().astimezone(SP)
+    floor = now.replace(minute=now.minute - now.minute % ROUND_MINUTES, second=0, microsecond=0)
+    return floor if floor == now else floor + timedelta(minutes=ROUND_MINUTES)
 
 
 def _at(day: date, at: time) -> datetime:

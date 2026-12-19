@@ -107,6 +107,24 @@ class TestFreeRanges:
 
         assert free_ranges(MONDAY, days=1) == [Range(at(MONDAY, 9, 30), at(MONDAY, 12)), r(MONDAY, 14, 18)]
 
+    def test_now_cut_is_rounded_up_to_5_minutes(self, now):
+        now(at(MONDAY, 9, 31).replace(second=7, microsecond=123))
+
+        assert free_ranges(MONDAY, days=1)[0].start == at(MONDAY, 9, 35)
+
+    def test_ranges_are_in_sao_paulo_time_with_a_utc_now_and_db_appointment(self, now):
+        now(at(MONDAY, 9, 2).astimezone(ZoneInfo("UTC")))
+        book(at(MONDAY, 10), duration=60)
+
+        ranges = free_ranges(MONDAY, days=1)
+
+        assert [(x.start.strftime("%H:%M"), x.end.strftime("%H:%M")) for x in ranges] == [
+            ("09:05", "10:00"),
+            ("11:00", "12:00"),
+            ("14:00", "18:00"),
+        ]
+        assert {x.start.tzinfo for x in ranges} | {x.end.tzinfo for x in ranges} == {SP}
+
     def test_days_fully_in_the_past_are_empty(self, now):
         now(at(plus(MONDAY, 2), 12))
 
