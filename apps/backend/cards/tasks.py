@@ -12,6 +12,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from celery import Task, shared_task
 from celery.exceptions import OperationalError
 from django.db import transaction
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
@@ -24,7 +25,7 @@ from dental_plans.models import DentalPlan
 
 from . import photo_store
 from .matching import match_patient
-from .models import CardRead
+from .models import RETRY_STALE_AFTER, CardRead
 from .reading import CardReading, UnreadableImageError, ocr_text, read_card
 from .review import SINGLE_MATCHES, ReviewRefused, matches_patient
 
@@ -66,7 +67,7 @@ def retry_card_read(read_id: int) -> CardRead:
     read = get_object_or_404(CardRead.objects.select_related("message__conversation"), pk=read_id)
     if read.status != CardRead.Status.FAILED:
         raise ReviewRefused("not_failed", "Esta carteirinha já foi lida.", conflict=True)
-    if read.retrying:
+    if read.is_retrying:
         return read
     if not is_enabled():
         raise ReviewRefused("card_reading_off", "A leitura de carteirinhas está desligada.")
@@ -80,9 +81,9 @@ def retry_card_read(read_id: int) -> CardRead:
         raise ReviewRefused("photo_expired", "A foto expirou. Peça uma nova foto da carteirinha.")
     with transaction.atomic():
         # Claim atomically: a read already retrying keeps its single queued task.
-        if CardRead.objects.filter(pk=read.pk, status=CardRead.Status.FAILED, retrying=False).update(
-            retrying=True, updated_at=timezone.now()
-        ):
+        not_retrying = Q(retrying=False) | Q(updated_at__lt=timezone.now() - RETRY_STALE_AFTER)
+        claim = CardRead.objects.filter(not_retrying, pk=read.pk, status=CardRead.Status.FAILED)
+        if claim.update(retrying=True, updated_at=timezone.now()):
             transaction.on_commit(partial(enqueue_card_read, read.message_id, AIPriority.HIGH))
     read.refresh_from_db()
     return read
@@ -125,7 +126,11 @@ def read_insurance_card(
         return _finish_failed(message, photo.key, type(cause).__name__)
 
     max_retries = 0 if priority == AIPriority.HIGH else AI_TASK_MAX_RETRIES
-    return run_ai_task(self, work, max_retries=max_retries, on_exhausted=on_exhausted)
+    try:
+        return run_ai_task(self, work, max_retries=max_retries, on_exhausted=on_exhausted)
+    finally:
+        if priority == AIPriority.HIGH:  # a retry run, whatever its outcome (HIGH never retries)
+            _stop_retrying(message_id)
 
 
 def _read(message: ChatMessage, photo: _Photo, priority: AIPriority, *, had_row: bool) -> str:

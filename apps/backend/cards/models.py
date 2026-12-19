@@ -1,8 +1,14 @@
+from datetime import timedelta
+
 from django.db import models
+from django.utils import timezone
 
 from conversations.models import ChatMessage
 from dental_plans.models import DentalPlan
 from patients.models import Patient
+
+# A retry run takes one OCR pass and one vision call. One still "retrying" after this was lost.
+RETRY_STALE_AFTER = timedelta(minutes=5)
 
 
 class CardRead(models.Model):
@@ -64,3 +70,8 @@ class CardRead(models.Model):
 
     def __str__(self) -> str:
         return f"CardRead {self.pk} ({self.status})"
+
+    @property
+    def is_retrying(self) -> bool:
+        """A retry is queued or running. A lost run (worker restart) stops counting after RETRY_STALE_AFTER."""
+        return self.retrying and self.updated_at > timezone.now() - RETRY_STALE_AFTER

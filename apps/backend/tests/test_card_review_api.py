@@ -573,6 +573,18 @@ def test_retry_run_that_is_skipped_or_cannot_be_queued_shows_the_failure_again(
     assert (failed.status, failed.retrying) == (Status.FAILED, False)
 
 
+def test_a_lost_retry_run_can_be_retried_again(api, ai_on, conversation, failed, queued):
+    # The worker restarted mid-run, so nothing cleared the flag.
+    stale = timezone.now() - timedelta(minutes=6)
+    CardRead.objects.filter(pk=failed.pk).update(retrying=True, updated_at=stale)
+    read = _thread_read(api, conversation)
+    assert (read["retrying"], read["retry_available"]) == (False, True)
+
+    response = api.post(f"/api/card-reads/{failed.id}/retry/", {})
+
+    assert (response.status_code, response.json()["retrying"]) == (202, True)
+
+
 @pytest.mark.parametrize(
     ("change", "status_code", "code"),
     [
