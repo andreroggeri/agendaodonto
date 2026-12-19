@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { Prisma } from './generated/prisma/client';
 
 function required(name: string): string {
   const value = process.env[name];

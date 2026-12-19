@@ -16,6 +16,7 @@ curl -H "Authorization: Bearer local-dev-token" localhost:3000/session/qr
 ```
 
 Without Docker: `npm ci && npx prisma migrate deploy && npm run dev` (needs the env vars below).
+`npm ci` also runs `prisma generate`, which writes the Prisma Client to `src/generated/` (git-ignored).
 
 Checks: `npm run build`, `npm run lint`, `npm test`.
 The database tests run only when `DATABASE_URL` points to a migrated database.
