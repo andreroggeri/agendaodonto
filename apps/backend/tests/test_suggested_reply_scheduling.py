@@ -145,7 +145,7 @@ def test_valid_book_is_stored(model, suggestion, maria):
     book = action("book", patient_id=maria.id, start="2027-01-04T15:00")
     model.queue([reply(book)])
     stored = run(suggestion)
-    assert stored.action_proposed == book
+    assert stored.action_proposed == {**book, "start": at(15), "duration": 30}
     assert (stored.action_outcome, stored.action_blocked_reason, stored.action_times_unverified) == ("", "", False)
     assert stored.draft_text == "Oi, Maria! Tenho segunda às 15h, pode ser?"
 
@@ -179,7 +179,7 @@ def test_busy_offered_time_twice_is_kept_unverified(model, suggestion, consulta)
     model.queue([reply(busy), reply(busy)])
     stored = run(suggestion)
     assert model.call_count == 2
-    assert (stored.action_proposed, stored.action_times_unverified) == (busy, True)
+    assert (stored.action_proposed, stored.action_times_unverified) == ({**busy, "duration": 30}, True)
 
 
 def test_unknown_ids_drop_the_action_but_keep_the_draft(model, suggestion, maria, caplog):

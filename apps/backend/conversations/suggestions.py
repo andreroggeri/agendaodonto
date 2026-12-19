@@ -3,7 +3,7 @@
 import json
 import logging
 from dataclasses import dataclass, field
-from typing import Literal, TypedDict
+from typing import Any, Literal, TypedDict
 
 from django.conf import settings
 from django.db.models.functions import TruncSecond
@@ -125,8 +125,8 @@ class ReplyDraft:
     latency_ms: int
     prompt_tokens: int | None
     completion_tokens: int | None
-    # Scheduling action (#472): the model's raw `scheduling` value when it passed the checks, else None.
-    action_proposed: object = None
+    # Scheduling action (#472): the checked action as `SchedulingAction.to_json()`, or None if none or dropped.
+    action_proposed: dict[str, Any] | None = None
     action_check: ActionCheck = field(default_factory=ActionCheck)
     action_times_unverified: bool = False
 
@@ -354,7 +354,7 @@ def draft_suggestion(conversation: Conversation, *, priority: AIPriority, steeri
         latency_ms=completion.latency_ms,
         prompt_tokens=completion.prompt_tokens,
         completion_tokens=completion.completion_tokens,
-        action_proposed=outcome["scheduling"] if check.action else None,
+        action_proposed=check.action.to_json() if check.action else None,
         action_check=check,
         action_times_unverified=unverified,
     )
