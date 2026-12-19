@@ -150,6 +150,28 @@ class TestSend:
         assert send(api, draft(action("book", patient_id=maria.pk, start=iso(15))), {}).status_code == 201
         assert not Appointment.objects.exists()
 
+    def test_an_action_sent_with_the_flag_off_is_refused_and_nothing_is_sent(self, api, settings, maria, gateway):
+        proposed = action("book", patient_id=maria.pk, start=iso(15))
+        reply = draft(proposed)
+        settings.AI_SCHEDULING_ENABLED = False
+        off = {
+            "code": "action_failed",
+            "detail": "O agendamento pela IA está desligado. Envie só o texto ou agende na Agenda.",
+        }
+
+        response = send(api, reply, {"action": proposed})
+        assert (response.status_code, response.json()) == (400, off)
+        body = {"text": "Oi", "suggestion_id": reply.id, "action": proposed}
+        response = api.post(f"{BASE}{reply.conversation_id}/messages/", body)
+        assert (response.status_code, response.json()) == (400, off)
+
+        gateway.assert_not_called()
+        reply.refresh_from_db()
+        assert (reply.status, reply.action_outcome) == (Status.READY, "")
+        assert not Appointment.objects.exists()
+        body = {"text": "Oi", "suggestion_id": reply.id, "action": None}
+        assert api.post(f"{BASE}{reply.conversation_id}/messages/", body).status_code == 201
+
     def test_clash_returns_the_reason_and_sends_nothing(self, api, maria, gateway):
         Appointment.objects.create(patient=maria, start=datetime(2027, 1, 4, 15, tzinfo=SP), duration=60)
         reply = draft(action("book", new_patient="Ana Lima", start=iso(15)))

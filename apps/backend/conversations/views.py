@@ -40,6 +40,7 @@ logger = logging.getLogger(__name__)
 EMPTY_REPLY_DETAIL = "A mensagem não pode estar vazia."
 INVALID_ACTION_DETAIL = "Ação de agendamento inválida."
 CONFIRM_ACTION_DETAIL = "Confirme ou remova a ação de agendamento."
+SCHEDULING_OFF_DETAIL = "O agendamento pela IA está desligado. Envie só o texto ou agende na Agenda."
 TIMEOUT_DETAIL = "O envio demorou demais e pode já ter sido entregue. Verifique antes de tentar novamente."
 REPLY_ERROR_RESPONSES = {
     400: OpenApiResponse(
@@ -107,6 +108,13 @@ def _release_suggestion(suggestion: SuggestedReply, last_message_at: datetime | 
             edit_distance=None,
             updated_at=timezone.now(),
         )
+
+
+def _refuse_action_if_scheduling_off(data: dict[str, Any]) -> None:
+    """A browser opened before the flag went off still sends the action: refuse it so the Dentist never thinks
+    the booking happened when only the text went out."""
+    if not settings.AI_SCHEDULING_ENABLED and data.get("action") is not None:
+        raise ActionError(SCHEDULING_OFF_DETAIL)
 
 
 def _send_suggestion(conversation: Conversation, suggestion_id: int, data: dict[str, Any]) -> Response:
@@ -256,6 +264,7 @@ class ConversationViewSet(viewsets.GenericViewSet):
         body.is_valid(raise_exception=True)
         data = cast(dict[str, Any], body.validated_data)
         try:
+            _refuse_action_if_scheduling_off(data)
             if "suggestion_id" in data:
                 return _send_suggestion(conversation, data["suggestion_id"], data)
             message = send_reply(conversation, data["text"])
@@ -289,8 +298,10 @@ class ConversationViewSet(viewsets.GenericViewSet):
         if not body.is_valid() and "action" in body.errors:
             return _reply_error_response(ActionError(INVALID_ACTION_DETAIL))
         body.is_valid(raise_exception=True)
+        data = cast(dict[str, Any], body.validated_data)
         try:
-            return _send_suggestion(self.get_object(), int(suggestion_id), cast(dict[str, Any], body.validated_data))
+            _refuse_action_if_scheduling_off(data)
+            return _send_suggestion(self.get_object(), int(suggestion_id), data)
         except (ReplyError, ActionError, messaging.MessagingError) as exc:
             return _reply_error_response(exc)
 
