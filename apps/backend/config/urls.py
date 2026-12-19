@@ -16,6 +16,7 @@ api_patterns = [
     path("", include("appointments.urls")),
     path("", include("reminders.urls")),
     path("", include("conversations.urls")),
+    path("", include("cards.urls")),
 ]
 
 internal_patterns = [

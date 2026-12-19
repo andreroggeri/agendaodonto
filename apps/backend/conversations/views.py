@@ -213,7 +213,11 @@ class ConversationViewSet(viewsets.GenericViewSet):
     @extend_schema(operation_id="api_conversations_messages_list", responses=s.ChatMessageSerializer(many=True))
     @action(detail=True, methods=["get"], url_path="messages", filter_backends=[])
     def messages(self, request: Request, pk: str | None = None) -> Response:
-        items = self.get_object().messages.order_by("timestamp", "id")
+        items = (
+            self.get_object()
+            .messages.select_related("card_read__patient", "card_read__dental_plan")
+            .order_by("timestamp", "id")
+        )
         return Response(s.ChatMessageSerializer(items, many=True).data)
 
     @extend_schema(

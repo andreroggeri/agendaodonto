@@ -30,6 +30,7 @@ const failedAudio = (id: number): ChatMessage => ({
   source: 'live',
   is_reminder: false,
   timestamp: '2026-05-10T10:00:00Z',
+  card_read: null,
 })
 
 it('keeps every in-flight transcription retry disabled, not only the latest', async () => {

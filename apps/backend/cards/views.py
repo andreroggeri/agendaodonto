@@ -1,0 +1,64 @@
+from collections.abc import Callable
+
+from django.http import Http404, HttpResponse
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiResponse, extend_schema
+from rest_framework import status, viewsets
+from rest_framework.decorators import action
+from rest_framework.request import Request
+from rest_framework.response import Response
+
+from . import photo_store, review
+from .models import CardRead
+from .serializers import CardReadSerializer, CardReviewErrorSerializer
+
+REVIEW_RESPONSES = {
+    200: CardReadSerializer,
+    400: OpenApiResponse(CardReviewErrorSerializer, description="The read can't be saved as it is."),
+    409: OpenApiResponse(CardReviewErrorSerializer, description="The read was already reviewed."),
+}
+
+
+def _review(do: Callable[[int], CardRead], read_id: int) -> Response:
+    try:
+        read = do(read_id)
+    except review.ReviewRefused as refused:
+        code = status.HTTP_409_CONFLICT if refused.conflict else status.HTTP_400_BAD_REQUEST
+        return Response({"code": refused.code, "detail": refused.detail}, status=code)
+    return Response(CardReadSerializer(read).data)
+
+
+class CardReadViewSet(viewsets.GenericViewSet):
+    """Dentist-authenticated review of Insurance card reads. Reads are listed in the Mensagens thread."""
+
+    queryset = CardRead.objects.select_related("patient", "dental_plan")
+    serializer_class = CardReadSerializer
+    pagination_class = None
+    filter_backends = []
+    http_method_names = ["get", "post", "head", "options"]
+
+    @extend_schema(
+        operation_id="api_card_reads_photo",
+        responses={(200, "image/*"): OpenApiTypes.BINARY, 404: OpenApiResponse(description="Photo expired.")},
+    )
+    @action(detail=True, methods=["get"], url_path="photo")
+    def photo(self, request: Request, pk: str | None = None) -> HttpResponse:
+        read = self.get_object()
+        if not read.photo_key or not photo_store.is_enabled():
+            raise Http404
+        if (stored := photo_store.get(read.photo_key)) is None:
+            raise Http404
+        data, content_type = stored
+        response = HttpResponse(data, content_type=content_type)
+        response["Cache-Control"] = "private, no-store"
+        return response
+
+    @extend_schema(operation_id="api_card_reads_save", request=None, responses=REVIEW_RESPONSES)
+    @action(detail=True, methods=["post"], url_path="save")
+    def save_read(self, request: Request, pk: str | None = None) -> Response:
+        return _review(review.save_to_patient, self.get_object().pk)
+
+    @extend_schema(operation_id="api_card_reads_ignore", request=None, responses=REVIEW_RESPONSES)
+    @action(detail=True, methods=["post"], url_path="ignore")
+    def ignore(self, request: Request, pk: str | None = None) -> Response:
+        return _review(review.ignore, self.get_object().pk)
