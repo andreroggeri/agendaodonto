@@ -117,6 +117,15 @@ describe('HttpMessageForwarder', () => {
     ]);
   });
 
+  it('forwards live images with type imageMessage and the caption as text', async () => {
+    const { forwarder, requests } = setup();
+    const image = msg({ id: 'IMG_1' }, { imageMessage: { caption: 'Minha carteirinha', mimetype: 'image/jpeg' } });
+    expect(await forwarder.forward([image], 'live')).toBe(1);
+    expect(requests[0].messages).toEqual([
+      expect.objectContaining({ externalId: 'IMG_1', type: 'imageMessage', text: 'Minha carteirinha', source: 'live' }),
+    ]);
+  });
+
   it('resolves @lid via contacts, chats, remoteJidAlt, incoming participantAlt, and falls back to null', async () => {
     const { forwarder, requests } = setup();
     forwarder.recordContacts([

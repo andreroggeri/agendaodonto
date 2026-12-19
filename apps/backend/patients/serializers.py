@@ -1,10 +1,14 @@
+import datetime
+
 import phonenumbers
+from django.utils import timezone
 from rest_framework import serializers
 
 from .models import Patient
 
 PHONE_REGION = "BR"
 INVALID_PHONE = "Telefone inválido. Use DDD e número, ex.: (11) 91234-5678."
+FUTURE_BIRTH_DATE = "A data de nascimento não pode ser no futuro."
 
 
 def to_e164(phone: str) -> str:
@@ -23,7 +27,13 @@ class PatientSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Patient
-        fields = ["id", "name", "phone", "sex", "dental_plan", "dental_plan_name", "card_number"]
+        fields = ["id", "name", "phone", "sex", "dental_plan", "dental_plan_name", "card_number", "birth_date"]
 
     def validate_phone(self, phone: str) -> str:
         return to_e164(phone)
+
+    def validate_birth_date(self, birth_date: datetime.date | None) -> datetime.date | None:
+        # The practice's local date: the server runs in UTC, the Dentist in São Paulo.
+        if birth_date is not None and birth_date > timezone.localdate():
+            raise serializers.ValidationError(FUTURE_BIRTH_DATE)
+        return birth_date

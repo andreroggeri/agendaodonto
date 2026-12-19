@@ -65,6 +65,47 @@ spec:
         - protocol: TCP
           port: {{ .port }}
     {{- end }}
+{{- if .Values.cardPhotos.endpoint }}
+---
+# Card photo store: only web, worker, and beat may reach Garage. Policies add up,
+# so this widens backend-egress and beat-egress without touching worker-ai.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $fullName }}-card-photos-egress
+  labels:
+    {{- include "agendaodonto.labels" (dict "root" . "component" "backend") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ $appName }}
+      app.kubernetes.io/instance: {{ .Release.Name }}
+    matchExpressions:
+      - key: app.kubernetes.io/component
+        operator: In
+        values:
+          - web
+          - worker
+          - beat
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.cardPhotos.networkPolicy.namespace | quote }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.cardPhotos.networkPolicy.port }}
+    {{- range .Values.cardPhotos.networkPolicy.external }}
+    - to:
+        - ipBlock:
+            cidr: {{ .cidr | quote }}
+      ports:
+        - protocol: TCP
+          port: {{ .port }}
+    {{- end }}
+{{- end }}
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy

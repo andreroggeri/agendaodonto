@@ -42,10 +42,7 @@ SCHEDULING_SCHEMA: dict[str, Any] = {
                 "appointment_id": _NULLABLE_INT,
                 "start": {**_NULLABLE_STR, "description": "ISO 8601, horário de São Paulo"},
                 "offered_times": {"type": "array", "items": {"type": "string"}},
-                "duration": {
-                    **_NULLABLE_INT,
-                    "description": "minutos; null mantém a duração da consulta (move) ou usa a padrão (book)",
-                },
+                "duration": {**_NULLABLE_INT, "description": "minutos; null usa a duração padrão"},
             },
             "required": ["type", "patient_id", "new_patient", "appointment_id", "start", "offered_times", "duration"],
             "additionalProperties": False,
