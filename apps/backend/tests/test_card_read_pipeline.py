@@ -327,3 +327,22 @@ def test_a_card_on_the_latest_message_queues_a_draft_and_other_images_do_not(
     with django_capture_on_commit_callbacks(execute=True):
         assert _run(_image("OLDER_CARD", timestamp=start - timedelta(minutes=1))) == CardRead.Status.PENDING
     assert SuggestedReply.objects.count() == 1
+
+
+def test_a_captioned_card_read_after_the_debounce_drafts_again_with_the_card(
+    ai, messaging, eager_celery, monkeypatch, django_capture_on_commit_callbacks
+):
+    queued = MagicMock()
+    monkeypatch.setattr(conversation_tasks.generate_suggested_reply, "apply_async", queued)
+    card = _image("CAPTIONED", text="Boa tarde, segue a carteirinha")
+    conversation_tasks.record_live_suggestion_message(card.conversation, card)  # what ingest does for the caption
+    caption_attempt = SuggestedReply.objects.get()
+
+    with django_capture_on_commit_callbacks(execute=True):
+        assert _run(card) == CardRead.Status.PENDING
+
+    caption_attempt.refresh_from_db()
+    card_attempt = SuggestedReply.objects.exclude(pk=caption_attempt.pk).get()
+    assert (caption_attempt.status, card_attempt.status) == (SuggestedReply.Status.SUPERSEDED, "pending")
+    assert card_attempt.trigger_message == card
+    assert queued.call_args.kwargs["args"] == (card_attempt.id, "low")
