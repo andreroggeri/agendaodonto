@@ -1,8 +1,9 @@
 from datetime import time
 
 import pytest
+from django.contrib import admin
 from django.core.exceptions import ValidationError
-from django.db import connection
+from django.db import DatabaseError, connection, transaction
 from django.test.utils import CaptureQueriesContext
 from rest_framework.exceptions import NotFound
 
@@ -87,6 +88,17 @@ class TestWorkingHours:
         sql = [q["sql"] for q in queries.captured_queries]
         lock = next(i for i, q in enumerate(sql) if "pg_advisory_xact_lock" in q)
         assert lock < next(i for i, q in enumerate(sql) if q.startswith("DELETE"))
+
+    def test_admin_save_takes_the_week_lock_before_the_overlap_check(self, client, as_dentist):
+        data = {"weekday": 1, "start_time": "08:00", "end_time": "12:00"}
+        with CaptureQueriesContext(connection) as queries:
+            response = client.post("/admin/availability/workinghours/add/", data, headers=as_dentist)
+
+        assert response.status_code == 302, response.content
+        sql = [q["sql"] for q in queries.captured_queries]
+        lock = next(i for i, q in enumerate(sql) if "pg_advisory_xact_lock" in q)
+        assert lock < next(i for i, q in enumerate(sql) if '"availability_workinghours"' in q and "SELECT" in q)
+        assert WorkingHours.objects.count() == 1
 
     def test_model_clean_rejects_overlap_on_the_same_day(self):
         WorkingHours.objects.create(weekday=1, start_time="08:00", end_time="12:00")
@@ -179,5 +191,25 @@ class TestTimeOff:
 
         with pytest.raises(NotFound):
             serializer.save()
+
+        assert TimeOff.objects.count() == 0
+
+    def test_patch_locks_the_row_before_loading_it(self, api):
+        time_off = TimeOff.objects.create(start_date="2027-01-10", end_date="2027-01-12")
+        with CaptureQueriesContext(connection) as queries:
+            response = api.patch(f"{TIME_OFF_URL}{time_off.pk}/", {"label": "Férias"})
+
+        assert response.status_code == 200
+        loads = [q["sql"] for q in queries.captured_queries if '"availability_timeoff"' in q["sql"]]
+        assert loads[0].startswith("SELECT")
+        assert loads[0].endswith("FOR UPDATE")
+
+    def test_admin_save_of_a_deleted_row_does_not_recreate_it(self, rf):
+        time_off = TimeOff.objects.create(start_date="2027-01-10", end_date="2027-01-12")
+        TimeOff.objects.filter(pk=time_off.pk).delete()
+        time_off.label = "Férias"
+
+        with pytest.raises(DatabaseError), transaction.atomic():  # The admin view's own transaction.
+            admin.site.get_model_admin(TimeOff).save_model(rf.post("/"), time_off, None, change=True)
 
         assert TimeOff.objects.count() == 0
