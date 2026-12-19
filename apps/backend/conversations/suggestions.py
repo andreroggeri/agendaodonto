@@ -3,6 +3,7 @@
 import json
 import logging
 from dataclasses import dataclass, field
+from datetime import timedelta
 from typing import Any, Literal, TypedDict
 
 from django.conf import settings
@@ -181,8 +182,14 @@ def _free_time() -> list[str]:
     """Free ranges for the next 14 days, one line per day, e.g. "seg 04/01: 08:00-12:00, 14:00-18:00"."""
     days: dict[str, list[str]] = {}
     for free in free_ranges(timezone.localdate()):
-        day = f"{_WEEKDAYS[free.start.weekday()]} {free.start:%d/%m}"
-        days.setdefault(day, []).append(f"{free.start:%H:%M}-{free.end:%H:%M}")
+        # Shown to the minute: round inward, so an Appointment ending at 10:00:20 doesn't free 10:00.
+        start, end = free.start.replace(second=0, microsecond=0), free.end.replace(second=0, microsecond=0)
+        if start < free.start:
+            start += timedelta(minutes=1)
+        if start >= end:
+            continue
+        day = f"{_WEEKDAYS[start.weekday()]} {start:%d/%m}"
+        days.setdefault(day, []).append(f"{start:%H:%M}-{end:%H:%M}")
     return [f"{day}: {', '.join(ranges)}" for day, ranges in days.items()]
 
 
@@ -297,6 +304,14 @@ def _complete(
     return outcome, violations, completion
 
 
+class _StyleCheckFailed(AIError):
+    """The retry still broke the style rules; `completion` holds the tokens and latency of both calls."""
+
+    def __init__(self, completion: AICompletionResult) -> None:
+        super().__init__("AI suggested reply did not pass the style check.")
+        self.completion = completion
+
+
 def _generate(
     messages: tuple[ChatCompletionMessageParam, ...], priority: AIPriority, scheduling: bool
 ) -> tuple[_Outcome, AICompletionResult]:
@@ -307,7 +322,7 @@ def _generate(
     retry: ChatCompletionMessageParam = {"role": "user", "content": "Gere novamente e corrija: " + " ".join(violations)}
     outcome, violations, completion = _complete((*messages, retry), priority, scheduling)
     if violations:
-        raise AIError("AI suggested reply did not pass the style check.")
+        raise _StyleCheckFailed(_merge(first, completion))
     return outcome, _merge(first, completion)
 
 
@@ -339,8 +354,11 @@ def draft_suggestion(conversation: Conversation, *, priority: AIPriority, steeri
             second, second_completion = _generate((*messages, retry), priority, scheduling)
         except AIUnavailableError:
             raise
-        except AIError:
+        except _StyleCheckFailed as error:
             unverified = True  # The retry broke the style rules: keep the first Draft, flagged.
+            completion = _merge(completion, error.completion)
+        except AIError:
+            unverified = True
         else:
             outcome, check, completion = second, _check(second, sent), _merge(completion, second_completion)
             unverified = bool(check.failed_offered_times)

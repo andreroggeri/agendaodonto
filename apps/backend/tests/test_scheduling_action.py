@@ -89,6 +89,9 @@ class TestParse:
             raw("move", appointment_id=None, start="2027-01-04T15:00"),
             raw("offer_times", offered_times=[]),
             raw("offer_times", offered_times=["2027-01-04T15:00", "quinta à tarde"]),
+            raw("book", new_patient="João", start="9999-12-31T23:59:00-03:00"),
+            raw("book", new_patient="João", start="0001-01-01T00:00+14:00"),
+            raw("offer_times", offered_times=["9999-12-31T23:30"]),
         ],
     )
     def test_malformed_or_unknown_ids_are_dropped(self, value, maria):
@@ -96,6 +99,19 @@ class TestParse:
 
         assert result.action is None
         assert result.invalid_reason
+
+    def test_far_future_move_is_dropped(self, consulta):
+        result = check(raw("move", appointment_id=consulta.pk, start="9999-12-31T23:59"), appointments=[consulta.pk])
+
+        assert result.invalid_reason == "time out of range"
+
+    @pytest.mark.parametrize("start", ["2027-01-04T15:00:59.5", "2027-01-04T15:00:59.5-02:59:30"])
+    def test_times_are_kept_to_the_minute(self, start):
+        result = check(raw("book", new_patient="João", start=start))
+
+        assert result.action is not None
+        assert result.action.start == at(15)
+        assert result.action.to_json()["start"] == "2027-01-04T15:00-03:00"
 
     def test_cancelled_appointment_is_dropped(self, consulta):
         consulta.status = Appointment.Status.CANCELLED

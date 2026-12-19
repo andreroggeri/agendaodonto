@@ -102,6 +102,13 @@ class TestFreeRanges:
 
         assert free_ranges(MONDAY, days=1) == [r(MONDAY, 8, 11)]
 
+    def test_reversed_same_day_time_off_is_ignored(self):
+        # The API rejects end_time <= start_time on one day, but the admin saves through the model.
+        TimeOff.objects.create(start_date=MONDAY, end_date=MONDAY, start_time="10:00", end_time="09:00")
+
+        assert free_ranges(MONDAY, days=1) == [r(MONDAY, 8, 12), r(MONDAY, 14, 18)]
+        assert check_slot(at(MONDAY, 8, 30), 120).ok
+
     def test_past_times_are_never_free(self, now):
         now(at(MONDAY, 9, 30))
 

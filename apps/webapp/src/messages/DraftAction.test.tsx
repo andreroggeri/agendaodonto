@@ -296,4 +296,27 @@ describe('Draft scheduling action', () => {
     await userEvent.click(card.getByRole('button', { name: 'Editar' }))
     expect(screen.getByRole('button', { name: 'Enviar' })).toBeDisabled()
   })
+
+  it('says the scheduling options are loading while the flag is pending', async () => {
+    serveDraft(book, 'pending')
+    const card = await findCard()
+    expect(await card.findByText('Carregando opções de agendamento…')).toBeInTheDocument()
+    expect(card.queryByRole('button', { name: 'Tentar de novo' })).not.toBeInTheDocument()
+  })
+
+  it('offers a retry when the flag failed, and releases Enviar once it loads', async () => {
+    serveDraft(book, 'failed')
+    const card = await findCard()
+    expect(await card.findByText('Não foi possível carregar as opções de agendamento.')).toBeInTheDocument()
+    expect(card.getByRole('button', { name: 'Enviar sugestão' })).toBeDisabled()
+    server.use(
+      http.get('/api/me/', () =>
+        HttpResponse.json<Me>({ email: 'dentist@example.com', name: '', ai_scheduling_enabled: true }),
+      ),
+    )
+    await userEvent.click(card.getByRole('button', { name: 'Tentar de novo' }))
+    expect(await card.findByText('Agendar qui 14/01, 15:00')).toBeInTheDocument()
+    expect(card.queryByText('Não foi possível carregar as opções de agendamento.')).not.toBeInTheDocument()
+    expect(card.getByRole('button', { name: 'Enviar sugestão' })).toBeEnabled()
+  })
 })

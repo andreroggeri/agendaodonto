@@ -56,7 +56,7 @@ class SchedulingActionSerializer(serializers.Serializer):
         allow_null=True, min_value=MIN_DURATION, max_value=MAX_DURATION, help_text="Minutes."
     )
     patient_id = serializers.IntegerField(allow_null=True)
-    new_patient = serializers.CharField(allow_null=True, allow_blank=True)
+    new_patient = serializers.CharField(allow_null=True, allow_blank=True, max_length=100)
     appointment_id = serializers.IntegerField(allow_null=True)
     start = serializers.DateTimeField(allow_null=True)
     offered_times = serializers.ListField(child=serializers.DateTimeField())
