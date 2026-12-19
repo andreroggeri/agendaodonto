@@ -164,11 +164,33 @@ export function sendFailure(error: unknown) {
   }
 }
 
-// Said after a send that ran the action but whose message failed (or may not have gone, on a timeout).
+// How sure a failed send is that its message didn't go. The backend turns a send away with a 4xx before
+// Messaging gets it; a 504 may have been delivered; any other failure can't tell (a 503 can follow a send that
+// went out but whose answer was lost).
+export type Delivery = 'unsent' | 'unconfirmed' | 'maybe'
+
+export function deliveryOf(error: unknown): Delivery {
+  const status = error instanceof ApiError ? error.status : 0
+  if (status === 504) return 'maybe'
+  return status >= 400 && status < 500 ? 'unsent' : 'unconfirmed'
+}
+
+const SURENESS: Delivery[] = ['unsent', 'unconfirmed', 'maybe']
+
+// The least sure of two: a later definite failure doesn't undo an earlier send that may have gone.
+export const lessSure = (a: Delivery, b: Delivery) => (SURENESS.indexOf(a) >= SURENESS.indexOf(b) ? a : b)
+
+const DELIVERY_NOTE: Record<Delivery, string> = {
+  unsent: ' A mensagem não foi enviada.',
+  unconfirmed: ' Não foi possível confirmar se a mensagem foi enviada; confira no WhatsApp.',
+  maybe: '', // the composer's timeout warning says it
+}
+
+// Said after a send that ran the action but whose message failed or may not have gone.
 export function appointmentNotice(
   type: SuggestedReplyAction['type'] | undefined,
   appointment: ConversationAppointment,
-  maybeSent: boolean,
+  delivery: Delivery,
 ) {
   const slot = formatSlot(appointment.start, ', ')
   const done =
@@ -177,5 +199,5 @@ export function appointmentNotice(
       : type === 'move'
         ? `Consulta remarcada para ${slot}.`
         : `Consulta agendada para ${slot}.`
-  return maybeSent ? done : `${done} A mensagem não foi enviada.`
+  return done + DELIVERY_NOTE[delivery]
 }

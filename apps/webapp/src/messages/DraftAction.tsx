@@ -158,6 +158,10 @@ function PatientFields({ state, conversation, busy }: DraftActionProps) {
   )
 }
 
+// None when off. A removed one still shows once it ran: another tab may have run it.
+const shownProposal = (enabled: boolean, action: SuggestedReplyAction | null | undefined, removed: boolean) =>
+  enabled && action && (!removed || actionRan(action)) ? action : null
+
 // The active Draft's action as shown and as sent. Removal and edits are kept per Draft, so a new Draft
 // shows its own.
 export function useDraftAction(active: SuggestedReply | null) {
@@ -167,7 +171,7 @@ export function useDraftAction(active: SuggestedReply | null) {
   const id = active?.id
   const removed = id !== undefined && removedFor === id
   const edit = id !== undefined && edits.id === id ? edits.edit : {}
-  const proposed = aiScheduling && !removed ? (active?.action ?? null) : null
+  const proposed = shownProposal(aiScheduling, active?.action, removed)
   const ran = proposed !== null && actionRan(proposed)
   const action = proposed && (ran ? proposed : editedAction(proposed, edit))
   const held = action !== null && !ran && actionHold(action) !== null

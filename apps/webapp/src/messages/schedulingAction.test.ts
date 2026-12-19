@@ -6,9 +6,11 @@ import {
   actionLine,
   actionSendBody,
   appointmentNotice,
+  deliveryOf,
   doneLine,
   editedAction,
   formatSlot,
+  lessSure,
   patientOptions,
   sendFailure,
   slotInputs,
@@ -185,13 +187,29 @@ describe('sendFailure', () => {
 })
 
 describe('appointmentNotice', () => {
-  it('says the Appointment changed and whether the message went', () => {
-    expect(appointmentNotice('book', appointment, false)).toBe(
+  it('says the Appointment changed and how sure we are the message did not go', () => {
+    expect(appointmentNotice('book', appointment, 'unsent')).toBe(
       'Consulta agendada para qui 14/01, 15:00. A mensagem não foi enviada.',
     )
-    expect(appointmentNotice('move', appointment, true)).toBe('Consulta remarcada para qui 14/01, 15:00.')
-    expect(appointmentNotice('cancel', { ...appointment, status: 'cancelled' }, false)).toBe(
-      'Consulta de qui 14/01, 15:00 cancelada. A mensagem não foi enviada.',
+    expect(appointmentNotice('move', appointment, 'maybe')).toBe('Consulta remarcada para qui 14/01, 15:00.')
+    expect(appointmentNotice('cancel', { ...appointment, status: 'cancelled' }, 'unconfirmed')).toBe(
+      'Consulta de qui 14/01, 15:00 cancelada. Não foi possível confirmar se a mensagem foi enviada; confira no WhatsApp.',
     )
+  })
+})
+
+describe('deliveryOf', () => {
+  it('claims non-delivery only for a send the backend turned away', () => {
+    expect(deliveryOf(new ApiError(422, {}))).toBe('unsent')
+    expect(deliveryOf(new ApiError(409, {}))).toBe('unsent')
+    expect(deliveryOf(new ApiError(504, {}))).toBe('maybe')
+    expect(deliveryOf(new ApiError(503, {}))).toBe('unconfirmed')
+    expect(deliveryOf(new ApiError(502, {}))).toBe('unconfirmed')
+    expect(deliveryOf(new Error('network'))).toBe('unconfirmed')
+  })
+
+  it('keeps the least sure of two failures', () => {
+    expect(lessSure('unconfirmed', 'unsent')).toBe('unconfirmed')
+    expect(lessSure('unsent', 'maybe')).toBe('maybe')
   })
 })

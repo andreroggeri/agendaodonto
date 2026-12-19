@@ -10,6 +10,7 @@ import type {
   ConversationAppointment,
   ConversationPatient,
   ReplyError,
+  SendMessageRequest,
   SuggestedReplyAction,
 } from '../api/generated/model'
 import { formatPhone } from '../patients/phone'
@@ -23,7 +24,14 @@ import {
   useToggleMute,
 } from './queries'
 import classes from './Messages.module.css'
-import { type ActionEdit, appointmentNotice, sendFailure } from './schedulingAction'
+import {
+  type ActionEdit,
+  type Delivery,
+  appointmentNotice,
+  deliveryOf,
+  lessSure,
+  sendFailure,
+} from './schedulingAction'
 import { SuggestionCard } from './SuggestionCard'
 
 const MEDIA: Record<string, string> = {
@@ -232,6 +240,25 @@ function splitCardError(error: unknown, hasAction: boolean) {
   return hasAction ? { sendError: null, actionError } : { sendError: actionError, actionError: null }
 }
 
+// What the card says about the last failed send of the active Draft. Each send resets the other, so at most one
+// has failed. A composer send that carried the action puts its booking error by the action too.
+function cardErrorsFor(
+  card: { isError: boolean; error: unknown; variables?: { suggestionId: number } },
+  composer: { error: unknown; variables?: { data: SendMessageRequest } },
+  activeId: number | undefined,
+  hasAction: boolean,
+) {
+  const cardErrors = splitCardError(
+    card.isError && card.variables?.suggestionId === activeId ? card.error : null,
+    hasAction,
+  )
+  const data = composer.variables?.data
+  const carried = hasAction && data?.suggestion_id === activeId && data?.action
+  return carried
+    ? { ...cardErrors, actionError: cardErrors.actionError ?? sendFailure(composer.error).actionError }
+    : cardErrors
+}
+
 // Changing or removing the action answers the last booking error.
 function resettingOnChange(shown: DraftActionState | null, reset: () => void): DraftActionState | null {
   return (
@@ -253,8 +280,10 @@ function ReplyComposer({ conversation, composerSlot }: { conversation: Conversat
   const [draft, setDraft] = useState('')
   const [suggestionId, setSuggestionId] = useState<number>()
   const [maybeSent, setMaybeSent] = useState<string | null>(null)
-  // The action ran but the message failed: said here, as the card may be gone by now.
-  const [ranNotice, setRanNotice] = useState<string | null>(null)
+  // The action ran but the message failed: said here, as the card may be gone by now. What it did is kept
+  // apart from what is known of the delivery, which a later failure can make less sure.
+  const [ran, setRan] = useState<{ type?: SuggestedReplyAction['type']; appointment: ConversationAppointment }>()
+  const [delivery, setDelivery] = useState<Delivery>('unsent')
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const sendReply = useSendReply()
   const sendSuggestion = useSendSuggestion()
@@ -262,30 +291,34 @@ function ReplyComposer({ conversation, composerSlot }: { conversation: Conversat
   const draftAction = useDraftAction(conversation.active_suggestion)
   const editAction = draftAction.forSuggestion(suggestionId)
   const canSend = Boolean(conversation.phone && draft.trim() && !sending && !editAction.held)
-  const cardSendError =
-    sendSuggestion.isError && sendSuggestion.variables?.suggestionId === conversation.active_suggestion?.id
-      ? sendSuggestion.error
-      : null
-  const cardErrors = splitCardError(cardSendError, draftAction.shown !== null)
+  const cardErrors = cardErrorsFor(
+    sendSuggestion,
+    sendReply,
+    conversation.active_suggestion?.id,
+    draftAction.shown !== null,
+  )
   const shownAction = resettingOnChange(draftAction.shown, () => {
     sendSuggestion.reset()
     sendReply.reset()
   })
 
   function sendFailed(error: unknown, type: SuggestedReplyAction['type'] | undefined) {
-    const timedOut = hasStatus(error, 504)
-    if (timedOut) setMaybeSent(replyErrorMessage(error))
+    const failed = deliveryOf(error)
+    if (failed === 'maybe') setMaybeSent(replyErrorMessage(error))
+    setDelivery((prev) => lessSure(prev, failed))
     const { appointment } = sendFailure(error)
     // Kept through later failed retries: only a successful send clears it.
-    if (appointment) setRanNotice(appointmentNotice(type, appointment, timedOut))
+    if (appointment) setRan({ type, appointment })
   }
 
   function sent() {
     setMaybeSent(null)
-    setRanNotice(null)
+    setRan(undefined)
+    setDelivery('unsent')
   }
 
   function sendFromCard(id: number) {
+    sendReply.reset()
     sendSuggestion.mutate(
       { id: conversation.id, suggestionId: id, data: draftAction.body },
       {
@@ -302,6 +335,7 @@ function ReplyComposer({ conversation, composerSlot }: { conversation: Conversat
 
   function submit() {
     if (!canSend) return
+    sendSuggestion.reset()
     sendReply.mutate(
       {
         id: conversation.id,
@@ -341,6 +375,7 @@ function ReplyComposer({ conversation, composerSlot }: { conversation: Conversat
   }
 
   const alert = composerAlert(sendReply.error, maybeSent)
+  const ranNotice = ran && appointmentNotice(ran.type, ran.appointment, delivery)
   const composer = (
     <form className={classes.composer} onSubmit={handleSubmit}>
       {[ranNotice, alert].map(
