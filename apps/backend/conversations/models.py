@@ -199,9 +199,13 @@ class SuggestedReply(models.Model):
     # Scheduling action (#472): what the model proposed, what was sent, and how it ended.
     action_proposed = models.JSONField(null=True, blank=True)
     action_final = models.JSONField(null=True, blank=True)
-    action_outcome = models.CharField(max_length=16, choices=ActionOutcome.choices, blank=True, default="")
-    action_blocked_reason = models.TextField(blank=True, default="")
-    action_times_unverified = models.BooleanField(default=False, help_text="Offered times failed the slot check.")
+    action_outcome = models.CharField(
+        max_length=16, choices=ActionOutcome.choices, blank=True, default="", db_default=""
+    )
+    action_blocked_reason = models.TextField(blank=True, default="", db_default="")
+    action_times_unverified = models.BooleanField(
+        default=False, db_default=False, help_text="Offered times failed the slot check."
+    )
     action_appointment = models.ForeignKey(
         Appointment, on_delete=models.SET_NULL, null=True, blank=True, related_name="suggested_replies"
     )
