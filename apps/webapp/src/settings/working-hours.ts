@@ -20,9 +20,18 @@ export function toRanges(week: Week): WorkingHoursRequest[] {
   )
 }
 
-// A new range goes after the day's last one: morning first, then afternoon (the gap is lunch).
+const toMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5))
+const toTime = (minutes: number) =>
+  `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
+const LAST_MINUTE = 23 * 60 + 59
+
+// A new range starts 2 hours after the day's latest end (the gap is lunch) and lasts 4 hours,
+// so 08:00–12:00 is followed by 14:00–18:00. An empty day starts with 08:00–12:00.
 export function nextRange(day: Range[]): Range {
-  return day.length ? { start: '14:00', end: '18:00' } : { start: '08:00', end: '12:00' }
+  const ends = day.filter((r) => r.end).map((r) => toMinutes(r.end))
+  if (!ends.length) return { start: '08:00', end: '12:00' }
+  const start = Math.min(Math.max(...ends) + 120, LAST_MINUTE - 1)
+  return { start: toTime(start), end: toTime(Math.min(start + 240, LAST_MINUTE)) }
 }
 
 // Form errors keyed by field path ("days.0.1.end"). Touching ranges (12:00 to 12:00) are allowed.

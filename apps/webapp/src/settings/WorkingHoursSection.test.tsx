@@ -68,6 +68,9 @@ describe('Horário de atendimento', () => {
 
     await user.click(screen.getByRole('button', { name: 'Adicionar horário em Terça' }))
     await user.click(screen.getByRole('button', { name: 'Adicionar horário em Terça' }))
+    await user.click(screen.getByRole('button', { name: 'Adicionar horário em Segunda' }))
+    expect(screen.getByLabelText('Início do 3º horário de Segunda')).toHaveValue('20:00')
+    expect(screen.getByLabelText('Fim do 3º horário de Segunda')).toHaveValue('23:59')
     await user.click(screen.getByRole('button', { name: 'Remover 1º horário de Sábado' }))
     expect(dayRow('Sábado').getByText('Fechado')).toBeInTheDocument()
     await user.click(save)
@@ -77,6 +80,7 @@ describe('Horário de atendimento', () => {
       ranges: [
         { weekday: 0, start_time: '08:00', end_time: '12:00' },
         { weekday: 0, start_time: '13:00', end_time: '18:00' },
+        { weekday: 0, start_time: '20:00', end_time: '23:59' },
         { weekday: 1, start_time: '08:00', end_time: '12:00' },
         { weekday: 1, start_time: '14:00', end_time: '18:00' },
       ],
