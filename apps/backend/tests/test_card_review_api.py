@@ -575,7 +575,10 @@ def test_retry_run_that_is_skipped_or_cannot_be_queued_shows_the_failure_again(
 
 def test_a_lost_retry_run_can_be_retried_again(api, ai_on, conversation, failed, queued):
     # The worker restarted mid-run, so nothing cleared the flag.
-    stale = timezone.now() - timedelta(minutes=6)
+    queued_a_while_ago = timezone.now() - timedelta(minutes=29)
+    CardRead.objects.filter(pk=failed.pk).update(retrying=True, updated_at=queued_a_while_ago)
+    assert _thread_read(api, conversation)["retrying"] is True  # still waiting behind a backlog
+    stale = timezone.now() - timedelta(minutes=31)
     CardRead.objects.filter(pk=failed.pk).update(retrying=True, updated_at=stale)
     read = _thread_read(api, conversation)
     assert (read["retrying"], read["retry_available"]) == (False, True)

@@ -7,8 +7,9 @@ from conversations.models import ChatMessage
 from dental_plans.models import DentalPlan
 from patients.models import Patient
 
-# A retry run takes one OCR pass and one vision call. One still "retrying" after this was lost.
-RETRY_STALE_AFTER = timedelta(minutes=5)
+# A retry run is one OCR pass and one vision call, but may wait behind a backlog on the one-at-a-time
+# ai worker. One still "retrying" after this was lost.
+RETRY_STALE_AFTER = timedelta(minutes=30)
 
 
 class CardRead(models.Model):
