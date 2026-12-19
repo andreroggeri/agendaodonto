@@ -13,13 +13,16 @@ const CONNECTION_TIMEOUT_MS = 5_000;
  */
 export function createPrismaClient(options: { max?: number } = {}): PrismaClient {
   const connectionString = process.env.DATABASE_URL;
-  const schema = connectionString ? (new URL(connectionString).searchParams.get('schema') ?? undefined) : undefined;
+  // A regex, not `new URL`: pg also accepts hostless socket URLs (`postgresql://u@/db?host=/run/pg`).
+  const rawSchema = connectionString?.match(/[?&]schema=([^&#]+)/)?.[1];
+  const schema = rawSchema ? decodeURIComponent(rawSchema) : undefined;
   const adapter = new PrismaPg(
     {
       connectionString,
       max: options.max,
       connectionTimeoutMillis: CONNECTION_TIMEOUT_MS,
-      ...(schema && { options: `-c search_path=${schema}` }),
+      // Quoted so Postgres keeps the name's case, as Prisma does.
+      ...(schema && { options: `-c search_path="${schema.replace(/"/g, '""')}"` }),
     },
     { schema },
   );
