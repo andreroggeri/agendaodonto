@@ -1,5 +1,7 @@
+import logging
 from collections.abc import Callable
 
+from botocore.exceptions import BotoCoreError, ClientError
 from django.http import Http404, HttpResponse
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiResponse, extend_schema
@@ -11,6 +13,8 @@ from rest_framework.response import Response
 from . import photo_store, review
 from .models import CardRead
 from .serializers import CardReadSerializer, CardReviewErrorSerializer
+
+logger = logging.getLogger(__name__)
 
 REVIEW_RESPONSES = {
     200: CardReadSerializer,
@@ -46,9 +50,15 @@ class CardReadViewSet(viewsets.GenericViewSet):
         read = self.get_object()
         if not read.photo_key or not photo_store.is_enabled():
             raise Http404
-        if (stored := photo_store.get(read.photo_key)) is None:
+        try:
+            stored = photo_store.get(read.photo_key)
+        except (BotoCoreError, ClientError) as exc:
+            logger.warning("Card photo for read %s unavailable: %s", read.pk, type(exc).__name__)
+            raise Http404 from None
+        if stored is None:
             raise Http404
-        data, content_type = stored
+        data, raw_type = stored
+        content_type = raw_type.split(";")[0].strip().lower()
         # Only raster images go out inline; anything else (SVG can carry script) is treated as missing.
         if not content_type.startswith("image/") or content_type.startswith("image/svg"):
             raise Http404

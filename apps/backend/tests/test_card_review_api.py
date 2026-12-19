@@ -153,11 +153,24 @@ def test_photo_streams_private_bytes_and_never_logs_them(api, s3, matched, caplo
     assert repr(PHOTO) not in caplog.text
 
 
-@pytest.mark.parametrize("content_type", ["text/html", "image/svg+xml", "application/octet-stream"])
+def test_photo_media_type_is_normalized_before_serving(api, s3, matched):
+    s3.put_object(Bucket=BUCKET, Key=matched.photo_key, Body=PHOTO, ContentType="IMAGE/JPEG; charset=binary")
+    response = api.get(f"/api/card-reads/{matched.id}/photo/")
+    assert (response.status_code, response["Content-Type"]) == (200, "image/jpeg")
+
+
+@pytest.mark.parametrize("content_type", ["text/html", "image/svg+xml", "Image/SVG+xml", "application/octet-stream"])
 def test_photo_404_when_the_stored_object_is_not_a_raster_image(api, s3, matched, content_type):
     s3.put_object(Bucket=BUCKET, Key=matched.photo_key, Body=b"<script>1</script>", ContentType=content_type)
 
     assert api.get(f"/api/card-reads/{matched.id}/photo/").status_code == 404
+
+
+def test_photo_404_when_the_store_fails(api, s3, matched, caplog):
+    s3.delete_bucket(Bucket=BUCKET)
+    assert api.get(f"/api/card-reads/{matched.id}/photo/").status_code == 404
+    assert "unavailable: NoSuchBucket" in caplog.text
+    assert matched.photo_key not in caplog.text
 
 
 def test_photo_404_when_expired_or_missing_and_read_still_works(api, s3, matched):

@@ -610,9 +610,10 @@ export const apiCardReadsPhoto = async (id: number, options?: Parameters<typeof 
 
 
 export const getApiCardReadsPhotoQueryKey = (id: number,) => {
-    return [
+    const queryKey = [
     `/api/card-reads/${id}/photo/`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof apiCardReadsPhoto>>, ErrorType<void>>;
     }
 
 
@@ -631,7 +632,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof apiCardReadsPhoto>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof apiCardReadsPhoto>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof apiCardReadsPhoto>>, TError> }
 }
 
 export type ApiCardReadsPhotoQueryResult = NonNullable<Awaited<ReturnType<typeof apiCardReadsPhoto>>>
@@ -648,7 +649,7 @@ export function useApiCardReadsPhoto<TData = Awaited<ReturnType<typeof apiCardRe
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof apiCardReadsPhoto>>, TError> }
 /** Dentist-authenticated review of Insurance card reads. Reads are listed in the Mensagens thread. */
 export function useApiCardReadsPhoto<TData = Awaited<ReturnType<typeof apiCardReadsPhoto>>, TError = ErrorType<void>>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiCardReadsPhoto>>, TError, TData>> & Pick<
@@ -659,21 +660,21 @@ export function useApiCardReadsPhoto<TData = Awaited<ReturnType<typeof apiCardRe
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof apiCardReadsPhoto>>, TError> }
 /** Dentist-authenticated review of Insurance card reads. Reads are listed in the Mensagens thread. */
 export function useApiCardReadsPhoto<TData = Awaited<ReturnType<typeof apiCardReadsPhoto>>, TError = ErrorType<void>>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiCardReadsPhoto>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof apiCardReadsPhoto>>, TError> }
 /** Dentist-authenticated review of Insurance card reads. Reads are listed in the Mensagens thread. */
 export function useApiCardReadsPhoto<TData = Awaited<ReturnType<typeof apiCardReadsPhoto>>, TError = ErrorType<void>>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiCardReadsPhoto>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof apiCardReadsPhoto>>, TError> } {
 
   const queryOptions = getApiCardReadsPhotoQueryOptions(id,options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof apiCardReadsPhoto>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
