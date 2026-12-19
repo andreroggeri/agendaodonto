@@ -2,13 +2,14 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse, type PathParams } from 'msw'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Appointment, ClinicSettings, PatchedClinicSettingsRequest } from '../api/generated/model'
+import type { Appointment, ClinicSettings, PatchedClinicSettingsRequest, WorkingWeek } from '../api/generated/model'
 import { mockScreen, renderApp } from '../test/render'
 import { server } from '../test/server'
 
 const SETTINGS_URL = '/api/settings/clinic/'
 const SETTINGS: ClinicSettings = {
   clinic_faq: 'Atendimento de segunda a sexta.',
+  scheduling_rules: 'Consultas de 30 minutos.',
   style_profile: 'Cumprimento breve e tom informal.',
   style_profile_edited_by_user: false,
   updated_at: '2026-12-07T12:00:00Z',
@@ -17,7 +18,10 @@ const SETTINGS: ClinicSettings = {
 describe('Configurações', () => {
   beforeEach(() => {
     mockScreen('laptop')
-    server.use(http.get(SETTINGS_URL, () => HttpResponse.json(SETTINGS)))
+    server.use(
+      http.get(SETTINGS_URL, () => HttpResponse.json(SETTINGS)),
+      http.get('/api/settings/working-hours/', () => HttpResponse.json<WorkingWeek>({ ranges: [] })),
+    )
   })
 
   it.each(['laptop', 'phone'] as const)('opens from the header on %s', async (device) => {
@@ -32,6 +36,7 @@ describe('Configurações', () => {
     expect(await screen.findByRole('heading', { name: 'Configurações' })).toBeInTheDocument()
     expect(link).toHaveAttribute('aria-current', 'page')
     expect(await screen.findByRole('textbox', { name: 'Informações da clínica' })).toHaveValue(SETTINGS.clinic_faq)
+    expect(screen.getByRole('textbox', { name: 'Regras de agendamento' })).toHaveValue(SETTINGS.scheduling_rules)
     expect(screen.getByRole('textbox', { name: 'Estilo de resposta' })).toHaveValue(SETTINGS.style_profile)
     if (device === 'phone') {
       const tabs = screen.getByRole('navigation', { name: 'Abas' })
@@ -39,7 +44,7 @@ describe('Configurações', () => {
     }
   })
 
-  it('saves both editors and shows the values returned by the API', async () => {
+  it('saves the editors and shows the values returned by the API', async () => {
     const patch = vi.fn()
     server.use(
       http.patch<PathParams, PatchedClinicSettingsRequest>(SETTINGS_URL, async ({ request }) => {
@@ -47,6 +52,7 @@ describe('Configurações', () => {
         return HttpResponse.json({
           ...SETTINGS,
           clinic_faq: 'Pagamentos via Pix.',
+          scheduling_rules: 'Encaixes só pela manhã.',
           style_profile: 'Use frases curtas.',
           style_profile_edited_by_user: true,
         })
@@ -56,11 +62,14 @@ describe('Configurações', () => {
     const user = userEvent.setup()
     renderApp('/configuracoes')
     const faq = await screen.findByRole('textbox', { name: 'Informações da clínica' })
+    const rules = screen.getByRole('textbox', { name: 'Regras de agendamento' })
     const style = screen.getByRole('textbox', { name: 'Estilo de resposta' })
     const save = screen.getByRole('button', { name: 'Salvar' })
     expect(save).toBeDisabled()
     await user.clear(faq)
     await user.type(faq, 'Pagamentos via Pix.')
+    await user.clear(rules)
+    await user.type(rules, 'Encaixes só pela manhã.')
     await user.clear(style)
     await user.type(style, 'Use frases curtas. ')
     await user.click(save)
@@ -68,6 +77,7 @@ describe('Configurações', () => {
     expect(await screen.findByText('Configurações salvas.')).toBeInTheDocument()
     expect(patch).toHaveBeenCalledExactlyOnceWith({
       clinic_faq: 'Pagamentos via Pix.',
+      scheduling_rules: 'Encaixes só pela manhã.',
       style_profile: 'Use frases curtas. ',
     })
     expect(style).toHaveValue('Use frases curtas.')

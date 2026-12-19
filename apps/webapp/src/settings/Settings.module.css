@@ -1,0 +1,48 @@
+.days {
+  margin: var(--ao-space-lg) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Day name beside its ranges on a laptop; the ranges wrap below it on a narrow phone. */
+.day {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ao-space-xs) var(--ao-space-lg);
+  padding: var(--ao-space-md) 0;
+}
+
+.day + .day {
+  border-top: var(--ao-border-hairline) solid var(--ao-border);
+}
+
+.dayName {
+  width: 6em;
+  padding-top: var(--ao-space-sm);
+}
+
+.ranges {
+  flex: 1;
+  min-width: 16em;
+}
+
+.closed {
+  padding-top: var(--ao-space-sm);
+}
+
+.time {
+  width: 7em;
+}
+
+.dash {
+  padding-top: var(--ao-space-sm);
+  color: var(--ao-text-muted);
+}
+
+.remove {
+  color: var(--ao-text-muted);
+}
+
+.add {
+  align-self: flex-start;
+}
