@@ -1,6 +1,6 @@
 import { Button, Select, Stack, TextInput } from '@mantine/core'
 import { Plus } from 'lucide-react'
-import type { ReactNode } from 'react'
+import type { Dispatch, ReactNode, SetStateAction } from 'react'
 import { parseApiErrors } from '../api/form-errors'
 import { useApiDentalPlansCreate, useApiDentalPlansList } from '../api/generated/endpoints'
 import type { CardRead, CardReadPatient, CardValuesRequest, DentalPlan } from '../api/generated/model'
@@ -90,7 +90,8 @@ function emptyHint(read: CardRead, field: string): ReactNode {
 type RowsProps = {
   read: CardRead
   values: CardValues
-  onChange: (values: CardValues) => void
+  // A state setter: updates apply to the latest values, so late async results don't undo edits.
+  onChange: Dispatch<SetStateAction<CardValues>>
   editing: boolean
   // The Patient Salvar writes to, to show what changes; null for a new Patient.
   patient: CardReadPatient | null
@@ -99,7 +100,7 @@ type RowsProps = {
 // The plan, card number and birth date rows: the read values, or inputs while editing.
 export function CardValueRows({ read, values, onChange, editing, patient }: RowsProps) {
   const plans = useApiDentalPlansList({ query: { enabled: editing || !!otherPlanText(read) } }).data ?? []
-  const set = (patch: Partial<CardValues>) => onChange({ ...values, ...patch })
+  const set = (patch: Partial<CardValues>) => onChange((latest) => ({ ...latest, ...patch }))
   const planName = planNameOf(read, values.plan, plans)
   const changes = changesFor(patient, values, planName)
   const number = values.number.trim()
@@ -110,7 +111,14 @@ export function CardValueRows({ read, values, onChange, editing, patient }: Rows
         shown={planName || read.plan_text_read || emptyText(read, 'plan')}
         input={
           (editing || !!otherPlanText(read)) && (
-            <PlanInput read={read} value={values.plan} plans={plans} onChange={(plan) => set({ plan })} />
+            <PlanInput
+              read={read}
+              value={values.plan}
+              plans={plans}
+              onChange={(plan) => set({ plan })}
+              // A created plan only fills the plan, and not when she picked another one meanwhile.
+              onCreated={(plan) => onChange((latest) => (latest.plan === null ? { ...latest, plan } : latest))}
+            />
           )
         }
         change={changes.plan}
@@ -189,12 +197,21 @@ type PlanInputProps = {
   value: string | null
   plans: readonly DentalPlan[]
   onChange: (plan: string) => void
+  onCreated: (plan: string) => void
 }
 
 // Pick a Dental plan; for a plan read as "outra", also create it from the text read, in one tap.
-function PlanInput({ read, value, plans, onChange }: PlanInputProps) {
-  const create = useApiDentalPlansCreate()
+function PlanInput({ read, value, plans, onChange, onCreated }: PlanInputProps) {
   const refresh = useRefreshDentalPlans()
+  // Mutation-level onSuccess is awaited: the button stays busy until the list has the plan and it's selected.
+  const create = useApiDentalPlansCreate({
+    mutation: {
+      onSuccess: async (plan) => {
+        await refresh()
+        onCreated(String(plan.id))
+      },
+    },
+  })
   const text = otherPlanText(read)
   return (
     <Stack gap={4} className={classes.cardReadPicker}>
@@ -221,12 +238,7 @@ function PlanInput({ read, value, plans, onChange }: PlanInputProps) {
           variant="subtle"
           leftSection={<Plus size={iconSize.sm} aria-hidden />}
           loading={create.isPending}
-          onClick={() =>
-            create.mutate(
-              { data: { name: text } },
-              { onSuccess: (plan) => void refresh().then(() => onChange(String(plan.id))) },
-            )
-          }
+          onClick={() => create.mutate({ data: { name: text } })}
         >
           Criar convênio {text}
         </Button>
