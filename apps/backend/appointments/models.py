@@ -12,6 +12,7 @@ if TYPE_CHECKING:
 
 MIN_DURATION = 5
 MAX_DURATION = 8 * 60
+DEFAULT_DURATION = 30
 
 
 class Appointment(models.Model):
@@ -28,7 +29,7 @@ class Appointment(models.Model):
     patient = models.ForeignKey(Patient, on_delete=models.PROTECT, related_name="appointments")
     start = models.DateTimeField(db_index=True)
     duration = models.PositiveSmallIntegerField(
-        default=30,
+        default=DEFAULT_DURATION,
         help_text="Minutes.",
         validators=[MinValueValidator(MIN_DURATION), MaxValueValidator(MAX_DURATION)],
     )

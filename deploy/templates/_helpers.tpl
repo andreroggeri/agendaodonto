@@ -114,6 +114,30 @@ Env shared by every backend container: web, worker, worker-ai, beat and the migr
 {{- end }}
 {{- end }}
 
+{{/*
+Card photo store (S3 on Garage) env for web, worker and beat only. Empty endpoint turns card capture off.
+*/}}
+{{- define "agendaodonto.cardPhotosEnv" -}}
+- name: CARD_PHOTOS_S3_ENDPOINT
+  value: {{ .Values.cardPhotos.endpoint | quote }}
+- name: CARD_PHOTOS_S3_BUCKET
+  value: {{ .Values.cardPhotos.bucket | quote }}
+- name: CARD_PHOTOS_S3_REGION
+  value: {{ .Values.cardPhotos.region | quote }}
+- name: CARD_PHOTOS_S3_ACCESS_KEY_ID
+  valueFrom:
+    secretKeyRef:
+      name: {{ .Values.appSecret }}
+      key: card-photos-s3-access-key-id
+      optional: true
+- name: CARD_PHOTOS_S3_SECRET_ACCESS_KEY
+  valueFrom:
+    secretKeyRef:
+      name: {{ .Values.appSecret }}
+      key: card-photos-s3-secret-access-key
+      optional: true
+{{- end }}
+
 {{- define "agendaodonto.backendImage" -}}
 {{ .Values.image.backend }}:{{ .Values.image.tag }}
 {{- end }}

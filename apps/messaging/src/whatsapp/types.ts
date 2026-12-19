@@ -6,7 +6,10 @@ export interface SessionStatus {
   phone: string | null;
 }
 
-export interface AudioDownload {
+/** Stored live media that the HTTP layer can download. */
+export type MediaType = 'audioMessage' | 'imageMessage';
+
+export interface MediaDownload {
   buffer: Buffer;
   mimetype: string;
 }
@@ -25,8 +28,8 @@ export interface WhatsApp {
   lookup: (phone: string) => Promise<string | null>;
   /** Sends a text message and returns the WhatsApp message id. */
   sendText: (jid: string, text: string, options?: SendTextOptions) => Promise<string>;
-  /** Downloads a stored live voice-note audio message into memory. Aborting `signal` stops the transfer. */
-  downloadAudio: (rawMessage: unknown, signal?: AbortSignal) => Promise<AudioDownload>;
+  /** Downloads a stored live voice note or image into memory. Aborting `signal` stops the transfer. */
+  downloadMedia: (rawMessage: unknown, type: MediaType, signal?: AbortSignal) => Promise<MediaDownload>;
   /** Unpairs the device, clears the session and starts a new pairing. */
   logout: () => Promise<void>;
 }

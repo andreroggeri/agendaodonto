@@ -10,6 +10,8 @@ import type {
   Me,
   PaginatedPatientList,
   ReminderRule,
+  TimeOff,
+  WorkingWeek,
 } from '../api/generated/model'
 import { mockScreen, renderApp } from '../test/render'
 import { server } from '../test/server'
@@ -30,6 +32,8 @@ describe('AppShell', () => {
         HttpResponse.json({ count: 0, next: null, previous: null, results: [] }),
       ),
       http.get<PathParams, never, ReminderRule[]>('/api/reminder-rules/', () => HttpResponse.json([])),
+      http.get<PathParams, never, WorkingWeek>('/api/settings/working-hours/', () => HttpResponse.json({ ranges: [] })),
+      http.get<PathParams, never, TimeOff[]>('/api/settings/time-off/', () => HttpResponse.json([])),
     )
   })
 

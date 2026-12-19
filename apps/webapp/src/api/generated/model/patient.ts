@@ -19,4 +19,6 @@ export interface Patient {
   readonly dental_plan_name: string | null;
   /** @maxLength 50 */
   card_number?: string;
+  /** @nullable */
+  birth_date?: string | null;
 }
