@@ -174,7 +174,14 @@ def test_month_end_expiry_handles_short_years():
 
 @pytest.mark.parametrize(
     ("printed", "expected"),
-    [("01/02/55", date(1955, 2, 1)), ("01/02/05", date(2005, 2, 1)), ("01/02/1990", date(1990, 2, 1)), ("", None)],
+    [
+        ("01/02/55", date(1955, 2, 1)),
+        ("01/02/05", date(2005, 2, 1)),
+        ("01/02/1990", date(1990, 2, 1)),
+        ("", None),
+        ("01/02/2404", date(2304, 2, 1)),
+        ("29/02/2400", None),
+    ],
 )
 def test_two_digit_birth_year_in_the_future_means_last_century(printed, expected):
     assert reading.parse_birth_date(printed) == expected
