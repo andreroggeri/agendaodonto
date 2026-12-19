@@ -430,3 +430,17 @@ def test_a_captioned_card_read_after_the_debounce_drafts_again_with_the_card(
     assert (caption_attempt.status, card_attempt.status) == (SuggestedReply.Status.SUPERSEDED, "pending")
     assert card_attempt.trigger_message == card
     assert queued.call_args.kwargs["args"] == (card_attempt.id, "low")
+
+
+def test_a_finished_card_read_keeps_the_draft_the_dentist_asked_for(
+    ai, messaging, eager_celery, monkeypatch, django_capture_on_commit_callbacks
+):
+    monkeypatch.setattr(conversation_tasks.generate_suggested_reply, "apply_async", MagicMock())
+    card = _image("UNCAPTIONED")
+    requested = conversation_tasks.request_suggested_reply(card.conversation, steering_hint="Agradeça a carteirinha")
+    SuggestedReply.objects.filter(pk=requested.pk).update(status=SuggestedReply.Status.READY, draft_text="Obrigada!")
+
+    with django_capture_on_commit_callbacks(execute=True):
+        assert _run(card) == CardRead.Status.PENDING
+
+    assert list(SuggestedReply.objects.values_list("pk", "status")) == [(requested.pk, SuggestedReply.Status.READY)]

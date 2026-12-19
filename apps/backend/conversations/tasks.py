@@ -70,12 +70,16 @@ def _has_draftable_content(message: ChatMessage) -> bool:
 def on_card_read_finished(conversation_id: int, message_id: int) -> None:
     """Draft again for a newly read card photo if it is still the latest live Patient message.
 
-    Supersedes an attempt queued for the caption, so the draft sees the card. Runs once per read.
+    Supersedes an attempt queued for the caption, so the draft sees the card, but never one the Dentist
+    requested. Runs once per read.
     """
     with transaction.atomic():
         conversation = Conversation.objects.select_for_update().filter(pk=conversation_id).first()
         if conversation is None or conversation.muted:
             return
+        active = conversation.suggested_replies.filter(status__in=ACTIVE_SUGGESTION_STATUSES)
+        if active.filter(trigger_message__isnull=True).exists():
+            return  # The Dentist asked for a draft; it outranks an automatic one.
         message = conversation.messages.filter(pk=message_id, from_me=False, source=ChatMessage.Source.LIVE).first()
         if message is not None and is_latest_live_message(conversation, message):
             record_live_suggestion_message(conversation, message)
