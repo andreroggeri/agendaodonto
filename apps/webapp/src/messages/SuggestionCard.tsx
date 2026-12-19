@@ -94,19 +94,16 @@ export function SuggestionCard(p: SuggestionCardProps) {
   )
 }
 
-type SuggestionStatusProps = Pick<
-  SuggestionCardProps,
-  'conversation' | 'action' | 'actionUnknown' | 'actionHeld' | 'onSend' | 'onEdit'
-> & {
-  generating: boolean
-  busy: boolean
-  showHint: boolean
-  onToggleHint: () => void
-  onGenerate: () => void
-  onDismiss: (id: number) => void
-}
-
-function SuggestionStatus(p: SuggestionStatusProps) {
+function SuggestionStatus(
+  p: Pick<SuggestionCardProps, 'conversation' | 'action' | 'actionUnknown' | 'actionHeld' | 'onSend' | 'onEdit'> & {
+    generating: boolean
+    busy: boolean
+    showHint: boolean
+    onToggleHint: () => void
+    onGenerate: () => void
+    onDismiss: (id: number) => void
+  },
+) {
   const { conversation, busy, showHint } = p
   const suggestion = conversation.active_suggestion
   if (p.generating) {
@@ -116,7 +113,46 @@ function SuggestionStatus(p: SuggestionStatusProps) {
       </Text>
     )
   }
-  if (suggestion?.status === 'ready') return <ReadyDraft {...p} id={suggestion.id} draft={suggestion.draft_text} />
+  if (suggestion?.status === 'ready') {
+    const { id, draft_text: draft } = suggestion
+    const canSend = !busy && Boolean(conversation.phone)
+    const retimed = p.action !== null && isRetimed(p.action.proposed, p.action.action)
+    return (
+      <>
+        <Text size="sm" fw={500}>
+          Sugestão de resposta
+        </Text>
+        {p.action && <DraftAction key={id} state={p.action} conversation={conversation} busy={busy} />}
+        <DraftActionUnknown unknown={p.actionUnknown} />
+        <Text size="sm" className={classes.suggestionText}>
+          {draft}
+        </Text>
+        {retimed && <span className={classes.muted}>O horário mudou. Revise o texto antes de enviar.</span>}
+        <Group gap="xs">
+          {!retimed && (
+            <Button
+              size="xs"
+              variant="light"
+              aria-label="Enviar sugestão"
+              disabled={!canSend || p.actionHeld}
+              onClick={() => p.onSend(id)}
+            >
+              Enviar
+            </Button>
+          )}
+          <Button size="xs" variant="default" disabled={!canSend} onClick={() => p.onEdit(id, draft)}>
+            {retimed ? 'Revisar texto' : 'Editar'}
+          </Button>
+          <Button size="xs" variant="default" aria-expanded={showHint} disabled={busy} onClick={p.onToggleHint}>
+            Regerar
+          </Button>
+          <Button size="xs" variant="subtle" disabled={busy} onClick={() => p.onDismiss(id)}>
+            Descartar
+          </Button>
+        </Group>
+      </>
+    )
+  }
   if (suggestion?.status === 'needs_dentist') {
     return (
       <Group gap="xs">
@@ -142,47 +178,5 @@ function SuggestionStatus(p: SuggestionStatusProps) {
         {unavailable ? 'Tentar novamente' : 'Gerar agora'}
       </Button>
     </Group>
-  )
-}
-
-// A ready Draft: its scheduling action, text and the ways to send, edit, regenerate or drop it.
-function ReadyDraft(p: SuggestionStatusProps & { id: number; draft: string }) {
-  const { conversation, busy, showHint, id, draft } = p
-  const canSend = !busy && Boolean(conversation.phone)
-  const retimed = p.action !== null && isRetimed(p.action.proposed, p.action.action)
-  return (
-    <>
-      <Text size="sm" fw={500}>
-        Sugestão de resposta
-      </Text>
-      {p.action && <DraftAction key={id} state={p.action} conversation={conversation} busy={busy} />}
-      {p.actionUnknown && <DraftActionUnknown {...p.actionUnknown} />}
-      <Text size="sm" className={classes.suggestionText}>
-        {draft}
-      </Text>
-      {retimed && <span className={classes.muted}>O horário mudou. Revise o texto antes de enviar.</span>}
-      <Group gap="xs">
-        {!retimed && (
-          <Button
-            size="xs"
-            variant="light"
-            aria-label="Enviar sugestão"
-            disabled={!canSend || p.actionHeld}
-            onClick={() => p.onSend(id)}
-          >
-            Enviar
-          </Button>
-        )}
-        <Button size="xs" variant="default" disabled={!canSend} onClick={() => p.onEdit(id, draft)}>
-          {retimed ? 'Revisar texto' : 'Editar'}
-        </Button>
-        <Button size="xs" variant="default" aria-expanded={showHint} disabled={busy} onClick={p.onToggleHint}>
-          Regerar
-        </Button>
-        <Button size="xs" variant="subtle" disabled={busy} onClick={() => p.onDismiss(id)}>
-          Descartar
-        </Button>
-      </Group>
-    </>
   )
 }

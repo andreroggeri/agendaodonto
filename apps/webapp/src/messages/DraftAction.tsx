@@ -144,7 +144,8 @@ function PatientFields({ state, conversation, busy }: DraftActionProps) {
 // The Draft has an action but the AI scheduling flag isn't known yet, so Enviar waits.
 export type ActionUnknown = { failed: boolean; retry: () => void }
 
-export function DraftActionUnknown(p: ActionUnknown) {
+export function DraftActionUnknown({ unknown: p }: { unknown: ActionUnknown | null }) {
+  if (!p) return null
   if (!p.failed) return <output className={classes.muted}>Carregando opções de agendamento…</output>
   return (
     <Group gap="xs">

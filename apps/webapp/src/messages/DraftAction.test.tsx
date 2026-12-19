@@ -208,6 +208,7 @@ describe('Draft scheduling action', () => {
 
   const patient = (id: number, name: string) =>
     ({ id, name, phone: '+5511900000001', sex: 'F', dental_plan_name: null }) as ConversationPatient
+  const booked = (change: object) => ({ action: { ...ACTION_KEYS, start: book.start, offered_times: [], ...change } })
 
   it("holds Enviar until she picks one of the phone's Patients on phone", async () => {
     mockScreen('phone')
@@ -223,11 +224,7 @@ describe('Draft scheduling action', () => {
     await userEvent.click(picker)
     await userEvent.click(await screen.findByRole('option', { name: 'Bia Exemplo' }))
     await userEvent.click(card.getByRole('button', { name: 'Enviar sugestão' }))
-    await waitFor(() =>
-      expect(received.sends).toEqual([
-        { action: { ...ACTION_KEYS, patient_id: 8, start: book.start, offered_times: [] } },
-      ]),
-    )
+    await waitFor(() => expect(received.sends).toEqual([booked({ patient_id: 8 })]))
   })
 
   it('pre-selects the proposed Patient and switches to a new one named after the contact', async () => {
@@ -241,19 +238,7 @@ describe('Draft scheduling action', () => {
     expect(card.getByLabelText('Nome do paciente novo')).toHaveValue('Contato Exemplo')
     expect(card.getByLabelText('Telefone')).toHaveAttribute('readonly')
     await userEvent.click(card.getByRole('button', { name: 'Enviar sugestão' }))
-    await waitFor(() =>
-      expect(received.sends).toEqual([
-        {
-          action: {
-            ...ACTION_KEYS,
-            patient_id: null,
-            new_patient: 'Contato Exemplo',
-            start: book.start,
-            offered_times: [],
-          },
-        },
-      ]),
-    )
+    await waitFor(() => expect(received.sends).toEqual([booked({ patient_id: null, new_patient: 'Contato Exemplo' })]))
   })
 
   it('books a new Patient with the edited name and the conversation phone', async () => {
@@ -263,19 +248,7 @@ describe('Draft scheduling action', () => {
     expect(card.getByLabelText('Nome do paciente novo')).toHaveAttribute('maxlength', '100')
     await userEvent.type(card.getByLabelText('Nome do paciente novo'), ' Exemplo')
     await userEvent.click(card.getByRole('button', { name: 'Enviar sugestão' }))
-    await waitFor(() =>
-      expect(received.sends).toEqual([
-        {
-          action: {
-            ...ACTION_KEYS,
-            patient_id: null,
-            new_patient: 'Carla Exemplo',
-            start: book.start,
-            offered_times: [],
-          },
-        },
-      ]),
-    )
+    await waitFor(() => expect(received.sends).toEqual([booked({ patient_id: null, new_patient: 'Carla Exemplo' })]))
   })
 
   it('hides the action and sends without it when AI scheduling is off', async () => {
