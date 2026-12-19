@@ -1,4 +1,5 @@
-import { screen, within } from '@testing-library/react'
+import { focusManager } from '@tanstack/react-query'
+import { act, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse, type PathParams } from 'msw'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -119,6 +120,58 @@ describe('Horário de atendimento', () => {
 
     expect(await screen.findAllByText('Este horário se sobrepõe a outro do mesmo dia.')).toHaveLength(2)
     expect(put).not.toHaveBeenCalled()
+  })
+
+  // A stored time such as 08:02 (from an older client or the admin) is off the inputs' 5-minute
+  // step; the browser's step check must not block saving the week.
+  it('saves a time that is off the 5-minute grid', async () => {
+    const put = vi.fn(() => HttpResponse.json(WEEK))
+    server.use(http.put(URL, put))
+
+    const user = userEvent.setup()
+    renderApp('/configuracoes')
+    const start = await screen.findByLabelText('Início do 1º horário de Segunda')
+    // fireEvent, not user.type: jsdom only runs the step check on a value set this way.
+    fireEvent.change(start, { target: { value: '08:02' } })
+    await user.click(screen.getByRole('button', { name: 'Salvar horário' }))
+
+    expect(await screen.findByText('Horário salvo.')).toBeInTheDocument()
+    expect(put).toHaveBeenCalledOnce()
+  })
+
+  it('shows a week refetched during edits once the edits are undone', async () => {
+    const user = userEvent.setup()
+    renderApp('/configuracoes')
+    await user.click(await screen.findByRole('button', { name: 'Adicionar horário em Terça' }))
+
+    const refetch = vi.fn(() =>
+      HttpResponse.json<WorkingWeek>({ ranges: [{ weekday: 0, start_time: '07:00:00', end_time: '12:00:00' }] }),
+    )
+    server.use(http.get(URL, refetch))
+    act(() => {
+      focusManager.setFocused(false)
+      focusManager.setFocused(undefined)
+    })
+    await vi.waitFor(() => expect(refetch).toHaveBeenCalled())
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+    expect(screen.getByLabelText('Início do 1º horário de Segunda')).toHaveValue('08:00')
+
+    await user.click(screen.getByRole('button', { name: 'Remover 1º horário de Terça' }))
+    expect(await screen.findByLabelText('Início do 1º horário de Segunda')).toHaveValue('07:00')
+    expect(screen.queryByLabelText('Início do 2º horário de Segunda')).not.toBeInTheDocument()
+  })
+
+  it('hides the save error once the ranges change', async () => {
+    server.use(http.put(URL, () => HttpResponse.json({ detail: 'Erro ao salvar.' }, { status: 500 })))
+
+    const user = userEvent.setup()
+    renderApp('/configuracoes')
+    await user.click(await screen.findByRole('button', { name: 'Adicionar horário em Terça' }))
+    await user.click(screen.getByRole('button', { name: 'Salvar horário' }))
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Remover 1º horário de Terça' }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it("shows the server's validation message", async () => {

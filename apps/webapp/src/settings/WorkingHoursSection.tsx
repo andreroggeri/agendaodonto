@@ -53,17 +53,18 @@ function WorkingHoursForm({ week }: { week: WorkingWeek }) {
   const [saved, setSaved] = useState(false)
   const lastWeek = useRef(week)
 
-  // A refetch replaces the form only when there are no unsaved edits.
+  // A refetch replaces the form only when there are no unsaved edits; otherwise it waits until
+  // the edits are saved or undone.
+  const dirty = form.isDirty()
   useLayoutEffect(() => {
-    if (lastWeek.current === week) return
+    if (lastWeek.current === week || dirty) return
     lastWeek.current = week
-    if (form.isDirty()) return
     const next = { days: toWeek(week) }
     form.setValues(next)
     form.resetDirty(next)
-  }, [form, week])
+  }, [form, week, dirty])
 
-  const { onSubmit, formError } = useApiSubmit(form, async (values) => {
+  const { onSubmit, formError, clearFormError } = useApiSubmit(form, async (values) => {
     setSaved(false)
     const response = await update.mutateAsync({ data: { ranges: toRanges(values.days) } })
     const queryKey = getApiSettingsWorkingHoursRetrieveQueryKey()
@@ -75,9 +76,10 @@ function WorkingHoursForm({ week }: { week: WorkingWeek }) {
     form.resetDirty(next)
     setSaved(true)
   })
+  form.watch('days', clearFormError)
 
   return (
-    <form onSubmit={onSubmit}>
+    <form onSubmit={onSubmit} noValidate>
       <ul className={classes.days}>
         {form.values.days.map((ranges, d) => {
           const day = WEEKDAYS[d]
