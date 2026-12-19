@@ -22,6 +22,11 @@ _DONE = (_Outcome.ACCEPTED, _Outcome.EDITED, _Outcome.REMOVED)
 _CLOSED = (SuggestedReply.Status.SUPERSEDED, SuggestedReply.Status.REPLIED_ELSEWHERE)
 
 
+def action_ran(reply: SuggestedReply) -> bool:
+    """Whether the action was booked, moved or cancelled; a send retry must then repeat the same values."""
+    return reply.action_outcome in (_Outcome.ACCEPTED, _Outcome.EDITED)
+
+
 class ActionError(Exception):
     """The action can't be carried out; nothing was written. The message is PT-BR, for the Dentist."""
 

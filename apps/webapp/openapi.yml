@@ -2045,7 +2045,8 @@ components:
           allOf:
           - $ref: '#/components/schemas/ConversationAppointment'
           nullable: true
-          description: 'For move and cancel: the Appointment as it is now.'
+          description: 'For move and cancel: the Appointment as it is now. Once the
+            action ran: the one it touched.'
       required:
       - appointment
       - appointment_id

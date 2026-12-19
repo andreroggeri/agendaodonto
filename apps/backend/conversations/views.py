@@ -81,10 +81,12 @@ def _claim_suggestion(conversation: Conversation, suggestion_id: int, data: dict
         suggestion.final_text = body
         suggestion.edit_distance = 0.0 if unchanged else normalized_edit_distance(draft, body)
         suggestion.save(update_fields=["status", "final_text", "edit_distance", "updated_at"])
+        # Ran or removed by a send that then failed: the retry may leave it out (the card no longer shows it).
+        not_yet_run = suggestion.action_outcome in ("", SuggestedReply.ActionOutcome.BLOCKED)
         if settings.AI_SCHEDULING_ENABLED and "action" in data:
             # Already run by a send that failed: execute_action returns that Appointment, it doesn't book twice.
             execute_action(suggestion, data["action"])
-        elif settings.AI_SCHEDULING_ENABLED and suggestion.action_proposed is not None:
+        elif settings.AI_SCHEDULING_ENABLED and suggestion.action_proposed is not None and not_yet_run:
             raise ActionError(CONFIRM_ACTION_DETAIL)  # a client unaware of the action would send it unseen
         suggestion.conversation = conversation
     return suggestion

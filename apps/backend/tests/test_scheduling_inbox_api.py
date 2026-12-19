@@ -210,3 +210,31 @@ def test_a_superseded_or_answered_draft_drops_its_action(api, maria, gateway, cl
         execute_action(reply, proposed)
     gateway.assert_not_called()
     assert not Appointment.objects.exists()
+
+
+class TestRetryAfterSendFailure:
+    def test_an_edited_action_shows_its_final_values_and_resending_them_books_once(self, api, maria, gateway):
+        reply = draft(action("book", patient_id=maria.pk, start=iso(15)))
+        edited = action("book", patient_id=maria.pk, start=iso(16), duration=45)
+        gateway.side_effect = MessagingUnavailable("offline")
+        assert send(api, reply, {"action": edited}).status_code == 503
+
+        shown = api.get(BASE).json()[0]["active_suggestion"]["action"]
+
+        booked = Appointment.objects.get()
+        assert (shown["outcome"], shown["duration"], shown["appointment"]["id"]) == ("edited", 45, booked.pk)
+        assert datetime.fromisoformat(shown["start"]) == booked.start
+        resend = {key: shown[key] for key in edited}
+        gateway.side_effect = None
+        assert send(api, reply, {"action": resend}).status_code == 201
+        assert Appointment.objects.get() == booked
+
+    def test_a_removed_action_is_hidden_and_the_retry_may_leave_it_out(self, api, maria, gateway):
+        reply = draft(action("book", patient_id=maria.pk, start=iso(15)))
+        gateway.side_effect = MessagingUnavailable("offline")
+        assert send(api, reply, {"action": None}).status_code == 503
+
+        assert api.get(BASE).json()[0]["active_suggestion"]["action"] is None
+        gateway.side_effect = None
+        assert send(api, reply, {}).status_code == 201
+        assert not Appointment.objects.exists()

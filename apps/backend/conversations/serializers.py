@@ -9,6 +9,7 @@ from patients.models import Patient
 
 from .models import ChatMessage, ClinicSettings, SuggestedReply
 from .scheduling_action import ActionType
+from .scheduling_execute import action_ran
 
 # Named in settings.ENUM_NAME_OVERRIDES, so the schema gets a clear enum name.
 REPLY_ERROR_CODES = [
@@ -77,24 +78,27 @@ class SuggestedReplyActionSerializer(SchedulingActionSerializer):
     times_unverified = serializers.BooleanField(help_text="Some offered times failed the slot check.")
     outcome = serializers.ChoiceField(choices=SuggestedReply.ActionOutcome.choices, allow_blank=True)
     appointment = ConversationAppointmentSerializer(
-        allow_null=True, help_text="For move and cancel: the Appointment as it is now."
+        allow_null=True,
+        help_text="For move and cancel: the Appointment as it is now. Once the action ran: the one it touched.",
     )
 
 
 def _action_data(reply: SuggestedReply) -> dict[str, Any] | None:
-    proposed = reply.action_proposed
-    if not settings.AI_SCHEDULING_ENABLED or not isinstance(proposed, dict):
+    """The action to show: the proposed one, or once it ran (and the send may have failed) the final one."""
+    if not settings.AI_SCHEDULING_ENABLED or reply.action_outcome == SuggestedReply.ActionOutcome.REMOVED:
         return None
-    appointment_id = proposed.get("appointment_id")
-    target = getattr(reply, "action_target", None)
-    if appointment_id is not None and target is None:
+    ran = action_ran(reply)
+    values = reply.action_final if ran else reply.action_proposed
+    if not isinstance(values, dict):
+        return None
+    appointment_id = values.get("appointment_id")
+    target = reply.action_appointment if ran else getattr(reply, "action_target", None)
+    if not ran and appointment_id is not None and target is None:
         target = Appointment.objects.filter(pk=appointment_id).first()
     return {
-        **proposed,
-        "needs_patient": proposed["type"] == ActionType.BOOK
-        and not proposed["patient_id"]
-        and not proposed["new_patient"],
-        "blocked_reason": reply.action_blocked_reason,
+        **values,
+        "needs_patient": values["type"] == ActionType.BOOK and not values["patient_id"] and not values["new_patient"],
+        "blocked_reason": "" if ran else reply.action_blocked_reason,
         "times_unverified": reply.action_times_unverified,
         "outcome": reply.action_outcome,
         "appointment": target,

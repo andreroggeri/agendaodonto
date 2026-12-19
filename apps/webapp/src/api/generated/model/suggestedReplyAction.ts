@@ -36,6 +36,6 @@ export interface SuggestedReplyAction {
   /** Some offered times failed the slot check. */
   times_unverified: boolean;
   outcome: typeof SuggestedReplyActionOutcome[keyof typeof SuggestedReplyActionOutcome];
-  /** For move and cancel: the Appointment as it is now. */
+  /** For move and cancel: the Appointment as it is now. Once the action ran: the one it touched. */
   appointment: ConversationAppointment | null;
 }

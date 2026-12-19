@@ -96,6 +96,7 @@ def enrich_conversations(conversations: Sequence[Conversation]) -> list[dict[str
         for suggestion in SuggestedReply.objects.filter(
             conversation_id__in=[c.id for c in conversations if not c.muted], status__in=ACTIVE_SUGGESTION_STATUSES
         )
+        .select_related("action_appointment")
         .order_by("conversation_id", "-created_at", "-id")
         .distinct("conversation_id")
     }
