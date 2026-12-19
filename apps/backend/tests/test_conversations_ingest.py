@@ -3,7 +3,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from conversations.models import ChatMessage, Conversation, normalize_phone
+from conversations.models import IMAGE_MESSAGE_TYPE, ChatMessage, Conversation, normalize_phone
 from conversations.services import ReplyError, ReplyNoWhatsAppError, send_reply
 from core import messaging
 from core.messaging import SendResult, SendStatus
@@ -116,6 +116,18 @@ def test_live_delivery_of_message_stored_from_history_sets_awaiting_reply_once(c
     ingest(client, with_service_token, [msg(externalId="X")])
     conv.refresh_from_db()
     assert conv.awaiting_reply is False
+
+
+def test_live_image_stored_with_type_and_caption(client, with_service_token):
+    photo = msg(externalId="IMG_1", type=IMAGE_MESSAGE_TYPE, text="Minha carteirinha")
+    bare = msg(externalId="IMG_2", type=IMAGE_MESSAGE_TYPE, text=None, timestamp="2026-12-06T12:01:00Z")
+    assert ingest(client, with_service_token, [photo, bare]).json() == {"received": 2, "created": 2}
+
+    saved = ChatMessage.objects.filter(conversation__remote_jid=JID_MARIA).order_by("external_id")
+    assert [(m.external_id, m.type, m.text, m.source, m.transcript_status) for m in saved] == [
+        ("IMG_1", IMAGE_MESSAGE_TYPE, "Minha carteirinha", "live", ""),
+        ("IMG_2", IMAGE_MESSAGE_TYPE, "", "live", ""),
+    ]
 
 
 def test_live_delivery_without_reminder_flag_keeps_stored_reminder(client, with_service_token):
