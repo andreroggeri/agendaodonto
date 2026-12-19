@@ -60,6 +60,7 @@ One line per item: name, what it does, link. Move items between sections as thei
 - **AI suggested replies**: draft WhatsApp replies in the Dentist's style, with automatic and on-demand generation, deterministic style checks, and send, edit, and dismiss outcomes tracked by the inbox API. ([#206](https://github.com/andreroggeri/agendaodonto/issues/206), [#411](https://github.com/andreroggeri/agendaodonto/issues/411))
 - **Suggested replies in `Mensagens`**: review, edit, send, regenerate or dismiss drafts and edit the Clinic FAQ and reply style in Settings. ([#412](https://github.com/andreroggeri/agendaodonto/issues/412))
 - **Clinic availability settings**: working hours per weekday, time off (ausências) and free-text scheduling rules; backend API first, `Configurações` sections and greyed Agenda times next. ([#470](https://github.com/andreroggeri/agendaodonto/issues/470))
+- **Availability check**: backend free ranges for the next 14 days and a slot check (closed hours, time off, clashing Appointment) for AI scheduling actions. ([#471](https://github.com/andreroggeri/agendaodonto/issues/471))
 
 ## Planned
 
