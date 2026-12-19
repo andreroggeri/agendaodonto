@@ -13,6 +13,8 @@ type SuggestionCardProps = {
   // The action can't run as it is (see `useDraftAction`): Enviar waits until it is removed.
   actionHeld: boolean
   sendError: string | null
+  // Why Enviar couldn't run the action (nothing was booked or sent): shown by the action.
+  actionError: string | null
   onSend: (id: number) => void
   onEdit: (id: number, text: string) => void
 }
@@ -51,6 +53,7 @@ export function SuggestionCard(p: SuggestionCardProps) {
         <SuggestionStatus
           conversation={conversation}
           action={p.action}
+          actionError={p.actionError}
           actionHeld={p.actionHeld}
           generating={generating}
           busy={busy}
@@ -91,7 +94,7 @@ export function SuggestionCard(p: SuggestionCardProps) {
 }
 
 function SuggestionStatus(
-  p: Pick<SuggestionCardProps, 'conversation' | 'action' | 'actionHeld' | 'onSend' | 'onEdit'> & {
+  p: Pick<SuggestionCardProps, 'conversation' | 'action' | 'actionError' | 'actionHeld' | 'onSend' | 'onEdit'> & {
     generating: boolean
     busy: boolean
     showHint: boolean
@@ -117,7 +120,9 @@ function SuggestionStatus(
         <Text size="sm" fw={500}>
           Sugestão de resposta
         </Text>
-        {p.action && <DraftAction key={id} state={p.action} conversation={conversation} busy={busy} />}
+        {p.action && (
+          <DraftAction key={id} state={p.action} conversation={conversation} busy={busy} error={p.actionError} />
+        )}
         <Text size="sm" className={classes.suggestionText}>
           {draft}
         </Text>

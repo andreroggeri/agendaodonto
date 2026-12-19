@@ -18,6 +18,7 @@ import {
 } from '../api/generated/endpoints'
 import { ApiError } from '../api/fetcher'
 import type { ApiConversationsListFilter } from '../api/generated/model'
+import { sendFailure } from './schedulingAction'
 
 const ACTIVE_MS = 5_000
 const IDLE_MS = 30_000
@@ -83,7 +84,8 @@ function useSendMutationOptions() {
     mutation: {
       onSuccess: (_data: unknown, { id }: { id: number }) => refresh(id, true),
       onError: (error: unknown, { id }: { id: number }) => {
-        if (error instanceof ApiError && error.status === 409) return refresh(id)
+        // After a booking the card must show the action as done, so a retry can't change it.
+        if (error instanceof ApiError && (error.status === 409 || sendFailure(error).appointment)) return refresh(id)
       },
     },
   }
