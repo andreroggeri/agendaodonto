@@ -43,12 +43,15 @@ function patientOptions(read: CardRead) {
   ]
 }
 
-// The server's reason covers the read as matched. Once the dentist picks someone else, only the plan can still block.
+// Mirrors the backend's _plan_refusal (apps/backend/cards/review.py): the plan can't be fixed from the card.
+const planUnknown = (read: CardRead) => !read.dental_plan || read.plan_name === 'outra'
+
 function blockedReason(read: CardRead, choice: Choice, sex: string) {
+  if (planUnknown(read)) return 'Convênio não cadastrado.'
   if (choice === null) return read.save_blocked_reason ?? 'Escolha o paciente.'
   if (choice === NEW && !sex) return 'Escolha o sexo.'
-  if (choice === defaultChoice(read)) return read.save_blocked_reason
-  return read.dental_plan && read.plan_name !== 'outra' ? null : 'Convênio não cadastrado.'
+  // The server's reason covers the read as matched; any other pick is the dentist's call.
+  return choice === defaultChoice(read) ? read.save_blocked_reason : null
 }
 
 function saveBody(choice: Choice, sex: string): CardReadSaveRequest | undefined {

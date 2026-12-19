@@ -244,6 +244,13 @@ describe.each(['laptop', 'phone'] as const)('card review (%s)', (kind) => {
     await waitFor(() => expect(savedBodies).toEqual([{ new_patient: { sex: 'M' } }]))
   })
 
+  it('new Patient: an unknown plan is said before asking for the sex', async () => {
+    serveThread({ ...NEW_PATIENT, sex_guess: '', plan_name: 'outra', dental_plan: null })
+    const card = await screen.findByRole('region', { name: 'Carteirinha detectada' })
+    expect(within(card).getByText('Convênio não cadastrado.')).toBeInTheDocument()
+    expect(within(card).queryByText('Escolha o sexo.')).not.toBeInTheDocument()
+  })
+
   it('re-pick: the matched Patient sends its id', async () => {
     serveThread(PENDING)
     await userEvent.click(await screen.findByRole('button', { name: 'Salvar' }))
