@@ -61,6 +61,7 @@ One line per item: name, what it does, link. Move items between sections as thei
 - **Suggested replies in `Mensagens`**: review, edit, send, regenerate or dismiss drafts and edit the Clinic FAQ and reply style in Settings. ([#412](https://github.com/andreroggeri/agendaodonto/issues/412))
 - **Clinic availability settings**: working hours per weekday, time off (ausências) and free-text scheduling rules; backend API first, `Configurações` sections and greyed Agenda times next. ([#470](https://github.com/andreroggeri/agendaodonto/issues/470))
 - **Availability check**: backend free ranges for the next 14 days and a slot check (closed hours, time off, clashing Appointment) for AI scheduling actions. ([#471](https://github.com/andreroggeri/agendaodonto/issues/471))
+- **Scheduling actions in Drafts**: an optional book, move, cancel or offer-times action on a suggested reply, checked against the lists sent to the model and the slot check, behind `AI_SCHEDULING_ENABLED`. First PR: stored fields and the action check. ([#472](https://github.com/andreroggeri/agendaodonto/issues/472))
 
 ## Planned
 
