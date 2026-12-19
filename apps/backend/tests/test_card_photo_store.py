@@ -36,13 +36,21 @@ def s3(settings, monkeypatch):
         yield client
 
 
+@pytest.fixture
+def disabled(settings):
+    """Pins the "off" state so exported CARD_PHOTOS_S3_* env vars never reach a real S3."""
+    settings.CARD_PHOTOS_S3_ENDPOINT = ""
+    settings.CARD_PHOTOS_S3_ACCESS_KEY_ID = ""
+    settings.CARD_PHOTOS_S3_SECRET_ACCESS_KEY = ""
+    settings.CARD_PHOTOS_S3_BUCKET = BUCKET
+    settings.CARD_PHOTOS_S3_REGION = "garage"
+
+
 def later(days):
     return timezone.now() + timedelta(days=days)
 
 
-def test_disabled_by_default(settings):
-    assert settings.CARD_PHOTOS_S3_BUCKET == BUCKET
-    assert settings.CARD_PHOTOS_S3_REGION == "garage"
+def test_disabled_by_default(disabled):
     assert photo_store.is_enabled() is False
     with pytest.raises(photo_store.PhotoStoreDisabled):
         photo_store.put("k", PHOTO, "image/jpeg")
@@ -100,7 +108,7 @@ def test_cleanup_task_deletes_nothing_recent(s3):
     assert photo_store.get("cards/1.jpg") == (PHOTO, "image/jpeg")
 
 
-def test_cleanup_task_is_a_noop_when_disabled():
+def test_cleanup_task_is_a_noop_when_disabled(disabled):
     assert delete_expired_card_photos() == 0
 
 
