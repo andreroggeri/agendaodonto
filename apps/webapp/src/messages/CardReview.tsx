@@ -1,5 +1,5 @@
 import { Badge, Button, Group, Modal, Paper, SegmentedControl, Stack, Text, UnstyledButton } from '@mantine/core'
-import { Check, IdCard, Pencil, X } from 'lucide-react'
+import { Check, IdCard, Pencil, RotateCw, X } from 'lucide-react'
 import { useState } from 'react'
 import { PatientPicker } from '../agenda/AppointmentFormModal'
 import { ApiError } from '../api/fetcher'
@@ -92,9 +92,14 @@ function errorMessage(error: unknown) {
   return typeof detail === 'string' && detail ? detail : 'Não foi possível concluir. Tente novamente.'
 }
 
+// A failed read shows only while it is being retried or can be retried; a muted chat gets no retry, as for audio.
+export const cardReadShown = (read: CardRead, canRetry: boolean) =>
+  read.status !== 'failed' || read.retrying || (read.retry_available && canRetry)
+
 // The review card for an Insurance card photo. Pending shows the read; saved or ignored collapse to one line.
 export function CardReview({ read, conversationId }: { read: CardRead; conversationId: number }) {
   if (read.status === 'pending') return <PendingCard read={read} conversationId={conversationId} />
+  if (read.status === 'failed') return <FailedRead read={read} conversationId={conversationId} />
   return (
     <Group gap={4} wrap="nowrap">
       <IdCard size={iconSize.sm} aria-hidden />
@@ -108,6 +113,43 @@ function doneNote(read: CardRead) {
   const name = read.patient?.name ?? 'paciente'
   // Auto-saved: the Patient already had these values, so there was nothing to review.
   return read.auto_saved ? `Carteirinha já cadastrada em ${name}` : `Carteirinha salva em ${name}`
+}
+
+// The read failed (AI busy or down). Tentar novamente reads the kept photo again; the thread's poll shows the result.
+function FailedRead({ read, conversationId }: { read: CardRead; conversationId: number }) {
+  const { retry } = useCardReview(conversationId)
+  if (read.retrying) {
+    return (
+      <Group gap={4} wrap="nowrap">
+        <IdCard size={iconSize.sm} aria-hidden />
+        <span className={classes.muted}>Lendo a carteirinha…</span>
+      </Group>
+    )
+  }
+  return (
+    <Stack gap={4}>
+      <Group gap="xs" wrap="wrap">
+        <Group gap={4} wrap="nowrap">
+          <IdCard size={iconSize.sm} aria-hidden />
+          <span className={classes.muted}>Não foi possível ler a carteirinha</span>
+        </Group>
+        <Button
+          variant="subtle"
+          size="compact-xs"
+          leftSection={<RotateCw size={iconSize.sm} aria-hidden />}
+          disabled={retry.isPending}
+          onClick={() => retry.mutate({ id: read.id })}
+        >
+          Tentar novamente
+        </Button>
+      </Group>
+      {retry.isError && (
+        <p role="alert" className={classes.error}>
+          {errorMessage(retry.error)}
+        </p>
+      )}
+    </Stack>
+  )
 }
 
 function PendingCard({ read, conversationId }: { read: CardRead; conversationId: number }) {
