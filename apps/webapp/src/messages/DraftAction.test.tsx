@@ -43,7 +43,8 @@ const sent: ChatMessage = {
   timestamp: '2027-01-10T10:00:00Z',
 }
 
-function serveDraft(action: SuggestedReplyAction | null, aiScheduling = true, patients: ConversationPatient[] = []) {
+// aiScheduling 'pending' never answers /api/me/; 'failed' answers 400.
+function serveDraft(action: SuggestedReplyAction | null, aiScheduling: boolean | 'pending' | 'failed' = true) {
   const conversation: Conversation = {
     id: 1,
     remote_jid: '5511900000001@s.whatsapp.net',
@@ -69,13 +70,15 @@ function serveDraft(action: SuggestedReplyAction | null, aiScheduling = true, pa
     replies: [] as SendMessageRequest[],
   }
   server.use(
-    http.get('/api/me/', () =>
-      HttpResponse.json<Me>({
+    http.get('/api/me/', () => {
+      if (aiScheduling === 'pending') return new Promise<never>(() => {})
+      if (aiScheduling === 'failed') return HttpResponse.json({}, { status: 400 })
+      return HttpResponse.json<Me>({
         email: 'dentist@example.com',
         name: '',
         ai_scheduling_enabled: aiScheduling,
-      }),
-    ),
+      })
+    }),
     http.get('/api/conversations/', () => HttpResponse.json([conversation])),
     http.get('/api/conversations/:id/', () => HttpResponse.json(conversation)),
     http.get('/api/conversations/:id/messages/', () => HttpResponse.json([])),
@@ -165,15 +168,6 @@ describe('Draft scheduling action', () => {
         },
       ]),
     )
-  })
-
-  it('hides the action and sends without it when AI scheduling is off', async () => {
-    const received = serveDraft(book, false)
-    const card = await findCard()
-    await userEvent.click(await card.findByRole('button', { name: 'Enviar sugestão' }))
-    await waitFor(() => expect(received.sends).toHaveLength(1))
-    expect(card.queryByText(/Agendar/)).not.toBeInTheDocument()
-    expect(received.sends[0]).not.toHaveProperty('action')
   })
 
   it('sends the edited time and duration, and lifts a clash once the time changes', async () => {
@@ -278,5 +272,24 @@ describe('Draft scheduling action', () => {
         },
       ]),
     )
+  })
+
+  it('hides the action and sends without it when AI scheduling is off', async () => {
+    const received = serveDraft(book, false)
+    const card = await findCard()
+    await userEvent.click(await card.findByRole('button', { name: 'Enviar sugestão' }))
+    await waitFor(() => expect(received.sends).toHaveLength(1))
+    expect(card.queryByText(/Agendar/)).not.toBeInTheDocument()
+    expect(received.sends[0]).not.toHaveProperty('action')
+  })
+
+  it.each(['pending', 'failed'] as const)('holds Enviar while the AI scheduling flag is %s', async (state) => {
+    serveDraft(book, state)
+    const card = await findCard()
+    expect(await card.findByText(DRAFT)).toBeInTheDocument()
+    expect(card.queryByText(/Agendar/)).not.toBeInTheDocument()
+    expect(card.getByRole('button', { name: 'Enviar sugestão' })).toBeDisabled()
+    await userEvent.click(card.getByRole('button', { name: 'Editar' }))
+    expect(screen.getByRole('button', { name: 'Enviar' })).toBeDisabled()
   })
 })
