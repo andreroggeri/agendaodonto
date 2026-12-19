@@ -136,7 +136,7 @@ describe('Horário de atendimento', () => {
     expect(field('Início do 1º horário de Segunda')).toHaveValue('08:00')
 
     await user.click(button('Remover 1º horário de Terça'))
-    expect(await screen.findByLabelText('Início do 1º horário de Segunda')).toHaveValue('07:00')
+    await vi.waitFor(() => expect(field('Início do 1º horário de Segunda')).toHaveValue('07:00'))
     expect(screen.queryByLabelText('Início do 2º horário de Segunda')).not.toBeInTheDocument()
   })
 
