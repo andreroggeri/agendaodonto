@@ -201,7 +201,8 @@ async function fetchLiveMedia(
   if (stored.type !== type) {
     return { ok: false, status: 422, error: `not_${kind}`, detail: `Message is not an ${type}` };
   }
-  if (isViewOnce(stored.raw)) {
+  // View-once voice notes stay downloadable so Django can still transcribe them.
+  if (type === 'imageMessage' && isViewOnce(stored.raw)) {
     return { ok: false, status: 422, error: 'view_once', detail: 'View-once messages cannot be downloaded' };
   }
   if (whatsapp.status().state !== 'connected') return { ok: false, status: 503, error: 'not_connected' };

@@ -413,6 +413,18 @@ describe('POST /messages/audio', () => {
     expect(outRes.status).toBe(200);
   });
 
+  it('still downloads view-once voice notes', async () => {
+    const viewOnceRaw = { key: AUDIO_KEY, message: { viewOnceMessageV2: { message: AUDIO_RAW.message } } };
+    store.put(AUDIO_KEY, { source: 'live', type: 'audioMessage', raw: viewOnceRaw });
+    const res = await app.request('/messages/audio', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${TOKEN}` },
+      body: JSON.stringify(AUDIO_KEY),
+    });
+    expect(res.status).toBe(200);
+    expect(whatsapp.downloadMediaCalls).toEqual([{ raw: viewOnceRaw, type: 'audioMessage' }]);
+  });
+
   it('returns 500 on store error, 502 on download error, and 504 on timeout', async () => {
     store.findError = new Error('db down');
     expect(await callAudio({ remoteJid: JID, id: 'AUDIO_1' })).toEqual({
