@@ -217,7 +217,7 @@ def test_save_keeps_birth_date_and_card_number_when_read_is_empty(api, matched, 
         ({"status": Status.IGNORED}, 409, "not_pending", "Esta carteirinha já foi revisada."),
         ({"status": Status.FAILED}, 409, "not_pending", "Esta carteirinha já foi revisada."),
         ({"match_kind": Match.TIE, "patient": None}, 400, "no_single_patient", "Escolha o paciente."),
-        ({"match_kind": Match.NEW, "patient": None}, 400, "sex_required", "Escolha o sexo do novo paciente."),
+        ({"match_kind": Match.NEW, "patient": None, "beneficiary_name": "Ana"}, 400, "sex_required", "Escolha o sexo"),
         ({"patient": None}, 400, "no_single_patient", "Nenhum paciente encontrado"),
         ({"plan_name": "outra", "dental_plan": None}, 400, "unknown_plan", "Convênio não cadastrado."),
         ({"dental_plan": None}, 400, "unknown_plan", "Convênio não cadastrado."),
@@ -354,6 +354,9 @@ def test_new_read_without_name_asks_to_pick_a_patient(api, new_read):
     payload = api.get(f"/api/conversations/{new_read.message.conversation_id}/messages/").json()[0]["card_read"]
 
     assert payload["save_blocked_reason"] == "Nome não lido na carteirinha. Escolha o paciente."
+    response = api.post(f"/api/card-reads/{new_read.id}/save/", {})
+    assert response.status_code == 400
+    assert response.json() == {"code": "no_single_patient", "detail": payload["save_blocked_reason"]}
 
 
 def test_tie_saves_to_the_picked_candidate_only(api, conversation, plan, patient, sibling):
