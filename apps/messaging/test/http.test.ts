@@ -68,7 +68,7 @@ beforeEach(async () => {
     store,
     token: TOKEN,
     sendTimeoutMs: 100,
-    audioTimeoutMs: 100,
+    mediaTimeoutMs: 100,
   });
 });
 
@@ -105,6 +105,7 @@ describe('auth', () => {
   const routes: Array<[string, string]> = [
     ['POST', '/messages'],
     ['POST', '/messages/audio'],
+    ['POST', '/messages/image'],
     ['GET', '/session/status'],
     ['GET', '/session/qr'],
     ['POST', '/session/logout'],
@@ -362,7 +363,7 @@ describe('POST /messages/audio', () => {
     const res = await callAudio(body);
     expect(res.status).toBe(400);
     expect(res.body.error).toBe('invalid_request');
-    expect(whatsapp.downloadAudioCalls).toEqual([]);
+    expect(whatsapp.downloadMediaCalls).toEqual([]);
   });
 
   it('returns 404 when the message is not in the store', async () => {
@@ -377,7 +378,7 @@ describe('POST /messages/audio', () => {
     const res = await callAudio({ remoteJid: JID, id: 'AUDIO_1' });
     expect(res.status).toBe(422);
     expect(res.body.error).toBe(error);
-    expect(whatsapp.downloadAudioCalls).toEqual([]);
+    expect(whatsapp.downloadMediaCalls).toEqual([]);
   });
 
   it('returns 503 when WhatsApp is not connected', async () => {
@@ -387,7 +388,7 @@ describe('POST /messages/audio', () => {
       status: 503,
       body: { error: 'not_connected' },
     });
-    expect(whatsapp.downloadAudioCalls).toEqual([]);
+    expect(whatsapp.downloadMediaCalls).toEqual([]);
   });
 
   it('streams raw audio bytes with Content-Type and supports default and explicit fromMe', async () => {
@@ -395,7 +396,7 @@ describe('POST /messages/audio', () => {
     const outgoingKey = { remoteJid: JID, id: 'AUDIO_OUT', fromMe: true };
     store.put(AUDIO_KEY, { source: 'live', type: 'audioMessage', raw: AUDIO_RAW });
     store.put(outgoingKey, { source: 'live', type: 'audioMessage', raw: AUDIO_RAW });
-    whatsapp.audioResponse = { buffer: payload, mimetype: 'audio/ogg; codecs=opus' };
+    whatsapp.mediaResponse = { buffer: payload, mimetype: 'audio/ogg; codecs=opus' };
     const headers = { 'content-type': 'application/json', authorization: `Bearer ${TOKEN}` };
 
     const res = await app.request('/messages/audio', {
@@ -406,10 +407,22 @@ describe('POST /messages/audio', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toBe('audio/ogg; codecs=opus');
     expect(Buffer.from(await res.arrayBuffer())).toEqual(payload);
-    expect(whatsapp.downloadAudioCalls).toEqual([AUDIO_RAW]);
+    expect(whatsapp.downloadMediaCalls).toEqual([{ raw: AUDIO_RAW, type: 'audioMessage' }]);
 
     const outRes = await app.request('/messages/audio', { method: 'POST', headers, body: JSON.stringify(outgoingKey) });
     expect(outRes.status).toBe(200);
+  });
+
+  it('still downloads view-once voice notes', async () => {
+    const viewOnceRaw = { key: AUDIO_KEY, message: { viewOnceMessageV2: { message: AUDIO_RAW.message } } };
+    store.put(AUDIO_KEY, { source: 'live', type: 'audioMessage', raw: viewOnceRaw });
+    const res = await app.request('/messages/audio', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${TOKEN}` },
+      body: JSON.stringify(AUDIO_KEY),
+    });
+    expect(res.status).toBe(200);
+    expect(whatsapp.downloadMediaCalls).toEqual([{ raw: viewOnceRaw, type: 'audioMessage' }]);
   });
 
   it('returns 500 on store error, 502 on download error, and 504 on timeout', async () => {
@@ -421,22 +434,97 @@ describe('POST /messages/audio', () => {
     store.findError = null;
 
     store.put(AUDIO_KEY, { source: 'live', type: 'audioMessage', raw: AUDIO_RAW });
-    whatsapp.audioError = new Error('media expired');
+    whatsapp.mediaError = new Error('media expired');
     expect(await callAudio({ remoteJid: JID, id: 'AUDIO_1' })).toEqual({
       status: 502,
       body: { error: 'download_failed' },
     });
-    whatsapp.audioError = null;
+    whatsapp.mediaError = null;
 
     const pending = deferred<{ buffer: Buffer; mimetype: string }>();
     let signal: AbortSignal | undefined;
-    whatsapp.downloadAudio = async (_raw, s) => {
+    whatsapp.downloadMedia = async (_raw, _type, s) => {
       signal = s;
       return await pending.promise;
     };
     expect(await callAudio({ remoteJid: JID, id: 'AUDIO_1' })).toEqual({ status: 504, body: { error: 'timeout' } });
     expect(signal?.aborted).toBe(true);
     pending.reject(new Error('late rejection after timeout'));
+  });
+});
+
+describe('POST /messages/image', () => {
+  const IMAGE_KEY = { remoteJid: JID, id: 'IMAGE_1', fromMe: false };
+  const IMAGE_RAW = { key: IMAGE_KEY, message: { imageMessage: { mimetype: 'image/jpeg', caption: 'carteirinha' } } };
+  const callImage = (body: unknown) => call('POST', '/messages/image', { body });
+  const live = (type: string, raw: unknown) => ({ source: 'live' as const, type, raw });
+
+  it('rejects an invalid body with 400', async () => {
+    expect((await callImage({ remoteJid: JID })).status).toBe(400);
+  });
+
+  it.each([
+    ['history images', { ...live('imageMessage', IMAGE_RAW), source: 'history' as const }, 'not_live_image'],
+    ['stickers', live('stickerMessage', { key: IMAGE_KEY }), 'not_image'],
+    ['documents', live('documentMessage', { key: IMAGE_KEY }), 'not_image'],
+    ['voice notes', live('audioMessage', { key: IMAGE_KEY }), 'not_image'],
+    [
+      'view-once images (envelope)',
+      live('imageMessage', { message: { viewOnceMessageV2: { message: { imageMessage: {} } } } }),
+      'view_once',
+    ],
+    [
+      'view-once images (flag, in a disappearing chat)',
+      live('imageMessage', { message: { ephemeralMessage: { message: { imageMessage: { viewOnce: true } } } } }),
+      'view_once',
+    ],
+    [
+      'view-once images (flag, in a document with caption)',
+      live('imageMessage', {
+        message: { documentWithCaptionMessage: { message: { imageMessage: { viewOnce: true } } } },
+      }),
+      'view_once',
+    ],
+    [
+      'view-once images (flag, after five unwraps)',
+      live('imageMessage', {
+        message: [
+          'ephemeralMessage',
+          'editedMessage',
+          'documentWithCaptionMessage',
+          'ephemeralMessage',
+          'editedMessage',
+        ].reduceRight<object>((inner, w) => ({ [w]: { message: inner } }), { imageMessage: { viewOnce: true } }),
+      }),
+      'view_once',
+    ],
+  ])('returns 422 and never downloads %s', async (_label, record, error) => {
+    store.put(IMAGE_KEY, record);
+    const res = await callImage(IMAGE_KEY);
+    expect(res.status).toBe(422);
+    expect(res.body.error).toBe(error);
+    expect(whatsapp.downloadMediaCalls).toEqual([]);
+  });
+
+  it('returns raw image bytes with the WhatsApp mimetype', async () => {
+    const payload = Buffer.from([0xff, 0xd8, 0xff, 0xe0]);
+    store.put(IMAGE_KEY, live('imageMessage', IMAGE_RAW));
+    whatsapp.mediaResponse = { buffer: payload, mimetype: 'image/jpeg' };
+    const res = await app.request('/messages/image', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${TOKEN}` },
+      body: JSON.stringify({ remoteJid: JID, id: 'IMAGE_1' }),
+    });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('image/jpeg');
+    expect(Buffer.from(await res.arrayBuffer())).toEqual(payload);
+    expect(whatsapp.downloadMediaCalls).toEqual([{ raw: IMAGE_RAW, type: 'imageMessage' }]);
+  });
+
+  it('returns 502 when WhatsApp fails to download', async () => {
+    store.put(IMAGE_KEY, live('imageMessage', IMAGE_RAW));
+    whatsapp.mediaError = new Error('media expired');
+    expect(await callImage(IMAGE_KEY)).toEqual({ status: 502, body: { error: 'download_failed' } });
   });
 });
 
@@ -473,6 +561,7 @@ describe('GET /openapi.json', () => {
       '/health',
       '/messages',
       '/messages/audio',
+      '/messages/image',
       '/session/logout',
       '/session/qr',
       '/session/status',
