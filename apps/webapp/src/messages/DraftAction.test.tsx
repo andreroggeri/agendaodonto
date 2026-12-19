@@ -189,12 +189,23 @@ describe('Draft scheduling action', () => {
     await userEvent.type(card.getByLabelText('Duração (min)'), '45')
     expect(card.getByText('Agendar qui 14/01, 16:30')).toBeInTheDocument()
     expect(card.queryByText(/Conflito/)).not.toBeInTheDocument()
-    await userEvent.click(card.getByRole('button', { name: 'Enviar sugestão' }))
+    expect(card.getByText('O horário mudou. Revise o texto antes de enviar.')).toBeInTheDocument()
+    expect(card.queryByRole('button', { name: 'Enviar sugestão' })).not.toBeInTheDocument()
+    await userEvent.click(card.getByRole('button', { name: 'Revisar texto' }))
+    const composer = screen.getByRole('textbox', { name: 'Escreva uma resposta' })
+    expect(composer).toHaveValue(DRAFT)
+    await userEvent.clear(composer)
+    await userEvent.type(composer, 'Posso agendar quinta às 16h30.{Enter}')
     await waitFor(() =>
-      expect(received.sends).toEqual([
-        { action: { ...ACTION_KEYS, duration: 45, start: '2027-01-14T16:30:00-03:00', offered_times: [] } },
+      expect(received.replies).toEqual([
+        {
+          text: 'Posso agendar quinta às 16h30.',
+          suggestion_id: 75,
+          action: { ...ACTION_KEYS, duration: 45, start: '2027-01-14T16:30:00-03:00', offered_times: [] },
+        },
       ]),
     )
+    expect(received.sends).toEqual([])
   })
 
   const patient = (id: number, name: string) =>
@@ -251,6 +262,7 @@ describe('Draft scheduling action', () => {
     const received = serveDraft({ ...book, patient_id: null, new_patient: 'Carla' })
     const card = await findCard()
     expect(await card.findByLabelText('Telefone')).toHaveAttribute('readonly')
+    expect(card.getByLabelText('Nome do paciente novo')).toHaveAttribute('maxlength', '100')
     await userEvent.type(card.getByLabelText('Nome do paciente novo'), ' Exemplo')
     await userEvent.click(card.getByRole('button', { name: 'Enviar sugestão' }))
     await waitFor(() =>

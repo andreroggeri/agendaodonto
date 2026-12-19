@@ -63,11 +63,15 @@ export type ActionEdit = Partial<Pick<SchedulingActionRequest, 'start' | 'durati
 const sameTime = (a: string | null, b: string | null) =>
   a === b || (a !== null && b !== null && new Date(a).getTime() === new Date(b).getTime())
 
+// A new time or duration: the Draft text may still say the old one, so she reviews it before sending.
+export const isRetimed = (proposed: SuggestedReplyAction, action: SuggestedReplyAction) =>
+  !sameTime(action.start, proposed.start) || action.duration !== proposed.duration
+
 // The action with her edits on top. A new time or duration drops the clash (the server checks again on
 // send); picking a Patient settles needs_patient.
 export function editedAction(proposed: SuggestedReplyAction, edit: ActionEdit): SuggestedReplyAction {
   const next = { ...proposed, ...edit }
-  const retimed = !sameTime(next.start, proposed.start) || next.duration !== proposed.duration
+  const retimed = isRetimed(proposed, next)
   const picked = edit.patient_id != null || edit.new_patient != null
   return {
     ...next,

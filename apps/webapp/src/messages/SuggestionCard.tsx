@@ -3,6 +3,7 @@ import { type FormEvent, useState } from 'react'
 import type { Conversation } from '../api/generated/model'
 import { DraftAction, type DraftActionState } from './DraftAction'
 import { useSuggestionActions } from './queries'
+import { isRetimed } from './schedulingAction'
 import classes from './Messages.module.css'
 
 type SuggestionCardProps = {
@@ -112,6 +113,7 @@ function SuggestionStatus(
   if (suggestion?.status === 'ready') {
     const { id, draft_text: draft } = suggestion
     const canSend = !busy && Boolean(conversation.phone)
+    const retimed = p.action !== null && isRetimed(p.action.proposed, p.action.action)
     return (
       <>
         <Text size="sm" fw={500}>
@@ -121,18 +123,25 @@ function SuggestionStatus(
         <Text size="sm" className={classes.suggestionText}>
           {draft}
         </Text>
+        {retimed && (
+          <Text size="sm" className={classes.muted}>
+            O horário mudou. Revise o texto antes de enviar.
+          </Text>
+        )}
         <Group gap="xs">
-          <Button
-            size="xs"
-            variant="light"
-            aria-label="Enviar sugestão"
-            disabled={!canSend || p.actionHeld}
-            onClick={() => p.onSend(id)}
-          >
-            Enviar
-          </Button>
+          {!retimed && (
+            <Button
+              size="xs"
+              variant="light"
+              aria-label="Enviar sugestão"
+              disabled={!canSend || p.actionHeld}
+              onClick={() => p.onSend(id)}
+            >
+              Enviar
+            </Button>
+          )}
           <Button size="xs" variant="default" disabled={!canSend} onClick={() => p.onEdit(id, draft)}>
-            Editar
+            {retimed ? 'Revisar texto' : 'Editar'}
           </Button>
           <Button size="xs" variant="default" aria-expanded={showHint} disabled={busy} onClick={p.onToggleHint}>
             Regerar

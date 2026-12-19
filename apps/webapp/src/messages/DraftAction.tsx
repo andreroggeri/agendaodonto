@@ -123,6 +123,7 @@ function PatientFields({ state, conversation, busy }: DraftActionProps) {
           <TextInput
             size="xs"
             label="Nome do paciente novo"
+            maxLength={100}
             value={action.new_patient ?? ''}
             disabled={busy}
             onChange={(e) => state.edit({ new_patient: e.currentTarget.value })}
