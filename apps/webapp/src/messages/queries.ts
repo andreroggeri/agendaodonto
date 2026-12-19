@@ -47,7 +47,8 @@ export const useAwaitingReplySummary = (isOnMessages: boolean) =>
   })
 
 // Drafts carry a scheduling action only while this is on; then sending one must confirm or drop it.
-export const useAiScheduling = () => useApiMeRetrieve().data?.ai_scheduling_enabled ?? false
+// Undefined while /api/me/ is loading or failed: not known to be off.
+export const useAiScheduling = (): boolean | undefined => useApiMeRetrieve().data?.ai_scheduling_enabled
 
 export function useToggleMute() {
   const qc = useQueryClient()
