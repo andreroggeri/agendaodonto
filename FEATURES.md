@@ -43,6 +43,7 @@ One line per item: name, what it does, link. Move items between sections as thei
 
 ## In progress
 
+- **Clinic availability settings**: working hours per weekday, time off (ausências) and free-text scheduling rules; backend API first, `Configurações` sections and greyed Agenda times next. ([#470](https://github.com/andreroggeri/agendaodonto/issues/470))
 - **Unused Python dependencies**: deptry in backend CI flags unused Python dependencies. ([#329](https://github.com/andreroggeri/agendaodonto/issues/329), PR [#356](https://github.com/andreroggeri/agendaodonto/pull/356))
 - **Quality check on new code**: CI fails a PR that adds a complex function (cognitive complexity over 15) or duplicate code. ([#350](https://github.com/andreroggeri/agendaodonto/issues/350))
 - **Messaging on Hono**: the messaging HTTP API moves from Express to Hono, same contract, plus an OpenAPI spec at `/openapi.json`. ([#299](https://github.com/andreroggeri/agendaodonto/pull/299))
@@ -58,10 +59,9 @@ One line per item: name, what it does, link. Move items between sections as thei
 - **Voice-note transcription**: local `whisper.cpp` transcription for live incoming WhatsApp audio messages, with transient audio fetch and manual retry. ([#409](https://github.com/andreroggeri/agendaodonto/issues/409))
 - **Style corpus & Clinic FAQ settings**: pgvector style-example indexing, live Dentist-reply capture, `bootstrap_style_corpus` command, and editable Clinic FAQ / reply style settings. ([#410](https://github.com/andreroggeri/agendaodonto/issues/410))
 - **AI suggested replies**: draft WhatsApp replies in the Dentist's style, with automatic and on-demand generation, deterministic style checks, and send, edit, and dismiss outcomes tracked by the inbox API. ([#206](https://github.com/andreroggeri/agendaodonto/issues/206), [#411](https://github.com/andreroggeri/agendaodonto/issues/411))
+- **Patient birth date**: optional birth date on each Patient, not in the future; API and Patients screen. ([#474](https://github.com/andreroggeri/agendaodonto/issues/474))
 - **Suggested replies in `Mensagens`**: review, edit, send, regenerate or dismiss drafts and edit the Clinic FAQ and reply style in Settings. ([#412](https://github.com/andreroggeri/agendaodonto/issues/412))
-- **Clinic availability settings**: working hours per weekday, time off (ausências) and free-text scheduling rules; backend API first, `Configurações` sections and greyed Agenda times next. ([#470](https://github.com/andreroggeri/agendaodonto/issues/470))
-- **Availability check**: backend free ranges for the next 14 days and a slot check (closed hours, time off, clashing Appointment) for AI scheduling actions. ([#471](https://github.com/andreroggeri/agendaodonto/issues/471))
-- **Scheduling actions in Drafts**: an optional book, move, cancel or offer-times action on a suggested reply, checked against the lists sent to the model and the slot check, behind `AI_SCHEDULING_ENABLED`. First PR: stored fields and the action check; second: prompt and pipeline wiring. ([#472](https://github.com/andreroggeri/agendaodonto/issues/472))
+- **Insurance card capture**: read card data from a photo. Started: messaging lets Django download live WhatsApp images. ([#208](https://github.com/andreroggeri/agendaodonto/issues/208), [#475](https://github.com/andreroggeri/agendaodonto/issues/475))
 
 ## Planned
 
@@ -75,7 +75,6 @@ Rest of Phase 1.
 Later phases. Each has a decision ticket.
 
 - **Scheduling from conversations**: suggest Appointments from WhatsApp messages. ([#207](https://github.com/andreroggeri/agendaodonto/issues/207))
-- **Insurance card capture**: read card data from a photo. ([#208](https://github.com/andreroggeri/agendaodonto/issues/208))
 - **Assistant chatbot**: answers Patients on WhatsApp. ([#210](https://github.com/andreroggeri/agendaodonto/issues/210))
 - **Patient records**: clinical records with signed documents. ([#211](https://github.com/andreroggeri/agendaodonto/issues/211))
 - **Exam and x-ray files**: storage, encryption, backups. ([#212](https://github.com/andreroggeri/agendaodonto/issues/212))

@@ -8,6 +8,8 @@ import type {
   PaginatedPatientList,
   PatchedAppointmentRequest,
   Patient,
+  TimeOff,
+  WorkingWeek,
 } from '../api/generated/model'
 import { mockScreen, renderApp } from '../test/render'
 import { server } from '../test/server'
@@ -77,8 +79,16 @@ type ErrorBody = Record<string, unknown>
 
 // Answers /api/appointments/ (date-range filter, create, patch) and /api/patients/ (search) like the
 // Django API, keeping the Appointments in memory for this test. `failSave` answers every create and
-// patch with that status and body. Returns what the app sent, so tests can check what reached the server.
-function serveAgenda(initial: Appointment[], { failSave }: { failSave?: { status: number; body: ErrorBody } } = {}) {
+// patch with that status and body. `workingHours` and `timeOff` answer the availability settings
+// (none set up by default). Returns what the app sent, so tests can check what reached the server.
+function serveAgenda(
+  initial: Appointment[],
+  {
+    failSave,
+    workingHours = [],
+    timeOff = [],
+  }: { failSave?: { status: number; body: ErrorBody }; workingHours?: WorkingWeek['ranges']; timeOff?: TimeOff[] } = {},
+) {
   let appointments = [...initial]
   let nextId = 100
   const received = {
@@ -139,6 +149,8 @@ function serveAgenda(initial: Appointment[], { failSave }: { failSave?: { status
       const results = PATIENTS.filter((p) => p.name.toLowerCase().includes(search.toLowerCase()))
       return HttpResponse.json({ count: results.length, next: null, previous: null, results })
     }),
+    http.get('/api/settings/working-hours/', () => HttpResponse.json<WorkingWeek>({ ranges: workingHours })),
+    http.get('/api/settings/time-off/', () => HttpResponse.json(timeOff)),
   )
   return received
 }
@@ -296,6 +308,108 @@ describe('Agenda, week calendar', () => {
     expect(await screen.findByRole('button', { name: /Paciente Alfa/ })).toHaveTextContent('20:30 – 21:00')
     expect(screen.getByRole('button', { name: /Paciente Beta/ })).toHaveTextContent('06:30 – 07:00')
     expect(screen.getByRole('button', { name: /Paciente Gama/ })).toHaveTextContent('10:00 – 10:30')
+  })
+})
+
+describe('Agenda, blocked times', () => {
+  // Wednesdays 08:00–12:00 and 13:00–18:00; every other day closed. Time off on Thursday afternoon.
+  const availability = {
+    workingHours: [
+      { weekday: 2, start_time: '13:00:00', end_time: '18:00:00' },
+      { weekday: 2, start_time: '08:00:00', end_time: '12:00:00' },
+    ] satisfies WorkingWeek['ranges'],
+    timeOff: [
+      {
+        id: 1,
+        start_date: '2026-12-03',
+        end_date: '2026-12-03',
+        start_time: '14:00:00',
+        end_time: '16:00:00',
+        label: 'Congresso',
+      },
+    ],
+  }
+
+  // What the calendar greys out in one day's column: how many closed-hours blocks, and whether the
+  // Congresso time off is there.
+  const blockedOn = (date: string) => {
+    const column = document.querySelector(`[role="cell"][data-date="${date}"]`)!
+    return {
+      closed: column.querySelectorAll('.ao-closed-time').length,
+      timeOff: within(column as HTMLElement).queryByText('Congresso') !== null,
+    }
+  }
+
+  it('greys out closed hours, lunch and time off in the week', async () => {
+    mockScreen('laptop')
+    serveAgenda([], availability)
+    renderApp()
+
+    await screen.findByText('Congresso')
+    // Before opening, lunch, after closing.
+    expect(blockedOn('2026-12-02')).toEqual({ closed: 3, timeOff: false })
+    expect(blockedOn('2026-12-03')).toEqual({ closed: 1, timeOff: true })
+    expect(blockedOn('2026-11-30')).toEqual({ closed: 1, timeOff: false })
+  })
+
+  it('greys nothing while working hours are not set up', async () => {
+    mockScreen('laptop')
+    serveAgenda([appointment(1, 3, at(9, 0, 3))])
+    renderApp()
+
+    await screen.findByRole('button', { name: /Paciente Gama/ })
+    expect(blockedOn('2026-12-02')).toEqual({ closed: 0, timeOff: false })
+  })
+
+  it('says when the availability cannot load, and greys it out after a retry', async () => {
+    mockScreen('laptop')
+    serveAgenda([], availability)
+    let timeOffCalls = 0
+    server.use(
+      http.get('/api/settings/time-off/', () =>
+        ++timeOffCalls === 1
+          ? HttpResponse.json({ detail: 'Erro.' }, { status: 403 })
+          : HttpResponse.json(availability.timeOff),
+      ),
+    )
+    renderApp()
+
+    expect(await screen.findByText('Não foi possível carregar o horário de atendimento.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Consulta' })).toBeEnabled()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+
+    expect(await screen.findByText('Congresso')).toBeInTheDocument()
+    expect(screen.queryByText('Não foi possível carregar o horário de atendimento.')).not.toBeInTheDocument()
+  })
+
+  it('greys out the day in Horários on a phone', async () => {
+    mockScreen('phone')
+    serveAgenda([], availability)
+    renderApp()
+
+    await userEvent.click(await screen.findByRole('radio', { name: 'Horários' }))
+    await waitFor(() => expect(blockedOn('2026-12-02')).toEqual({ closed: 3, timeOff: false }))
+
+    await userEvent.click(screen.getByRole('button', { name: /^quinta-feira/ }))
+    expect(await screen.findByText('Congresso')).toBeInTheDocument()
+    expect(blockedOn('2026-12-03')).toEqual({ closed: 1, timeOff: true })
+  })
+
+  it('still books over closed hours, with no warning', async () => {
+    mockScreen('laptop')
+    // Open 08:00–10:00 today, so "+ Consulta" at 10:30 is in closed hours.
+    const received = serveAgenda([], { workingHours: [{ weekday: 2, start_time: '08:00:00', end_time: '10:00:00' }] })
+    renderApp()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Consulta' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Nova consulta' })
+    await userEvent.type(within(dialog).getByRole('combobox', { name: 'Paciente' }), 'Beta')
+    await userEvent.click(await screen.findByRole('option', { name: /Paciente Beta/ }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(received.created).toEqual([{ patient: 2, start: at(10, 30).toISOString(), duration: 30, status: 'pending' }])
   })
 })
 

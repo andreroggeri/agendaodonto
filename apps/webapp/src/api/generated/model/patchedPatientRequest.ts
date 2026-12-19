@@ -22,4 +22,6 @@ export interface PatchedPatientRequest {
   dental_plan?: number | null;
   /** @maxLength 50 */
   card_number?: string;
+  /** @nullable */
+  birth_date?: string | null;
 }

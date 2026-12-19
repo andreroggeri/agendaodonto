@@ -27,3 +27,11 @@ _Avoid_: Notification, alert
 **Reminder rule**:
 A setting that says when a Reminder goes out (how long before the Appointment) and what it says. Every Appointment gets one Reminder per Reminder rule.
 _Avoid_: Notification setting, schedule
+
+**Dental plan**:
+The insurer that covers a Patient's dental care. "Convênio" in the UI. A Patient has at most one.
+_Avoid_: Insurance, health plan
+
+**Insurance card**:
+The card a Patient's Dental plan issues, with their card number. "Carteirinha" in the UI.
+_Avoid_: Membership card, plan card
