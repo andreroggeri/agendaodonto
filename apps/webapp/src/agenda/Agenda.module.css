@@ -233,11 +233,7 @@
   opacity: 0.55;
 }
 
-/* Closed hours and time off. Two classes, to win over the theme's background-event tint. */
-.calendar .closedTime {
-  background: var(--ao-surface-sunken);
-}
-
+/* Time off. Two classes, to win over the theme's background-event tint. */
 .calendar .timeOff {
   background: repeating-linear-gradient(
     135deg,

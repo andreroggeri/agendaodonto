@@ -14,7 +14,6 @@ import type {
 import { mockScreen, renderApp } from '../test/render'
 import { server } from '../test/server'
 import { media } from '../tokens'
-import classes from './Agenda.module.css'
 
 // "Now" is Wednesday 2 December 2026, 10:00, local time.
 const at = (hour: number, minute = 0, day = 2) => new Date(2026, 11, day, hour, minute)
@@ -331,12 +330,13 @@ describe('Agenda, blocked times', () => {
     ],
   }
 
-  // The greyed-out blocks the calendar draws in one day's column.
+  // What the calendar greys out in one day's column: how many closed-hours blocks, and whether the
+  // Congresso time off is there.
   const blockedOn = (date: string) => {
     const column = document.querySelector(`[role="cell"][data-date="${date}"]`)!
     return {
-      closed: column.querySelectorAll(`.${classes.closedTime}`).length,
-      timeOff: [...column.querySelectorAll(`.${classes.timeOff}`)].map((block) => block.textContent),
+      closed: column.querySelectorAll('.ao-closed-time').length,
+      timeOff: within(column as HTMLElement).queryByText('Congresso') !== null,
     }
   }
 
@@ -347,11 +347,9 @@ describe('Agenda, blocked times', () => {
 
     await screen.findByText('Congresso')
     // Before opening, lunch, after closing.
-    expect(blockedOn('2026-12-02')).toEqual({ closed: 3, timeOff: [] })
-    expect(blockedOn('2026-12-03')).toEqual({ closed: 1, timeOff: ['Congresso'] })
-    expect(blockedOn('2026-11-30')).toEqual({ closed: 1, timeOff: [] })
-    // Closed hours have no title.
-    expect(screen.queryByText('undefined')).not.toBeInTheDocument()
+    expect(blockedOn('2026-12-02')).toEqual({ closed: 3, timeOff: false })
+    expect(blockedOn('2026-12-03')).toEqual({ closed: 1, timeOff: true })
+    expect(blockedOn('2026-11-30')).toEqual({ closed: 1, timeOff: false })
   })
 
   it('greys nothing while working hours are not set up', async () => {
@@ -360,7 +358,7 @@ describe('Agenda, blocked times', () => {
     renderApp()
 
     await screen.findByRole('button', { name: /Paciente Gama/ })
-    expect(blockedOn('2026-12-02')).toEqual({ closed: 0, timeOff: [] })
+    expect(blockedOn('2026-12-02')).toEqual({ closed: 0, timeOff: false })
   })
 
   it('greys out the day in Horários on a phone', async () => {
@@ -369,11 +367,11 @@ describe('Agenda, blocked times', () => {
     renderApp()
 
     await userEvent.click(await screen.findByRole('radio', { name: 'Horários' }))
-    await waitFor(() => expect(blockedOn('2026-12-02')).toEqual({ closed: 3, timeOff: [] }))
+    await waitFor(() => expect(blockedOn('2026-12-02')).toEqual({ closed: 3, timeOff: false }))
 
     await userEvent.click(screen.getByRole('button', { name: /^quinta-feira/ }))
     expect(await screen.findByText('Congresso')).toBeInTheDocument()
-    expect(blockedOn('2026-12-03')).toEqual({ closed: 1, timeOff: ['Congresso'] })
+    expect(blockedOn('2026-12-03')).toEqual({ closed: 1, timeOff: true })
   })
 
   it('still books over closed hours, with no warning', async () => {

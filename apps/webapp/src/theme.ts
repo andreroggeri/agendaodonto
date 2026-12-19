@@ -76,6 +76,8 @@ const fullCalendarVariables = {
   '--fc-classic-muted-foreground': color.textMuted,
   '--fc-classic-faint-foreground': color.textFaint,
   '--fc-classic-border': color.surfaceSunken,
+  // Closed hours (outside business hours).
+  '--fc-classic-faint': color.surfaceSunken,
   '--fc-classic-primary': color.primary,
   '--fc-classic-button': color.surface,
   '--fc-classic-button-border': color.border,
