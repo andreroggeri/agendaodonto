@@ -1,5 +1,5 @@
 import { Button, Group, Modal, Text } from '@mantine/core'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { parseApiErrors } from '../api/form-errors'
 import { FormError } from './FormError'
 
@@ -19,18 +19,30 @@ export function ConfirmDeleteModal({ title, name, deleting, onConfirm, onClose }
   const [shown, setShown] = useState(name)
   if (name !== null && name !== shown) setShown(name)
 
+  // True for the whole onConfirm, including any refresh after the delete itself.
+  const [confirming, setConfirming] = useState(false)
+  // Bumped on every close, so a delete that finishes after its dialog closed leaves the next one alone.
+  const opening = useRef(0)
+
   const close = () => {
+    opening.current += 1
     setError(null)
+    setConfirming(false)
     onClose()
   }
 
   const confirm = async () => {
+    if (confirming) return
+    const mine = opening.current
+    setConfirming(true)
     setError(null)
     try {
       await onConfirm()
-      close()
+      if (mine === opening.current) close()
     } catch (e) {
+      if (mine !== opening.current) return
       setError(parseApiErrors(e, []).formError)
+      setConfirming(false)
     }
   }
 
@@ -44,7 +56,7 @@ export function ConfirmDeleteModal({ title, name, deleting, onConfirm, onClose }
         <Button variant="default" onClick={close}>
           Cancelar
         </Button>
-        <Button color="var(--ao-danger)" loading={deleting} onClick={() => void confirm()}>
+        <Button color="var(--ao-danger)" loading={deleting || confirming} onClick={() => void confirm()}>
           Excluir
         </Button>
       </Group>

@@ -214,6 +214,59 @@ describe('Convênios screen states', () => {
     expect(await shownPlans()).toEqual(['Plano Teste'])
   })
 
+  it('keeps Excluir disabled until the list has refreshed after a delete', async () => {
+    mockScreen('laptop')
+    const received = serveDentalPlans(['Plano Teste', 'Plano Outro'])
+    let releaseList = () => {}
+    const listHeld = new Promise<void>((resolve) => (releaseList = resolve))
+    server.use(
+      http.get<PathParams, never, DentalPlan[]>('/api/dental-plans/', async () => {
+        // Hold the refresh after the delete; returning nothing falls through to serveDentalPlans.
+        if (received.deleted.length > 0) await listHeld
+      }),
+    )
+    renderApp('/convenios')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Excluir Plano Teste' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Excluir convênio' })
+    const excluir = within(dialog).getByRole('button', { name: 'Excluir' })
+    await userEvent.click(excluir)
+
+    await waitFor(() => expect(received.deleted).toEqual([1]))
+    expect(excluir).toBeDisabled()
+    releaseList()
+    await waitFor(async () => expect(await shownPlans()).toEqual(['Plano Outro']))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(received.deleted).toEqual([1])
+  })
+
+  it('leaves the next dialog open when a cancelled delete finishes', async () => {
+    mockScreen('laptop')
+    const received = serveDentalPlans(['Plano Teste', 'Plano Outro'])
+    let releaseDelete = () => {}
+    const deleteHeld = new Promise<void>((resolve) => (releaseDelete = resolve))
+    server.use(
+      http.delete<{ id: string }>('/api/dental-plans/:id/', async () => {
+        await deleteHeld
+      }),
+    )
+    renderApp('/convenios')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Excluir Plano Teste' }))
+    let dialog = await screen.findByRole('dialog', { name: 'Excluir convênio' })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Excluir' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    await userEvent.click(screen.getByRole('button', { name: 'Excluir Plano Outro' }))
+    dialog = await screen.findByRole('dialog', { name: 'Excluir convênio' })
+    releaseDelete()
+
+    await waitFor(async () => expect(await shownPlans()).toEqual(['Plano Outro']))
+    expect(received.deleted).toEqual([1])
+    expect(screen.getByRole('dialog', { name: 'Excluir convênio' })).toHaveTextContent('Excluir Plano Outro?')
+  })
+
   it('shows a form-level message for errors that belong to no field', async () => {
     mockScreen('laptop')
     server.use(
