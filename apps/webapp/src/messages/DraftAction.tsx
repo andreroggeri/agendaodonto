@@ -28,13 +28,7 @@ export function DraftAction(p: { action: SuggestedReplyAction; busy: boolean; on
 export type ActionUnknown = { failed: boolean; retry: () => void }
 
 export function DraftActionUnknown(p: ActionUnknown) {
-  if (!p.failed) {
-    return (
-      <Text component="output" size="sm" className={classes.muted}>
-        Carregando opções de agendamento…
-      </Text>
-    )
-  }
+  if (!p.failed) return <output className={classes.muted}>Carregando opções de agendamento…</output>
   return (
     <Group gap="xs">
       <p className={classes.error}>Não foi possível carregar as opções de agendamento.</p>
