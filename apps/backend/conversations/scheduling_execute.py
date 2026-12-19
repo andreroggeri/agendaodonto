@@ -4,16 +4,17 @@ The send endpoint calls `execute_action` before sending the text: it books, move
 transaction, re-checking the slot at that moment. On `ActionError` nothing is written and nothing should be sent.
 """
 
+from datetime import datetime
 from typing import Any
 
-from django.db import transaction
+from django.db import connection, transaction
 from django.utils import timezone
 
 from appointments.models import Appointment
 from patients.models import Patient
 from reminders.services import plan_for_appointment
 
-from .models import SuggestedReply, normalize_phone
+from .models import Conversation, SuggestedReply, normalize_phone
 from .scheduling_action import ActionType, SchedulingAction, _duration, _Invalid, _time, check_action
 
 _Outcome = SuggestedReply.ActionOutcome
@@ -57,18 +58,26 @@ def execute_action(reply: SuggestedReply, final: dict[str, Any] | None) -> Appoi
             if proposed is not None:
                 _record(locked, None, _Outcome.REMOVED, None)
             return None
-        action = _check(final, proposed)
+        if isinstance(proposed, dict) and proposed.get("type") in (ActionType.BOOK, ActionType.MOVE):
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT pg_advisory_xact_lock(%s)", [_SCHEDULING_LOCK])
+        action, failed_offers = _check(final, proposed, locked.conversation)
         appointment = _apply(action, locked)
         outcome = _Outcome.ACCEPTED
         if action.to_json() != proposed:
             outcome = _Outcome.EDITED
+        if failed_offers:  # offers reserve nothing: sent anyway, but flagged
+            locked.action_times_unverified = True
         _record(locked, action, outcome, appointment)
     reply.action_final, reply.action_outcome = locked.action_final, locked.action_outcome
-    reply.action_appointment = locked.action_appointment
+    reply.action_appointment, reply.action_times_unverified = locked.action_appointment, locked.action_times_unverified
     return appointment
 
 
-def _check(final: dict[str, Any], proposed: dict[str, Any] | None) -> SchedulingAction:
+def _check(
+    final: dict[str, Any], proposed: dict[str, Any] | None, conversation: Conversation
+) -> tuple[SchedulingAction, tuple[datetime, ...]]:
+    """The action to carry out, and the offered times that fail the slot check."""
     if proposed is None or not isinstance(final, dict) or final.get("type") != proposed.get("type"):
         raise ActionError("Ação de agendamento inválida.")
     patient_id = final.get("patient_id")
@@ -80,6 +89,8 @@ def _check(final: dict[str, Any], proposed: dict[str, Any] | None) -> Scheduling
         appointment = Appointment.objects.select_for_update().filter(pk=appointment_id).first()
         if appointment is None or appointment.status == Appointment.Status.CANCELLED:
             raise ActionError("Essa consulta foi cancelada ou não existe mais.")
+        if not conversation.matched_patients().filter(pk=appointment.patient_id).exists():
+            raise ActionError("Essa consulta não é mais deste paciente.")  # reassigned in the Agenda since
     check = check_action(final, patient_ids=patients, appointment_ids=appointments)
     if check.action is None:
         raise ActionError("Ação de agendamento inválida.")
@@ -87,7 +98,7 @@ def _check(final: dict[str, Any], proposed: dict[str, Any] | None) -> Scheduling
         raise ActionError("Escolha o paciente antes de agendar.")
     if check.blocked:
         raise ActionError(check.blocked_reason)
-    return check.action
+    return check.action, check.failed_offered_times
 
 
 def _apply(action: SchedulingAction, reply: SuggestedReply) -> Appointment | None:
@@ -116,6 +127,8 @@ def _patient(action: SchedulingAction, reply: SuggestedReply) -> Patient:
     phone = normalize_phone(reply.conversation.phone)
     if not phone:
         raise ActionError("Conversa sem telefone.")
+    if (limit := Patient._meta.get_field("name").max_length) and len(action.new_patient) > limit:
+        raise ActionError("O nome do paciente é longo demais.")
     return Patient.objects.create(name=action.new_patient, phone=phone)
 
 
@@ -128,7 +141,9 @@ def _record(
     reply.action_final = action.to_json() if action else None
     reply.action_outcome = outcome
     reply.action_appointment = appointment
-    reply.save(update_fields=["action_final", "action_outcome", "action_appointment", "updated_at"])
+    reply.save(
+        update_fields=["action_final", "action_outcome", "action_appointment", "action_times_unverified", "updated_at"]
+    )
 
 
 def _same(final: dict[str, Any] | None, done: dict[str, Any] | None) -> bool:
@@ -148,7 +163,9 @@ def _normalized(final: dict[str, Any], duration: int) -> dict[str, Any]:
     patient_id = final.get("patient_id") if kind == ActionType.BOOK else None
     new_patient = final.get("new_patient") if kind == ActionType.BOOK and patient_id is None else None
     appointment_id = final.get("appointment_id") if kind in (ActionType.MOVE, ActionType.CANCEL) else None
-    offered = (final.get("offered_times") or []) if kind == ActionType.OFFER_TIMES else []
+    offered = final.get("offered_times") if kind == ActionType.OFFER_TIMES else []
+    if not isinstance(offered, list) or any(_not_id(v) for v in (patient_id, appointment_id)):
+        raise ValueError("malformed")  # first execution would refuse it, so it isn't the same action
     action = SchedulingAction(
         kind,
         _duration(final, duration),
@@ -159,6 +176,10 @@ def _normalized(final: dict[str, Any], duration: int) -> dict[str, Any]:
         offered_times=tuple(_time(t) for t in offered),
     )
     return action.to_json()
+
+
+def _not_id(value: object) -> bool:
+    return value is not None and (not isinstance(value, int) or isinstance(value, bool))
 
 
 def _already_done(appointment: Appointment | None) -> str:
