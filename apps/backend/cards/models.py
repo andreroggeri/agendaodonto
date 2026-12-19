@@ -51,6 +51,8 @@ class CardRead(models.Model):
     # Key in the card photo store. Cleared when the photo is deleted or expires.
     photo_key = models.CharField(max_length=255, blank=True)
     attempts = models.PositiveSmallIntegerField(default=0)
+    # Tentar novamente queued a failed read again; cleared when that run ends.
+    retrying = models.BooleanField(default=False)
     # Metadata only (an error class or code), never card content.
     error = models.CharField(max_length=200, blank=True)
 

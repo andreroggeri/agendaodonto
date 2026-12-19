@@ -5,6 +5,7 @@ from rest_framework import serializers
 
 from patients.models import Patient
 
+from . import tasks
 from .models import CardRead
 from .review import save_refusal
 
@@ -18,6 +19,11 @@ REVIEW_ERROR_CODES = [
     "invalid_patient",
     "invalid_values",
     "invalid_request",
+    "not_failed",
+    "card_reading_off",
+    "muted",
+    "photo_expired",
+    "photo_unavailable",
 ]
 
 
@@ -60,6 +66,12 @@ class CardReadSerializer(serializers.ModelSerializer):
         read_only=True, help_text="Saved without review: the Patient already had these values (já cadastrado)."
     )
     expired = serializers.SerializerMethodField(help_text="The card's expiry is before today (São Paulo).")
+    retrying = serializers.BooleanField(
+        read_only=True, help_text="Tentar novamente is running: show the reading state, not the failure."
+    )
+    retry_available = serializers.SerializerMethodField(
+        help_text="Show Tentar novamente: the read failed, its photo is still kept and card reading is on."
+    )
     unreadable = serializers.SerializerMethodField(
         help_text="Fields that came back empty from the read: plan (no Dental plan and no text), card_number, "
         "beneficiary_name, birth_date, expiry."
@@ -86,11 +98,19 @@ class CardReadSerializer(serializers.ModelSerializer):
             "auto_saved",
             "expired",
             "unreadable",
+            "retrying",
+            "retry_available",
         ]
         read_only_fields = fields
 
     def get_photo_available(self, read: CardRead) -> bool:
         return bool(read.photo_key)
+
+    def get_retry_available(self, read: CardRead) -> bool:
+        # photo_key is cleared when the photo expires; the retry itself checks the store.
+        return (
+            read.status == CardRead.Status.FAILED and not read.retrying and bool(read.photo_key) and tasks.is_enabled()
+        )
 
     def get_expired(self, read: CardRead) -> bool:
         return read.expiry is not None and read.expiry < timezone.localdate()

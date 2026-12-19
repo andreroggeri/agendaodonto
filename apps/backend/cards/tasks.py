@@ -11,6 +11,8 @@ from functools import partial
 from botocore.exceptions import BotoCoreError, ClientError
 from celery import Task, shared_task
 from celery.exceptions import OperationalError
+from django.db import transaction
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
 from ai import client as ai_client
@@ -24,7 +26,7 @@ from . import photo_store
 from .matching import match_patient
 from .models import CardRead
 from .reading import CardReading, UnreadableImageError, ocr_text, read_card
-from .review import SINGLE_MATCHES, matches_patient
+from .review import SINGLE_MATCHES, ReviewRefused, matches_patient
 
 logger = logging.getLogger("cards")
 _UNAVAILABLE = (MessagingUnavailable, BotoCoreError, ClientError)  # retried like a busy AI
@@ -43,12 +45,47 @@ def photo_key(message_id: int) -> str:
     return f"card-photos/{message_id}"
 
 
-def enqueue_card_read(message_id: int) -> None:
-    """Publish the read. A broker outage only loses this read: there is no row yet to mark."""
+def enqueue_card_read(message_id: int, priority: AIPriority = AIPriority.LOW) -> None:
+    """Publish the read. On a broker outage a new read is lost; a retried one goes back to failed."""
     try:
-        read_insurance_card.delay(message_id, AIPriority.LOW)
+        read_insurance_card.delay(message_id, priority)
     except OperationalError:
         logger.warning("cards.read_enqueue_failed message_id=%d", message_id)
+        _stop_retrying(message_id)
+
+
+def _stop_retrying(message_id: int) -> None:
+    CardRead.objects.filter(message_id=message_id, retrying=True).update(retrying=False, updated_at=timezone.now())
+
+
+def retry_card_read(read_id: int) -> CardRead:
+    """Tentar novamente: rerun a failed read at high priority from its stored photo.
+
+    Marks the read ``retrying`` until the run ends. Asking again while it runs changes nothing.
+    """
+    read = get_object_or_404(CardRead.objects.select_related("message__conversation"), pk=read_id)
+    if read.status != CardRead.Status.FAILED:
+        raise ReviewRefused("not_failed", "Esta carteirinha já foi lida.", conflict=True)
+    if read.retrying:
+        return read
+    if not is_enabled():
+        raise ReviewRefused("card_reading_off", "A leitura de carteirinhas está desligada.")
+    if read.message.conversation.muted:
+        raise ReviewRefused("muted", "Conversa silenciada. Reative para tentar de novo.")
+    try:
+        photo = photo_store.get(read.photo_key) if read.photo_key else None
+    except (BotoCoreError, ClientError):
+        raise ReviewRefused("photo_unavailable", "Não foi possível abrir a foto agora. Tente de novo.") from None
+    if photo is None:
+        raise ReviewRefused("photo_expired", "A foto expirou. Peça uma nova foto da carteirinha.")
+    with transaction.atomic():
+        # Claim atomically: a read already retrying keeps its single queued task.
+        if CardRead.objects.filter(pk=read.pk, status=CardRead.Status.FAILED, retrying=False).update(
+            retrying=True, updated_at=timezone.now()
+        ):
+            transaction.on_commit(partial(enqueue_card_read, read.message_id, AIPriority.HIGH))
+    read.refresh_from_db()
+    return read
 
 
 @dataclass
@@ -73,6 +110,7 @@ def read_insurance_card(
         .first()
     )
     if message is None or message.conversation.muted or not is_enabled():
+        _stop_retrying(message_id)
         return "skipped"
     require_live_source(message.source)
     existing = CardRead.objects.filter(message=message).first()
@@ -138,7 +176,8 @@ def _finish_failed(message: ChatMessage, key: str, error: str) -> str:
     read.photo_key = key or read.photo_key
     read.attempts += 1
     read.error = error
-    read.save(update_fields=["status", "photo_key", "attempts", "error", "updated_at"])
+    read.retrying = False
+    read.save(update_fields=["status", "photo_key", "attempts", "error", "retrying", "updated_at"])
     logger.warning("cards.read_done message_id=%d status=failed error=%s", message.id, error)
     return CardRead.Status.FAILED
 
@@ -161,6 +200,7 @@ def _save_pending(message: ChatMessage, key: str, reading: CardReading) -> str:
     read.photo_key = key
     read.attempts += 1
     read.error = ""
+    read.retrying = False
     # Nothing to review when the single matched Patient already has these values.
     read.auto_saved = (
         match.kind in SINGLE_MATCHES and match.patient is not None and matches_patient(read, match.patient)

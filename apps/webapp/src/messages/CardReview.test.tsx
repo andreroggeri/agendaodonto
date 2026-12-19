@@ -38,6 +38,8 @@ const PENDING: CardRead = {
   auto_saved: false,
   expired: false,
   unreadable: [],
+  retrying: false,
+  retry_available: false,
 }
 
 const imageWith = (card_read: CardRead): ChatMessage => ({
