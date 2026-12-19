@@ -4,12 +4,13 @@ S3 is mocked with moto. Names, numbers and plans are invented.
 """
 
 import logging
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 import boto3
 import pytest
 from django.db import DatabaseError, connection
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 from moto import mock_aws
 
 from cards.models import CardRead
@@ -83,7 +84,7 @@ def matched(conversation, patient, plan):
         plan_text_read="PLANO INVENTADO",
         card_number="987654321",
         birth_date=date(2015, 4, 3),
-        expiry=date(2027, 3, 31),
+        expiry=date(2099, 3, 31),
         photo_key="card-photos/abc.jpg",
     )
 
@@ -115,7 +116,13 @@ def test_thread_returns_card_read_per_image_without_extra_queries(api, conversat
         "id": matched.id,
         "status": "pending",
         "match_kind": "card_number",
-        "patient": {"id": patient.id, "name": "Rita Inventada", "birth_date": "1980-01-01"},
+        "patient": {
+            "id": patient.id,
+            "name": "Rita Inventada",
+            "birth_date": "1980-01-01",
+            "dental_plan": None,
+            "card_number": "000",
+        },
         "candidates": [],
         "beneficiary_name": "",
         "sex_guess": "",
@@ -124,13 +131,24 @@ def test_thread_returns_card_read_per_image_without_extra_queries(api, conversat
         "plan_text_read": "PLANO INVENTADO",
         "card_number": "987654321",
         "birth_date": "2015-04-03",
-        "expiry": "2027-03-31",
+        "expiry": "2099-03-31",
         "photo_available": True,
         "save_blocked_reason": None,
+        "auto_saved": False,
+        "expired": False,
+        "unreadable": ["beneficiary_name"],
     }
     tie = messages["IMG2"]["card_read"]
     assert (tie["patient"], tie["photo_available"]) == (None, False)
-    assert tie["candidates"] == [{"id": patient.id, "name": "Rita Inventada", "birth_date": "1980-01-01"}]
+    assert tie["candidates"] == [
+        {
+            "id": patient.id,
+            "name": "Rita Inventada",
+            "birth_date": "1980-01-01",
+            "dental_plan": None,
+            "card_number": "000",
+        }
+    ]
     assert tie["save_blocked_reason"] == "Escolha o paciente."
 
 
@@ -179,7 +197,7 @@ def test_save_writes_plan_card_number_and_birth_date_only(api, matched, patient,
 
     assert response.status_code == 200
     assert response.json()["status"] == "saved"
-    assert response.json()["patient"] == {"id": patient.id, "name": "Rita Inventada", "birth_date": "2015-04-03"}
+    assert response.json()["patient"]["birth_date"] == "2015-04-03"
     patient.refresh_from_db()
     assert (patient.dental_plan, patient.card_number, patient.birth_date) == (plan, "987654321", date(2015, 4, 3))
     assert (patient.name, patient.sex) == ("Rita Inventada", "F")
@@ -285,7 +303,7 @@ def test_new_patient_is_created_from_card_and_chat_phone(api, new_read, plan):
     assert (created.phone, created.sex, created.dental_plan) == ("+5511988887777", "M", plan)
     assert (created.card_number, created.birth_date) == ("555123", date(2012, 8, 9))
     assert response.json()["status"] == "saved"
-    assert response.json()["patient"] == {"id": created.id, "name": "Caio Exemplo Fictício", "birth_date": "2012-08-09"}
+    assert (response.json()["patient"]["id"], response.json()["patient"]["birth_date"]) == (created.id, "2012-08-09")
     new_read.refresh_from_db()
     assert (new_read.patient, new_read.status) == (created, Status.SAVED)
 
@@ -369,7 +387,7 @@ def test_matched_read_can_be_saved_to_another_patient(api, conversation, matched
 
     response = api.post(f"/api/card-reads/{matched.id}/save/", {"patient_id": other.id})
 
-    assert response.json()["patient"] == {"id": other.id, "name": "Bia Ficção", "birth_date": "2015-04-03"}
+    assert (response.json()["patient"]["id"], response.json()["patient"]["birth_date"]) == (other.id, "2015-04-03")
     other.refresh_from_db()
     patient.refresh_from_db()
     assert (other.name, other.sex, other.dental_plan, other.card_number) == ("Bia Ficção", "F", plan, "987654321")
@@ -418,3 +436,82 @@ def test_unknown_plan_is_the_blocked_reason_before_picking(api, conversation, ch
 
     assert payload["save_blocked_reason"] == "Convênio não cadastrado."
     assert api.post(f"/api/card-reads/{read.id}/save/", {}).json()["code"] == "unknown_plan"
+
+
+def test_edited_values_are_saved_to_patient_and_read(api, matched, patient):
+    other_plan = DentalPlan.objects.create(name="Outro Plano Inventado")
+    values = {"dental_plan_id": other_plan.id, "card_number": "111-222", "birth_date": "2014-01-02"}
+
+    response = api.post(f"/api/card-reads/{matched.id}/save/", {"values": values})
+
+    assert response.status_code == 200
+    assert (response.json()["dental_plan"]["id"], response.json()["card_number"]) == (other_plan.id, "111-222")
+    patient.refresh_from_db()
+    assert (patient.dental_plan, patient.card_number, patient.birth_date) == (other_plan, "111-222", date(2014, 1, 2))
+    matched.refresh_from_db()
+    assert (matched.dental_plan, matched.card_number, matched.birth_date) == (other_plan, "111-222", date(2014, 1, 2))
+
+
+@pytest.mark.parametrize(
+    ("values", "detail"),
+    [
+        ({"card_number": "9" * 51}, "Carteirinha:"),
+        ({"birth_date": "2099-01-01"}, "Nascimento: A data de nascimento não pode ser no futuro."),
+        ({"dental_plan_id": 999999}, "Convênio:"),
+    ],
+)
+def test_edited_values_are_checked_like_the_patient_form(api, matched, patient, values, detail):
+    response = api.post(f"/api/card-reads/{matched.id}/save/", {"values": values})
+
+    assert (response.status_code, response.json()["code"]) == (400, "invalid_values")
+    assert response.json()["detail"].startswith(detail)
+    matched.refresh_from_db()
+    patient.refresh_from_db()
+    assert (matched.status, patient.card_number) == (Status.PENDING, "000")
+
+
+def test_other_plan_saves_once_a_plan_is_picked(api, new_read, plan):
+    CardRead.objects.filter(pk=new_read.pk).update(plan_name="outra", dental_plan=None, plan_text_read="ODONTO X")
+    url = f"/api/card-reads/{new_read.id}/save/"
+    body = {"new_patient": {"sex": "M"}, "values": {"dental_plan_id": plan.id}}
+
+    response = api.post(url, body)
+
+    assert response.status_code == 200
+    assert Patient.objects.get(name="Caio Exemplo Fictício").dental_plan == plan
+    assert response.json()["plan_text_read"] == "ODONTO X"
+
+
+def test_plan_created_from_the_card_keeps_names_unique_ignoring_case(api, plan):
+    response = api.post("/api/dental-plans/", {"name": "PLANO inventado"})
+
+    assert response.status_code == 400
+    assert response.json() == {"name": ["Já existe um convênio com este nome."]}
+
+
+def test_payload_has_current_values_and_warnings(api, conversation, matched, patient, plan, sibling):
+    Patient.objects.filter(pk=sibling.pk).update(dental_plan=plan, card_number="42")
+    tie = make_read(
+        conversation, "IMG2", match_kind=Match.TIE, expiry=timezone.localdate() - timedelta(days=1), plan_name="outra"
+    )
+    tie.candidates.add(sibling)
+
+    messages = api.get(f"/api/conversations/{conversation.id}/messages/").json()
+    read, tie_read = messages[0]["card_read"], messages[1]["card_read"]
+
+    assert (read["patient"]["dental_plan"], read["patient"]["card_number"]) == (None, "000")
+    assert tie_read["candidates"][0]["dental_plan"] == {"id": plan.id, "name": "Plano Inventado"}
+    assert tie_read["candidates"][0]["card_number"] == "42"
+    assert (read["expired"], tie_read["expired"]) == (False, True)
+    assert tie_read["unreadable"] == ["plan", "card_number", "beneficiary_name", "birth_date"]
+
+
+def test_expired_card_can_still_be_saved(api, matched, patient, plan):
+    CardRead.objects.filter(pk=matched.pk).update(expiry=timezone.localdate() - timedelta(days=1))
+    assert api.get(f"/api/conversations/{matched.message.conversation_id}/messages/").json()[0]["card_read"]["expired"]
+
+    response = api.post(f"/api/card-reads/{matched.id}/save/", {})
+
+    assert (response.status_code, response.json()["status"], response.json()["expired"]) == (200, "saved", True)
+    patient.refresh_from_db()
+    assert (patient.dental_plan, patient.card_number) == (plan, "987654321")

@@ -4,14 +4,16 @@
  * Agenda Odonto API
  * OpenAPI spec version: 1.0.0
  */
+import type { CardValuesRequest } from './cardValuesRequest';
 import type { NewPatientChoiceRequest } from './newPatientChoiceRequest';
 
 /**
- * Who Salvar writes to. Empty: the matched Patient.
+ * Who Salvar writes to, and any edited values. No patient_id or new_patient: the matched Patient.
  */
 export interface CardReadSaveRequest {
   /** Any existing Patient. */
   patient_id?: number;
   /** Create the Patient from the card and the chat's phone. */
   new_patient?: NewPatientChoiceRequest;
+  values?: CardValuesRequest;
 }
