@@ -7,6 +7,7 @@
 
 export interface ClinicSettings {
   clinic_faq?: string;
+  scheduling_rules?: string;
   style_profile?: string;
   readonly style_profile_edited_by_user: boolean;
   readonly updated_at: string;

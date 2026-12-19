@@ -12,6 +12,7 @@ api_patterns = [
     path("whatsapp/qr/", whatsapp.WhatsAppQrView.as_view(), name="whatsapp-qr"),
     path("whatsapp/logout/", whatsapp.WhatsAppLogoutView.as_view(), name="whatsapp-logout"),
     path("", include("dental_plans.urls")),
+    path("", include("availability.urls")),
     path("", include("patients.urls")),
     path("", include("appointments.urls")),
     path("", include("reminders.urls")),

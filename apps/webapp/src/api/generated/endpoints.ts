@@ -45,6 +45,7 @@ import type {
   PatchedDentalPlanRequest,
   PatchedPatientRequest,
   PatchedReminderRuleRequest,
+  PatchedTimeOffRequest,
   Patient,
   PatientRequest,
   ReminderRule,
@@ -53,8 +54,12 @@ import type {
   ReplyError,
   SendMessageRequest,
   SuggestedReply,
+  TimeOff,
+  TimeOffRequest,
   WhatsAppQr,
-  WhatsAppStatus
+  WhatsAppStatus,
+  WorkingWeek,
+  WorkingWeekRequest
 } from './model';
 
 import { apiFetch } from '../fetcher';
@@ -3268,6 +3273,641 @@ export const useApiSettingsClinicPartialUpdate = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getApiSettingsClinicPartialUpdateMutationOptions(options), queryClient);
+    }
+
+export const getApiSettingsTimeOffListUrl = () => {
+
+
+
+
+  return `/api/settings/time-off/`
+}
+
+export const apiSettingsTimeOffList = async ( options?: Parameters<typeof apiFetch>[1]): Promise<TimeOff[]> => {
+
+  return apiFetch<TimeOff[]>(getApiSettingsTimeOffListUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getApiSettingsTimeOffListQueryKey = () => {
+    return [
+    `/api/settings/time-off/`
+    ] as const;
+    }
+
+
+export const getApiSettingsTimeOffListQueryOptions = <TData = Awaited<ReturnType<typeof apiSettingsTimeOffList>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiSettingsTimeOffList>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getApiSettingsTimeOffListQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof apiSettingsTimeOffList>>> = ({ signal }) => apiSettingsTimeOffList({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof apiSettingsTimeOffList>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ApiSettingsTimeOffListQueryResult = NonNullable<Awaited<ReturnType<typeof apiSettingsTimeOffList>>>
+export type ApiSettingsTimeOffListQueryError = ErrorType<unknown>
+
+
+export function useApiSettingsTimeOffList<TData = Awaited<ReturnType<typeof apiSettingsTimeOffList>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiSettingsTimeOffList>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof apiSettingsTimeOffList>>,
+          TError,
+          Awaited<ReturnType<typeof apiSettingsTimeOffList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useApiSettingsTimeOffList<TData = Awaited<ReturnType<typeof apiSettingsTimeOffList>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiSettingsTimeOffList>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof apiSettingsTimeOffList>>,
+          TError,
+          Awaited<ReturnType<typeof apiSettingsTimeOffList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useApiSettingsTimeOffList<TData = Awaited<ReturnType<typeof apiSettingsTimeOffList>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiSettingsTimeOffList>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useApiSettingsTimeOffList<TData = Awaited<ReturnType<typeof apiSettingsTimeOffList>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiSettingsTimeOffList>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getApiSettingsTimeOffListQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getApiSettingsTimeOffCreateUrl = () => {
+
+
+
+
+  return `/api/settings/time-off/`
+}
+
+export const apiSettingsTimeOffCreate = async (timeOffRequest: TimeOffRequest, options?: Parameters<typeof apiFetch>[1]): Promise<TimeOff> => {
+
+  return apiFetch<TimeOff>(getApiSettingsTimeOffCreateUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(timeOffRequest)
+  }
+);}
+
+
+
+
+
+export const getApiSettingsTimeOffCreateMutationKey = () => ['apiSettingsTimeOffCreate'] as const;
+
+export const getApiSettingsTimeOffCreateMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiSettingsTimeOffCreate>>, TError,ApiSettingsTimeOffCreateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof apiSettingsTimeOffCreate>>, TError,ApiSettingsTimeOffCreateMutationVariables, TContext> => {
+
+const mutationKey = getApiSettingsTimeOffCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof apiSettingsTimeOffCreate>>, ApiSettingsTimeOffCreateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  apiSettingsTimeOffCreate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApiSettingsTimeOffCreateMutationResult = NonNullable<Awaited<ReturnType<typeof apiSettingsTimeOffCreate>>>
+    export type ApiSettingsTimeOffCreateMutationBody = BodyType<TimeOffRequest>
+    export type ApiSettingsTimeOffCreateMutationError = ErrorType<unknown>
+    export type ApiSettingsTimeOffCreateMutationVariables = {data: BodyType<TimeOffRequest>}
+
+    export const useApiSettingsTimeOffCreate = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiSettingsTimeOffCreate>>, TError,ApiSettingsTimeOffCreateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof apiSettingsTimeOffCreate>>,
+        TError,
+        ApiSettingsTimeOffCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApiSettingsTimeOffCreateMutationOptions(options), queryClient);
+    }
+
+export const getApiSettingsTimeOffRetrieveUrl = (id: number,) => {
+
+
+
+
+  return `/api/settings/time-off/${id}/`
+}
+
+export const apiSettingsTimeOffRetrieve = async (id: number, options?: Parameters<typeof apiFetch>[1]): Promise<TimeOff> => {
+
+  return apiFetch<TimeOff>(getApiSettingsTimeOffRetrieveUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getApiSettingsTimeOffRetrieveQueryKey = (id: number,) => {
+    return [
+    `/api/settings/time-off/${id}/`
+    ] as const;
+    }
+
+
+export const getApiSettingsTimeOffRetrieveQueryOptions = <TData = Awaited<ReturnType<typeof apiSettingsTimeOffRetrieve>>, TError = ErrorType<unknown>>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiSettingsTimeOffRetrieve>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getApiSettingsTimeOffRetrieveQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof apiSettingsTimeOffRetrieve>>> = ({ signal }) => apiSettingsTimeOffRetrieve(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof apiSettingsTimeOffRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ApiSettingsTimeOffRetrieveQueryResult = NonNullable<Awaited<ReturnType<typeof apiSettingsTimeOffRetrieve>>>
+export type ApiSettingsTimeOffRetrieveQueryError = ErrorType<unknown>
+
+
+export function useApiSettingsTimeOffRetrieve<TData = Awaited<ReturnType<typeof apiSettingsTimeOffRetrieve>>, TError = ErrorType<unknown>>(
+ id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiSettingsTimeOffRetrieve>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof apiSettingsTimeOffRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof apiSettingsTimeOffRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useApiSettingsTimeOffRetrieve<TData = Awaited<ReturnType<typeof apiSettingsTimeOffRetrieve>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiSettingsTimeOffRetrieve>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof apiSettingsTimeOffRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof apiSettingsTimeOffRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useApiSettingsTimeOffRetrieve<TData = Awaited<ReturnType<typeof apiSettingsTimeOffRetrieve>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiSettingsTimeOffRetrieve>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useApiSettingsTimeOffRetrieve<TData = Awaited<ReturnType<typeof apiSettingsTimeOffRetrieve>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiSettingsTimeOffRetrieve>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getApiSettingsTimeOffRetrieveQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getApiSettingsTimeOffUpdateUrl = (id: number,) => {
+
+
+
+
+  return `/api/settings/time-off/${id}/`
+}
+
+export const apiSettingsTimeOffUpdate = async (id: number,
+    timeOffRequest: TimeOffRequest, options?: Parameters<typeof apiFetch>[1]): Promise<TimeOff> => {
+
+  return apiFetch<TimeOff>(getApiSettingsTimeOffUpdateUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(timeOffRequest)
+  }
+);}
+
+
+
+
+
+export const getApiSettingsTimeOffUpdateMutationKey = () => ['apiSettingsTimeOffUpdate'] as const;
+
+export const getApiSettingsTimeOffUpdateMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiSettingsTimeOffUpdate>>, TError,ApiSettingsTimeOffUpdateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof apiSettingsTimeOffUpdate>>, TError,ApiSettingsTimeOffUpdateMutationVariables, TContext> => {
+
+const mutationKey = getApiSettingsTimeOffUpdateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof apiSettingsTimeOffUpdate>>, ApiSettingsTimeOffUpdateMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  apiSettingsTimeOffUpdate(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApiSettingsTimeOffUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof apiSettingsTimeOffUpdate>>>
+    export type ApiSettingsTimeOffUpdateMutationBody = BodyType<TimeOffRequest>
+    export type ApiSettingsTimeOffUpdateMutationError = ErrorType<unknown>
+    export type ApiSettingsTimeOffUpdateMutationVariables = {id: number;data: BodyType<TimeOffRequest>}
+
+    export const useApiSettingsTimeOffUpdate = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiSettingsTimeOffUpdate>>, TError,ApiSettingsTimeOffUpdateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof apiSettingsTimeOffUpdate>>,
+        TError,
+        ApiSettingsTimeOffUpdateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApiSettingsTimeOffUpdateMutationOptions(options), queryClient);
+    }
+
+export const getApiSettingsTimeOffPartialUpdateUrl = (id: number,) => {
+
+
+
+
+  return `/api/settings/time-off/${id}/`
+}
+
+export const apiSettingsTimeOffPartialUpdate = async (id: number,
+    patchedTimeOffRequest?: PatchedTimeOffRequest, options?: Parameters<typeof apiFetch>[1]): Promise<TimeOff> => {
+
+  return apiFetch<TimeOff>(getApiSettingsTimeOffPartialUpdateUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(patchedTimeOffRequest)
+  }
+);}
+
+
+
+
+
+export const getApiSettingsTimeOffPartialUpdateMutationKey = () => ['apiSettingsTimeOffPartialUpdate'] as const;
+
+export const getApiSettingsTimeOffPartialUpdateMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiSettingsTimeOffPartialUpdate>>, TError,ApiSettingsTimeOffPartialUpdateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof apiSettingsTimeOffPartialUpdate>>, TError,ApiSettingsTimeOffPartialUpdateMutationVariables, TContext> => {
+
+const mutationKey = getApiSettingsTimeOffPartialUpdateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof apiSettingsTimeOffPartialUpdate>>, ApiSettingsTimeOffPartialUpdateMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  apiSettingsTimeOffPartialUpdate(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApiSettingsTimeOffPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof apiSettingsTimeOffPartialUpdate>>>
+    export type ApiSettingsTimeOffPartialUpdateMutationBody = BodyType<PatchedTimeOffRequest> | undefined
+    export type ApiSettingsTimeOffPartialUpdateMutationError = ErrorType<unknown>
+    export type ApiSettingsTimeOffPartialUpdateMutationVariables = {id: number;data?: BodyType<PatchedTimeOffRequest>}
+
+    export const useApiSettingsTimeOffPartialUpdate = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiSettingsTimeOffPartialUpdate>>, TError,ApiSettingsTimeOffPartialUpdateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof apiSettingsTimeOffPartialUpdate>>,
+        TError,
+        ApiSettingsTimeOffPartialUpdateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApiSettingsTimeOffPartialUpdateMutationOptions(options), queryClient);
+    }
+
+export const getApiSettingsTimeOffDestroyUrl = (id: number,) => {
+
+
+
+
+  return `/api/settings/time-off/${id}/`
+}
+
+export const apiSettingsTimeOffDestroy = async (id: number, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getApiSettingsTimeOffDestroyUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getApiSettingsTimeOffDestroyMutationKey = () => ['apiSettingsTimeOffDestroy'] as const;
+
+export const getApiSettingsTimeOffDestroyMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiSettingsTimeOffDestroy>>, TError,ApiSettingsTimeOffDestroyMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof apiSettingsTimeOffDestroy>>, TError,ApiSettingsTimeOffDestroyMutationVariables, TContext> => {
+
+const mutationKey = getApiSettingsTimeOffDestroyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof apiSettingsTimeOffDestroy>>, ApiSettingsTimeOffDestroyMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  apiSettingsTimeOffDestroy(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApiSettingsTimeOffDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof apiSettingsTimeOffDestroy>>>
+
+    export type ApiSettingsTimeOffDestroyMutationError = ErrorType<unknown>
+    export type ApiSettingsTimeOffDestroyMutationVariables = {id: number}
+
+    export const useApiSettingsTimeOffDestroy = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiSettingsTimeOffDestroy>>, TError,ApiSettingsTimeOffDestroyMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof apiSettingsTimeOffDestroy>>,
+        TError,
+        ApiSettingsTimeOffDestroyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApiSettingsTimeOffDestroyMutationOptions(options), queryClient);
+    }
+
+export const getApiSettingsWorkingHoursRetrieveUrl = () => {
+
+
+
+
+  return `/api/settings/working-hours/`
+}
+
+/**
+ * The clinic's working hours for the whole week, read and replaced in one call.
+ */
+export const apiSettingsWorkingHoursRetrieve = async ( options?: Parameters<typeof apiFetch>[1]): Promise<WorkingWeek> => {
+
+  return apiFetch<WorkingWeek>(getApiSettingsWorkingHoursRetrieveUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getApiSettingsWorkingHoursRetrieveQueryKey = () => {
+    return [
+    `/api/settings/working-hours/`
+    ] as const;
+    }
+
+
+export const getApiSettingsWorkingHoursRetrieveQueryOptions = <TData = Awaited<ReturnType<typeof apiSettingsWorkingHoursRetrieve>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiSettingsWorkingHoursRetrieve>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getApiSettingsWorkingHoursRetrieveQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof apiSettingsWorkingHoursRetrieve>>> = ({ signal }) => apiSettingsWorkingHoursRetrieve({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof apiSettingsWorkingHoursRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ApiSettingsWorkingHoursRetrieveQueryResult = NonNullable<Awaited<ReturnType<typeof apiSettingsWorkingHoursRetrieve>>>
+export type ApiSettingsWorkingHoursRetrieveQueryError = ErrorType<unknown>
+
+
+/** The clinic's working hours for the whole week, read and replaced in one call. */
+export function useApiSettingsWorkingHoursRetrieve<TData = Awaited<ReturnType<typeof apiSettingsWorkingHoursRetrieve>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiSettingsWorkingHoursRetrieve>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof apiSettingsWorkingHoursRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof apiSettingsWorkingHoursRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** The clinic's working hours for the whole week, read and replaced in one call. */
+export function useApiSettingsWorkingHoursRetrieve<TData = Awaited<ReturnType<typeof apiSettingsWorkingHoursRetrieve>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiSettingsWorkingHoursRetrieve>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof apiSettingsWorkingHoursRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof apiSettingsWorkingHoursRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** The clinic's working hours for the whole week, read and replaced in one call. */
+export function useApiSettingsWorkingHoursRetrieve<TData = Awaited<ReturnType<typeof apiSettingsWorkingHoursRetrieve>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiSettingsWorkingHoursRetrieve>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** The clinic's working hours for the whole week, read and replaced in one call. */
+export function useApiSettingsWorkingHoursRetrieve<TData = Awaited<ReturnType<typeof apiSettingsWorkingHoursRetrieve>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiSettingsWorkingHoursRetrieve>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getApiSettingsWorkingHoursRetrieveQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getApiSettingsWorkingHoursUpdateUrl = () => {
+
+
+
+
+  return `/api/settings/working-hours/`
+}
+
+/**
+ * The clinic's working hours for the whole week, read and replaced in one call.
+ */
+export const apiSettingsWorkingHoursUpdate = async (workingWeekRequest: WorkingWeekRequest, options?: Parameters<typeof apiFetch>[1]): Promise<WorkingWeek> => {
+
+  return apiFetch<WorkingWeek>(getApiSettingsWorkingHoursUpdateUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(workingWeekRequest)
+  }
+);}
+
+
+
+
+
+export const getApiSettingsWorkingHoursUpdateMutationKey = () => ['apiSettingsWorkingHoursUpdate'] as const;
+
+export const getApiSettingsWorkingHoursUpdateMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiSettingsWorkingHoursUpdate>>, TError,ApiSettingsWorkingHoursUpdateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof apiSettingsWorkingHoursUpdate>>, TError,ApiSettingsWorkingHoursUpdateMutationVariables, TContext> => {
+
+const mutationKey = getApiSettingsWorkingHoursUpdateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof apiSettingsWorkingHoursUpdate>>, ApiSettingsWorkingHoursUpdateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  apiSettingsWorkingHoursUpdate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApiSettingsWorkingHoursUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof apiSettingsWorkingHoursUpdate>>>
+    export type ApiSettingsWorkingHoursUpdateMutationBody = BodyType<WorkingWeekRequest>
+    export type ApiSettingsWorkingHoursUpdateMutationError = ErrorType<unknown>
+    export type ApiSettingsWorkingHoursUpdateMutationVariables = {data: BodyType<WorkingWeekRequest>}
+
+    /** The clinic's working hours for the whole week, read and replaced in one call. */
+export const useApiSettingsWorkingHoursUpdate = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiSettingsWorkingHoursUpdate>>, TError,ApiSettingsWorkingHoursUpdateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof apiSettingsWorkingHoursUpdate>>,
+        TError,
+        ApiSettingsWorkingHoursUpdateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApiSettingsWorkingHoursUpdateMutationOptions(options), queryClient);
     }
 
 export const getApiWhatsappLogoutUrl = () => {
