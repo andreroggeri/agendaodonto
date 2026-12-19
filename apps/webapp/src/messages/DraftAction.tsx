@@ -51,100 +51,25 @@ export function DraftAction({ state, conversation, busy }: DraftActionProps) {
   )
 }
 
-function SlotFields({ state, busy }: { state: DraftActionState; busy: boolean }) {
-  // Kept here so clearing one input doesn't wipe the other.
-  const [slot, setSlot] = useState(() => slotInputs(state.action.start))
-  const change = (next: typeof slot) => {
-    setSlot(next)
-    state.edit({ start: slotStart(next.date, next.time) })
-  }
+// The Draft has an action but the AI scheduling flag isn't known yet, so Enviar waits.
+export type ActionUnknown = { failed: boolean; retry: () => void }
+
+export function DraftActionUnknown(p: ActionUnknown) {
+  if (!p.failed) return <output className={classes.muted}>Carregando opções de agendamento…</output>
   return (
-    <div className={classes.actionFields}>
-      <TextInput
-        size="xs"
-        label="Data"
-        type="date"
-        value={slot.date}
-        disabled={busy}
-        onChange={(e) => change({ ...slot, date: e.currentTarget.value })}
-      />
-      <TextInput
-        size="xs"
-        label="Horário"
-        type="time"
-        step={300}
-        value={slot.time}
-        disabled={busy}
-        onChange={(e) => change({ ...slot, time: e.currentTarget.value })}
-      />
-      <NumberInput
-        size="xs"
-        label="Duração (min)"
-        min={MIN_DURATION}
-        max={MAX_DURATION}
-        step={MIN_DURATION}
-        allowDecimal={false}
-        value={state.action.duration ?? ''}
-        disabled={busy}
-        onChange={(v) => state.edit({ duration: typeof v === 'number' ? v : null })}
-      />
-    </div>
+    <Group gap="xs">
+      <p className={classes.error}>Não foi possível carregar as opções de agendamento.</p>
+      <Button size="xs" variant="subtle" onClick={p.retry}>
+        Tentar de novo
+      </Button>
+    </Group>
   )
 }
 
-function PatientFields({ state, conversation, busy }: DraftActionProps) {
-  const { action, proposed } = state
-  const options = patientOptions(proposed, conversation.patients)
-  const isNew = action.patient_id === null && (action.new_patient !== null || options === null)
-  const picked =
-    action.patient_id !== null ? String(action.patient_id) : action.new_patient !== null ? NEW_PATIENT : null
-  return (
-    <>
-      {options && (
-        <Select
-          size="xs"
-          label="Paciente"
-          placeholder="Escolha o paciente"
-          data={options}
-          value={picked}
-          allowDeselect={false}
-          disabled={busy}
-          onChange={(v) =>
-            state.edit(
-              v === NEW_PATIENT
-                ? { patient_id: null, new_patient: proposed.new_patient ?? conversation.push_name }
-                : { patient_id: Number(v), new_patient: null },
-            )
-          }
-        />
-      )}
-      {isNew && (
-        <div className={classes.actionFields}>
-          <TextInput
-            size="xs"
-            label="Nome do paciente novo"
-            maxLength={100}
-            value={action.new_patient ?? ''}
-            disabled={busy}
-            onChange={(e) => state.edit({ new_patient: e.currentTarget.value })}
-          />
-          <TextInput
-            size="xs"
-            label="Telefone"
-            className="ao-num"
-            value={conversation.phone ? formatPhone(conversation.phone) : ''}
-            readOnly
-          />
-        </div>
-      )}
-    </>
-  )
-}
-
-// The active Draft's action as shown and as sent. Removal and edits are kept per Draft, so a new Draft
-// shows its own.
+// The active Draft's action as shown and as sent. Removing it is kept per Draft, so a new Draft shows its own.
 export function useDraftAction(active: SuggestedReply | null) {
-  const aiScheduling = useAiScheduling()
+  const flag = useAiScheduling()
+  const aiScheduling = flag.enabled
   const [removedFor, setRemovedFor] = useState<number>()
   const [edits, setEdits] = useState<{ id?: number; edit: ActionEdit }>({ edit: {} })
   const id = active?.id
@@ -166,7 +91,8 @@ export function useDraftAction(active: SuggestedReply | null) {
         }
       : null
   return {
-    shown,
+    action,
+    unknown: unknown ? ({ failed: flag.failed, retry: flag.retry } satisfies ActionUnknown) : null,
     held,
     body,
     // A send from the composer carries the action only when it edits the active Draft.

@@ -1,7 +1,7 @@
 import { Button, Group, Paper, Stack, Text, TextInput } from '@mantine/core'
 import { type FormEvent, useState } from 'react'
-import type { Conversation } from '../api/generated/model'
-import { DraftAction, type DraftActionState } from './DraftAction'
+import type { Conversation, SuggestedReplyAction } from '../api/generated/model'
+import { type ActionUnknown, DraftAction, DraftActionUnknown } from './DraftAction'
 import { useSuggestionActions } from './queries'
 import { isRetimed } from './schedulingAction'
 import classes from './Messages.module.css'
@@ -10,7 +10,9 @@ type SuggestionCardProps = {
   conversation: Conversation
   sending: boolean
   // The Draft's scheduling action while it is on; null when off, absent or removed.
-  action: DraftActionState | null
+  action: SuggestedReplyAction | null
+  // Set while the Draft has an action but the AI scheduling flag is still loading or failed.
+  actionUnknown: ActionUnknown | null
   // The action can't run as it is (see `useDraftAction`): Enviar waits until it is removed.
   actionHeld: boolean
   sendError: string | null
@@ -52,6 +54,7 @@ export function SuggestionCard(p: SuggestionCardProps) {
         <SuggestionStatus
           conversation={conversation}
           action={p.action}
+          actionUnknown={p.actionUnknown}
           actionHeld={p.actionHeld}
           generating={generating}
           busy={busy}
@@ -92,7 +95,10 @@ export function SuggestionCard(p: SuggestionCardProps) {
 }
 
 function SuggestionStatus(
-  p: Pick<SuggestionCardProps, 'conversation' | 'action' | 'actionHeld' | 'onSend' | 'onEdit'> & {
+  p: Pick<
+    SuggestionCardProps,
+    'conversation' | 'action' | 'actionUnknown' | 'actionHeld' | 'onRemoveAction' | 'onSend' | 'onEdit'
+  > & {
     generating: boolean
     busy: boolean
     showHint: boolean
@@ -119,7 +125,8 @@ function SuggestionStatus(
         <Text size="sm" fw={500}>
           Sugestão de resposta
         </Text>
-        {p.action && <DraftAction key={id} state={p.action} conversation={conversation} busy={busy} />}
+        {p.action && <DraftAction action={p.action} busy={busy} onRemove={p.onRemoveAction} />}
+        {p.actionUnknown && <DraftActionUnknown {...p.actionUnknown} />}
         <Text size="sm" className={classes.suggestionText}>
           {draft}
         </Text>
