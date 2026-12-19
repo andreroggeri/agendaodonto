@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse, type PathParams } from 'msw'
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import type { CardRead, CardReviewError, ChatMessage, Conversation } from '../api/generated/model'
 import { mockScreen, renderApp } from '../test/render'
 import { server } from '../test/server'
@@ -51,100 +51,241 @@ const imageWith = (card_read: CardRead): ChatMessage => ({
   card_read,
 })
 
-// The thread answers with whatever the last Salvar/Ignorar left, as the API would.
-function serveThread(initial: CardRead) {
-  let current = initial
-  const requests: string[] = []
-  server.use(
-    http.get<PathParams, never, Conversation[]>('/api/conversations/', () => HttpResponse.json([CONVERSATION])),
-    http.get<PathParams, never, Conversation>('/api/conversations/:id/', () => HttpResponse.json(CONVERSATION)),
-    http.get<PathParams, never, ChatMessage[]>('/api/conversations/:id/messages/', () =>
-      HttpResponse.json([imageWith(current)]),
-    ),
-    http.post<PathParams, never, CardRead>('/api/card-reads/:id/save/', ({ request }) => {
-      requests.push(new URL(request.url).pathname)
-      current = { ...current, status: 'saved' }
-      return HttpResponse.json(current)
-    }),
-    http.post<PathParams, never, CardRead>('/api/card-reads/:id/ignore/', ({ request }) => {
-      requests.push(new URL(request.url).pathname)
-      current = { ...current, status: 'ignored' }
-      return HttpResponse.json(current)
-    }),
-  )
-  mockScreen('laptop')
-  renderApp('/mensagens')
-  return requests
+const TIE: CardRead = {
+  ...PENDING,
+  match_kind: 'tie',
+  patient: null,
+  candidates: [
+    { id: 4, name: 'Davi Inventado Lima', birth_date: '2012-01-09' },
+    { id: 5, name: 'Davi Inventado Lima', birth_date: '1980-07-22' },
+  ],
+  beneficiary_name: 'DAVI INVENTADO LIMA',
+  save_blocked_reason: 'Escolha o paciente.',
 }
 
-it('shows the pending read: photo, Patient, plan, grouped card number and birth date', async () => {
-  serveThread(PENDING)
-  const card = await screen.findByRole('region', { name: 'Carteirinha detectada' })
-  expect(within(card).getByRole('img', { name: 'Foto da carteirinha' })).toHaveAttribute(
-    'src',
-    '/api/card-reads/7/photo/',
-  )
-  expect(card).toHaveTextContent('Caio Fictício Souza')
-  expect(card).toHaveTextContent('Plano Teste')
-  expect(card).toHaveTextContent('0012 3456 7890 1234')
-  expect(card).toHaveTextContent('03/04/2015')
-  expect(screen.queryByText(/Imagem — ver no WhatsApp/)).not.toBeInTheDocument()
-})
+const NEW_PATIENT: CardRead = {
+  ...PENDING,
+  match_kind: 'new',
+  patient: null,
+  beneficiary_name: 'ELISA FICTICIA ROCHA',
+  sex_guess: 'F',
+}
 
-it('says the photo expired and still saves', async () => {
-  const requests = serveThread({ ...PENDING, photo_available: false })
-  const card = await screen.findByRole('region', { name: 'Carteirinha detectada' })
-  expect(within(card).getByText('Foto expirada')).toBeInTheDocument()
-  expect(within(card).queryByRole('img')).not.toBeInTheDocument()
-  await userEvent.click(within(card).getByRole('button', { name: 'Salvar' }))
-  await waitFor(() => expect(requests).toEqual(['/api/card-reads/7/save/']))
-})
+async function choosePatient(card: HTMLElement, option: string) {
+  await userEvent.click(within(card).getByRole('combobox', { name: 'Paciente' }))
+  await userEvent.click(await screen.findByRole('option', { name: option }))
+}
 
-it('says the photo expired when it fails to load', async () => {
-  serveThread(PENDING)
-  const card = await screen.findByRole('region', { name: 'Carteirinha detectada' })
-  fireEvent.error(within(card).getByRole('img', { name: 'Foto da carteirinha' }))
-  expect(await within(card).findByText('Foto expirada')).toBeInTheDocument()
-  expect(within(card).getByRole('button', { name: 'Salvar' })).toBeEnabled()
-})
+// Bodies of the Salvar requests in the current test.
+let savedBodies: unknown[] = []
 
-it('Salvar sends the request and collapses to a note', async () => {
-  const requests = serveThread(PENDING)
-  await userEvent.click(await screen.findByRole('button', { name: 'Salvar' }))
-  expect(await screen.findByText('Carteirinha salva em Caio Fictício Souza')).toBeInTheDocument()
-  expect(requests).toEqual(['/api/card-reads/7/save/'])
-  expect(screen.queryByRole('region', { name: 'Carteirinha detectada' })).not.toBeInTheDocument()
-})
+describe.each(['laptop', 'phone'] as const)('card review (%s)', (kind) => {
+  // The thread answers with whatever the last Salvar/Ignorar left, as the API would.
+  function serveThread(initial: CardRead) {
+    let current = initial
+    const requests: string[] = []
+    const bodies: unknown[] = []
+    savedBodies = bodies
+    server.use(
+      http.get<PathParams, never, Conversation[]>('/api/conversations/', () => HttpResponse.json([CONVERSATION])),
+      http.get<PathParams, never, Conversation>('/api/conversations/:id/', () => HttpResponse.json(CONVERSATION)),
+      http.get<PathParams, never, ChatMessage[]>('/api/conversations/:id/messages/', () =>
+        HttpResponse.json([imageWith(current)]),
+      ),
+      http.post<PathParams, never, CardRead>('/api/card-reads/:id/save/', async ({ request }) => {
+        requests.push(new URL(request.url).pathname)
+        bodies.push(await request.text().then((t) => (t ? JSON.parse(t) : undefined)))
+        current = { ...current, status: 'saved' }
+        return HttpResponse.json(current)
+      }),
+      http.post<PathParams, never, CardRead>('/api/card-reads/:id/ignore/', ({ request }) => {
+        requests.push(new URL(request.url).pathname)
+        current = { ...current, status: 'ignored' }
+        return HttpResponse.json(current)
+      }),
+    )
+    mockScreen(kind)
+    renderApp('/mensagens?conversationId=1')
+    return requests
+  }
 
-it('Ignorar sends the request and collapses to a note', async () => {
-  const requests = serveThread(PENDING)
-  await userEvent.click(await screen.findByRole('button', { name: 'Ignorar' }))
-  expect(await screen.findByText('Carteirinha ignorada')).toBeInTheDocument()
-  expect(requests).toEqual(['/api/card-reads/7/ignore/'])
-})
+  it('shows the pending read: photo, Patient, plan, grouped card number and birth date', async () => {
+    serveThread(PENDING)
+    const card = await screen.findByRole('region', {
+      name: 'Carteirinha detectada',
+    })
+    expect(within(card).getByRole('img', { name: 'Foto da carteirinha' })).toHaveAttribute(
+      'src',
+      '/api/card-reads/7/photo/',
+    )
+    expect(card).toHaveTextContent('Caio Fictício Souza')
+    expect(card).toHaveTextContent('Plano Teste')
+    expect(card).toHaveTextContent('0012 3456 7890 1234')
+    expect(card).toHaveTextContent('03/04/2015')
+    expect(screen.queryByText(/Imagem — ver no WhatsApp/)).not.toBeInTheDocument()
+  })
 
-it('disables Salvar with the reason when saving is blocked', async () => {
-  serveThread({ ...PENDING, patient: null, match_kind: 'tie', save_blocked_reason: 'Mais de um paciente possível.' })
-  const card = await screen.findByRole('region', { name: 'Carteirinha detectada' })
-  expect(within(card).getByText('Mais de um paciente possível.')).toBeInTheDocument()
-  expect(within(card).getByRole('button', { name: 'Salvar' })).toBeDisabled()
-  expect(within(card).getByRole('button', { name: 'Ignorar' })).toBeEnabled()
-})
+  it('says the photo expired and still saves', async () => {
+    const requests = serveThread({ ...PENDING, photo_available: false })
+    const card = await screen.findByRole('region', {
+      name: 'Carteirinha detectada',
+    })
+    expect(within(card).getByText('Foto expirada')).toBeInTheDocument()
+    expect(within(card).queryByRole('img')).not.toBeInTheDocument()
+    await userEvent.click(within(card).getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(requests).toEqual(['/api/card-reads/7/save/']))
+  })
 
-it('shows the API error and keeps the card', async () => {
-  serveThread(PENDING)
-  server.use(
-    http.post<PathParams, never, CardReviewError>('/api/card-reads/:id/save/', () =>
-      HttpResponse.json({ code: 'not_pending', detail: 'Esta carteirinha já foi revisada.' }, { status: 400 }),
-    ),
-  )
-  await userEvent.click(await screen.findByRole('button', { name: 'Salvar' }))
-  expect(await screen.findByRole('alert')).toHaveTextContent('Esta carteirinha já foi revisada.')
-  expect(screen.getByRole('region', { name: 'Carteirinha detectada' })).toBeInTheDocument()
-})
+  it('says the photo expired when it fails to load', async () => {
+    serveThread(PENDING)
+    const card = await screen.findByRole('region', {
+      name: 'Carteirinha detectada',
+    })
+    fireEvent.error(within(card).getByRole('img', { name: 'Foto da carteirinha' }))
+    expect(await within(card).findByText('Foto expirada')).toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: 'Salvar' })).toBeEnabled()
+  })
 
-it('keeps the plain placeholder for a failed read', async () => {
-  serveThread({ ...PENDING, status: 'failed' })
-  expect(await screen.findByText(/Imagem — ver no WhatsApp/)).toBeInTheDocument()
-  expect(screen.queryByRole('region', { name: 'Carteirinha detectada' })).not.toBeInTheDocument()
+  it('Salvar sends the request and collapses to a note', async () => {
+    const requests = serveThread(PENDING)
+    await userEvent.click(await screen.findByRole('button', { name: 'Salvar' }))
+    expect(await screen.findByText('Carteirinha salva em Caio Fictício Souza')).toBeInTheDocument()
+    expect(requests).toEqual(['/api/card-reads/7/save/'])
+    expect(screen.queryByRole('region', { name: 'Carteirinha detectada' })).not.toBeInTheDocument()
+  })
+
+  it('Ignorar sends the request and collapses to a note', async () => {
+    const requests = serveThread(PENDING)
+    await userEvent.click(await screen.findByRole('button', { name: 'Ignorar' }))
+    expect(await screen.findByText('Carteirinha ignorada')).toBeInTheDocument()
+    expect(requests).toEqual(['/api/card-reads/7/ignore/'])
+  })
+
+  it('disables Salvar with the reason when saving is blocked', async () => {
+    serveThread({
+      ...PENDING,
+      plan_name: 'outra',
+      dental_plan: null,
+      save_blocked_reason: 'Convênio não cadastrado.',
+    })
+    const card = await screen.findByRole('region', {
+      name: 'Carteirinha detectada',
+    })
+    expect(within(card).getByText('Convênio não cadastrado.')).toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: 'Salvar' })).toBeDisabled()
+    expect(within(card).getByRole('button', { name: 'Ignorar' })).toBeEnabled()
+  })
+
+  it('new Patient: saves with the guessed sex in one tap', async () => {
+    serveThread(NEW_PATIENT)
+    const card = await screen.findByRole('region', {
+      name: 'Carteirinha detectada',
+    })
+    expect(card).toHaveTextContent('Novo — ELISA FICTICIA ROCHA')
+    expect(within(card).getByRole('radio', { name: 'Feminino' })).toBeChecked()
+    await userEvent.click(within(card).getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(savedBodies).toEqual([{ new_patient: { sex: 'F' } }]))
+  })
+
+  it('new Patient: sends the sex she changed to', async () => {
+    serveThread(NEW_PATIENT)
+    const card = await screen.findByRole('region', {
+      name: 'Carteirinha detectada',
+    })
+    await userEvent.click(within(card).getByText('Masculino'))
+    await userEvent.click(within(card).getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(savedBodies).toEqual([{ new_patient: { sex: 'M' } }]))
+  })
+
+  it('tie: Salvar waits for a pick, then sends the picked Patient', async () => {
+    serveThread(TIE)
+    const card = await screen.findByRole('region', {
+      name: 'Carteirinha detectada',
+    })
+    expect(within(card).getByText('Escolha o paciente.')).toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: 'Salvar' })).toBeDisabled()
+    expect(within(card).queryByRole('radio')).not.toBeInTheDocument()
+    await choosePatient(card, 'Davi Inventado Lima · 22/07/1980')
+    await userEvent.click(within(card).getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(savedBodies).toEqual([{ patient_id: 5 }]))
+  })
+
+  it('tie: Novo paciente shows the sex toggle and creates the Patient', async () => {
+    serveThread({ ...TIE, sex_guess: 'M' })
+    const card = await screen.findByRole('region', {
+      name: 'Carteirinha detectada',
+    })
+    await choosePatient(card, 'Novo paciente')
+    expect(within(card).getByRole('radio', { name: 'Masculino' })).toBeChecked()
+    await userEvent.click(within(card).getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(savedBodies).toEqual([{ new_patient: { sex: 'M' } }]))
+  })
+
+  it('tie: a new Patient with no sex guess needs the sex first', async () => {
+    serveThread({ ...TIE, sex_guess: '' })
+    const card = await screen.findByRole('region', {
+      name: 'Carteirinha detectada',
+    })
+    await choosePatient(card, 'Novo paciente')
+    expect(within(card).getByText('Escolha o sexo.')).toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: 'Salvar' })).toBeDisabled()
+    await userEvent.click(within(card).getByText('Feminino'))
+    expect(within(card).getByRole('button', { name: 'Salvar' })).toBeEnabled()
+  })
+
+  it('re-pick: the matched Patient is pre-selected and can be swapped for a new one', async () => {
+    serveThread(PENDING)
+    const card = await screen.findByRole('region', {
+      name: 'Carteirinha detectada',
+    })
+    expect(within(card).getByRole('combobox', { name: 'Paciente' })).toHaveValue('Caio Fictício Souza')
+    await choosePatient(card, 'Novo paciente')
+    await userEvent.click(within(card).getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(savedBodies).toEqual([{ new_patient: { sex: 'M' } }]))
+  })
+
+  it('re-pick: the matched Patient sends its id', async () => {
+    serveThread(PENDING)
+    await userEvent.click(await screen.findByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(savedBodies).toEqual([{ patient_id: 3 }]))
+  })
+
+  it('shows the API error and keeps the card', async () => {
+    serveThread(PENDING)
+    server.use(
+      http.post<PathParams, never, CardReviewError>('/api/card-reads/:id/save/', () =>
+        HttpResponse.json(
+          {
+            code: 'not_pending',
+            detail: 'Esta carteirinha já foi revisada.',
+          },
+          { status: 400 },
+        ),
+      ),
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Salvar' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Esta carteirinha já foi revisada.')
+    expect(screen.getByRole('region', { name: 'Carteirinha detectada' })).toBeInTheDocument()
+  })
+
+  it('shows the detail of a patient error', async () => {
+    serveThread(TIE)
+    server.use(
+      http.post<PathParams, never, CardReviewError>('/api/card-reads/:id/save/', () =>
+        HttpResponse.json({ code: 'unknown_patient', detail: 'Paciente não encontrado.' }, { status: 400 }),
+      ),
+    )
+    const card = await screen.findByRole('region', {
+      name: 'Carteirinha detectada',
+    })
+    await choosePatient(card, 'Davi Inventado Lima · 09/01/2012')
+    await userEvent.click(within(card).getByRole('button', { name: 'Salvar' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Paciente não encontrado.')
+  })
+
+  it('keeps the plain placeholder for a failed read', async () => {
+    serveThread({ ...PENDING, status: 'failed' })
+    expect(await screen.findByText(/Imagem — ver no WhatsApp/)).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Carteirinha detectada' })).not.toBeInTheDocument()
+  })
 })
