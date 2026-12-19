@@ -130,7 +130,8 @@ def read_insurance_card(
     try:
         result = run_ai_task(self, work, max_retries=max_retries, on_exhausted=on_exhausted)
         if result == CardRead.Status.PENDING:
-            on_card_read_finished(message.id)  # The photo is a card: draft a reply that knows it arrived.
+            # The photo is a card: draft a reply that knows it arrived.
+            on_card_read_finished(message.conversation_id, message.id)
         return result
     finally:
         if priority == AIPriority.HIGH:  # a retry run, whatever its outcome (HIGH never retries)
