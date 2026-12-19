@@ -23,6 +23,7 @@ PHONE = "+5511987654321"
 BASE = "/api/conversations/"
 Status = SuggestedReply.Status
 Outcome = SuggestedReply.ActionOutcome
+INVALID = {"code": "action_failed", "detail": "Ação de agendamento inválida."}
 
 
 def iso(hour: int) -> str:
@@ -189,30 +190,21 @@ class TestSend:
         assert Appointment.objects.count() == 1
         assert not Patient.objects.filter(name="Ana Lima").exists()
 
-    def test_duration_out_of_range_is_rejected(self, api, maria, gateway):
+    @pytest.mark.parametrize("scheduling", [True, False])
+    def test_an_invalid_action_is_rejected_whatever_the_flag(self, api, settings, maria, gateway, scheduling):
         proposed = action("book", patient_id=maria.pk, start=iso(15))
         reply = draft(proposed)
-
-        invalid = {"code": "action_failed", "detail": "Ação de agendamento inválida."}
-        response = send(api, reply, {"action": {**proposed, "duration": 600}})
-        assert (response.status_code, response.json()) == (400, invalid)
-        body = {"text": "Oi", "suggestion_id": reply.id, "action": {**proposed, "start": "amanhã"}}
-        response = api.post(f"{BASE}{reply.conversation_id}/messages/", body)
-        assert (response.status_code, response.json()) == (400, invalid)
+        url = f"{BASE}{reply.conversation_id}/messages/"
+        settings.AI_SCHEDULING_ENABLED = scheduling
+        for response in (
+            send(api, reply, {"action": {**proposed, "duration": 600}}),
+            send(api, reply, {"action": {**proposed, "patient_id": None, "new_patient": "A" * 101}}),
+            api.post(url, {"text": "Oi", "suggestion_id": reply.id, "action": {**proposed, "start": "amanhã"}}),
+            api.post(url, {"text": "Oi", "action": proposed}),  # an action without its Draft
+        ):
+            assert (response.status_code, response.json()) == (400, INVALID)
         gateway.assert_not_called()
-
-    def test_new_patient_name_longer_than_a_patient_name_is_rejected(self, api, gateway):
-        proposed = action("book", new_patient="Ana Lima", start=iso(15))
-        reply = draft(proposed)
-
-        response = send(api, reply, {"action": {**proposed, "new_patient": "A" * 101}})
-
-        assert (response.status_code, response.json()) == (
-            400,
-            {"code": "action_failed", "detail": "Ação de agendamento inválida."},
-        )
-        gateway.assert_not_called()
-        assert not Patient.objects.exists()
+        assert (Appointment.objects.count(), Patient.objects.count()) == (0, 1)
 
     def test_send_failure_keeps_the_booking_and_the_retry_does_not_book_twice(self, api, maria, gateway):
         proposed = action("book", patient_id=maria.pk, start=iso(15))
