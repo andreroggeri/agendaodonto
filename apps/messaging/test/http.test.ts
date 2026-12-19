@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+import { createPrismaClient } from '../src/database';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/http/app';
 import { MessageKey, MessageStore, StoredMessageRecord } from '../src/store/message-store';
@@ -29,7 +29,7 @@ const PHONE_DIGITS = '5511900000000';
 const JID = '551190000000@s.whatsapp.net';
 
 const hasDb = Boolean(process.env.DATABASE_URL);
-const db = new PrismaClient();
+const db = createPrismaClient();
 const REF_PREFIX = 'test-http-';
 let refCounter = 0;
 let reference: string;

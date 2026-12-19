@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient } from '../src/generated/prisma/client';
 import { WAMessage } from '@whiskeysockets/baileys';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import {
