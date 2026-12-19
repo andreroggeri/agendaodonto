@@ -30,7 +30,7 @@ from .models import (
     SuggestedReply,
 )
 from .queries import enrich_conversations
-from .scheduling_execute import ActionError, execute_action
+from .scheduling_execute import ActionError, action_ran, execute_action
 from .services import ReplyError, ReplyNoWhatsAppError, send_reply
 from .style_lint import normalized_edit_distance
 from .tasks import enqueue_transcription, request_suggested_reply
@@ -76,7 +76,8 @@ def _claim_suggestion(conversation: Conversation, suggestion_id: int, data: dict
         if conversation.muted or suggestion.status != SuggestedReply.Status.READY:
             return None
         draft = suggestion.draft_text.strip()
-        body = draft if text is None else text.strip()
+        kept = suggestion.final_text if action_ran(suggestion) else ""  # sent with the action, then the send failed
+        body = (kept or draft) if text is None else text.strip()
         unchanged = body == draft
         suggestion.status = SuggestedReply.Status.SENT_AS_IS if unchanged else SuggestedReply.Status.EDITED
         suggestion.final_text = body
@@ -104,7 +105,7 @@ def _release_suggestion(suggestion: SuggestedReply, last_message_at: datetime | 
         )
         SuggestedReply.objects.filter(pk=suggestion.pk, status=suggestion.status).update(
             status=SuggestedReply.Status.SUPERSEDED if moved_on else SuggestedReply.Status.READY,
-            final_text="",
+            final_text=suggestion.final_text if action_ran(suggestion) else "",  # a retry resends what went with it
             edit_distance=None,
             updated_at=timezone.now(),
         )

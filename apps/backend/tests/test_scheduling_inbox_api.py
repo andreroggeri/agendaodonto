@@ -119,11 +119,8 @@ class TestSend:
         reply.refresh_from_db()
         assert reply.action_outcome == Outcome.EDITED
         booked = Appointment.objects.get()
-        assert (reply.action_appointment, booked.start, booked.duration) == (
-            booked,
-            datetime(2027, 1, 4, 16, tzinfo=SP),
-            45,
-        )
+        assert reply.action_appointment == booked
+        assert (booked.start, booked.duration) == (datetime(2027, 1, 4, 16, tzinfo=SP), 45)
 
     def test_removed_action_books_nothing(self, api, maria, gateway):
         reply = draft(action("book", patient_id=maria.pk, start=iso(15)))
@@ -240,20 +237,20 @@ def test_a_superseded_or_answered_draft_drops_its_action(api, maria, gateway, cl
 
 
 class TestRetryAfterSendFailure:
-    def test_an_edited_action_shows_its_final_values_and_resending_them_books_once(self, api, maria, gateway):
+    def test_an_edited_action_and_text_are_shown_and_resent_and_book_once(self, api, maria, gateway):
         reply = draft(action("book", patient_id=maria.pk, start=iso(15)))
         edited = action("book", patient_id=maria.pk, start=iso(16), duration=45)
         gateway.side_effect = MessagingUnavailable("offline")
-        assert send(api, reply, {"action": edited}).status_code == 503
+        body = {"text": "Agendado às 16h!", "suggestion_id": reply.id, "action": edited}
+        assert api.post(f"{BASE}{reply.conversation_id}/messages/", body).status_code == 503
 
-        shown = api.get(BASE).json()[0]["active_suggestion"]["action"]
-
-        booked = Appointment.objects.get()
+        suggestion = api.get(BASE).json()[0]["active_suggestion"]
+        shown, booked = suggestion["action"], Appointment.objects.get()
         assert (shown["outcome"], shown["duration"], shown["appointment"]["id"]) == ("edited", 45, booked.pk)
-        assert datetime.fromisoformat(shown["start"]) == booked.start
-        resend = {key: shown[key] for key in edited}
+        assert (datetime.fromisoformat(shown["start"]), suggestion["draft_text"]) == (booked.start, "Agendado às 16h!")
         gateway.side_effect = None
-        assert send(api, reply, {"action": resend}).status_code == 201
+        assert send(api, reply, {"action": {key: shown[key] for key in edited}}).status_code == 201
+        assert gateway.call_args.kwargs["text"] == "Agendado às 16h!"
         assert Appointment.objects.get() == booked
 
     def test_a_removed_action_is_hidden_and_the_retry_may_leave_it_out(self, api, maria, gateway):
