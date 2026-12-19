@@ -103,7 +103,7 @@ def test_thread_returns_card_read_per_image_without_extra_queries(api, conversat
     with CaptureQueriesContext(connection) as one:
         api.get(url)
     for i in range(3):
-        make_read(conversation, f"IMG{i + 2}", match_kind=Match.TIE)
+        make_read(conversation, f"IMG{i + 2}", match_kind=Match.TIE).candidates.add(patient)
     with CaptureQueriesContext(connection) as four:
         messages = {m["external_id"]: m for m in api.get(url).json()}
     assert len(four) == len(one)
@@ -114,7 +114,10 @@ def test_thread_returns_card_read_per_image_without_extra_queries(api, conversat
         "id": matched.id,
         "status": "pending",
         "match_kind": "card_number",
-        "patient": {"id": patient.id, "name": "Rita Inventada"},
+        "patient": {"id": patient.id, "name": "Rita Inventada", "birth_date": "1980-01-01"},
+        "candidates": [],
+        "beneficiary_name": "",
+        "sex_guess": "",
         "plan_name": "Plano Inventado",
         "dental_plan": {"id": plan.id, "name": "Plano Inventado"},
         "plan_text_read": "PLANO INVENTADO",
@@ -126,7 +129,8 @@ def test_thread_returns_card_read_per_image_without_extra_queries(api, conversat
     }
     tie = messages["IMG2"]["card_read"]
     assert (tie["patient"], tie["photo_available"]) == (None, False)
-    assert tie["save_blocked_reason"] == "Mais de um paciente encontrado. Escolha o paciente."
+    assert tie["candidates"] == [{"id": patient.id, "name": "Rita Inventada", "birth_date": "1980-01-01"}]
+    assert tie["save_blocked_reason"] == "Escolha o paciente."
 
 
 def test_endpoints_need_auth(client, matched):
@@ -187,7 +191,7 @@ def test_save_writes_plan_card_number_and_birth_date_only(api, matched, patient,
 
     assert response.status_code == 200
     assert response.json()["status"] == "saved"
-    assert response.json()["patient"] == {"id": patient.id, "name": "Rita Inventada"}
+    assert response.json()["patient"] == {"id": patient.id, "name": "Rita Inventada", "birth_date": "2015-04-03"}
     patient.refresh_from_db()
     assert (patient.dental_plan, patient.card_number, patient.birth_date) == (plan, "987654321", date(2015, 4, 3))
     assert (patient.name, patient.sex) == ("Rita Inventada", "F")
@@ -211,8 +215,8 @@ def test_save_keeps_birth_date_and_card_number_when_read_is_empty(api, matched, 
     [
         ({"status": Status.IGNORED}, 409, "not_pending", "Esta carteirinha já foi revisada."),
         ({"status": Status.FAILED}, 409, "not_pending", "Esta carteirinha já foi revisada."),
-        ({"match_kind": Match.TIE, "patient": None}, 400, "no_single_patient", "Mais de um paciente encontrado."),
-        ({"match_kind": Match.NEW, "patient": None}, 400, "no_single_patient", "Nenhum paciente encontrado"),
+        ({"match_kind": Match.TIE, "patient": None}, 400, "no_single_patient", "Escolha o paciente."),
+        ({"match_kind": Match.NEW, "patient": None}, 400, "sex_required", "Escolha o sexo do novo paciente."),
         ({"patient": None}, 400, "no_single_patient", "Nenhum paciente encontrado"),
         ({"plan_name": "outra", "dental_plan": None}, 400, "unknown_plan", "Convênio não cadastrado."),
         ({"dental_plan": None}, 400, "unknown_plan", "Convênio não cadastrado."),
@@ -232,12 +236,7 @@ def test_save_refusals(api, matched, patient, change, status_code, code, detail)
 
 def test_save_rolls_back_patient_when_marking_saved_fails(api, matched, patient):
     with connection.cursor() as cursor:
-        cursor.execute(
-            "CREATE FUNCTION refuse_card_read_update() RETURNS trigger AS $$ "
-            "BEGIN RAISE EXCEPTION 'refused'; END $$ LANGUAGE plpgsql; "
-            "CREATE TRIGGER refuse_update BEFORE UPDATE ON cards_cardread "
-            "FOR EACH ROW EXECUTE FUNCTION refuse_card_read_update();"
-        )
+        cursor.execute(REFUSE_CARD_READ_UPDATE)
 
     with pytest.raises(DatabaseError):
         api.post(f"/api/card-reads/{matched.id}/save/", {})
@@ -257,3 +256,161 @@ def test_ignore_marks_pending_read_ignored_once(api, matched, patient):
     assert api.post(f"/api/card-reads/{matched.id}/save/", {}).status_code == 409
     patient.refresh_from_db()
     assert patient.dental_plan is None
+
+
+REFUSE_CARD_READ_UPDATE = (
+    "CREATE FUNCTION refuse_card_read_update() RETURNS trigger AS $$ "
+    "BEGIN RAISE EXCEPTION 'refused'; END $$ LANGUAGE plpgsql; "
+    "CREATE TRIGGER refuse_update BEFORE UPDATE ON cards_cardread "
+    "FOR EACH ROW EXECUTE FUNCTION refuse_card_read_update();"
+)
+
+
+@pytest.fixture
+def new_read(conversation, plan):
+    return make_read(
+        conversation,
+        match_kind=Match.NEW,
+        beneficiary_name=" Caio Exemplo Fictício ",
+        sex_guess="M",
+        plan_name=plan.name,
+        dental_plan=plan,
+        card_number="555123",
+        birth_date=date(2012, 8, 9),
+    )
+
+
+@pytest.fixture
+def sibling(conversation):
+    return Patient.objects.create(name="Rita Inventada", phone=conversation.phone, sex="F", birth_date=date(1990, 5, 5))
+
+
+def test_new_patient_is_created_from_card_and_chat_phone(api, new_read, plan):
+    payload = api.get(f"/api/conversations/{new_read.message.conversation_id}/messages/").json()[0]["card_read"]
+    assert (payload["beneficiary_name"], payload["sex_guess"]) == (" Caio Exemplo Fictício ", "M")
+    assert (payload["patient"], payload["save_blocked_reason"]) == (None, None)
+
+    response = api.post(f"/api/card-reads/{new_read.id}/save/", {"new_patient": {"sex": "M"}})
+
+    assert response.status_code == 200
+    created = Patient.objects.get(name="Caio Exemplo Fictício")
+    assert (created.phone, created.sex, created.dental_plan) == ("+5511988887777", "M", plan)
+    assert (created.card_number, created.birth_date) == ("555123", date(2012, 8, 9))
+    assert response.json()["status"] == "saved"
+    assert response.json()["patient"] == {"id": created.id, "name": "Caio Exemplo Fictício", "birth_date": "2012-08-09"}
+    new_read.refresh_from_db()
+    assert (new_read.patient, new_read.status) == (created, Status.SAVED)
+
+
+def test_new_patient_uses_chosen_sex_over_guess(api, new_read):
+    assert api.post(f"/api/card-reads/{new_read.id}/save/", {"new_patient": {"sex": "F"}}).status_code == 200
+    assert Patient.objects.get(name="Caio Exemplo Fictício").sex == "F"
+
+
+def test_new_patient_is_rolled_back_when_marking_saved_fails(api, new_read):
+    with connection.cursor() as cursor:
+        cursor.execute(REFUSE_CARD_READ_UPDATE)
+
+    with pytest.raises(DatabaseError):
+        api.post(f"/api/card-reads/{new_read.id}/save/", {"new_patient": {"sex": "M"}})
+
+    assert not Patient.objects.exists()
+
+
+@pytest.mark.parametrize(
+    ("change", "detail"),
+    [
+        ({"beneficiary_name": ""}, "Não foi possível criar o paciente. Nome:"),
+        ({"beneficiary_name": "Nome " * 30}, "Não foi possível criar o paciente. Nome:"),
+        ({"birth_date": date(2099, 1, 1)}, "Não foi possível criar o paciente. Nascimento:"),
+    ],
+)
+def test_new_patient_refused_by_patient_rules(api, new_read, change, detail):
+    CardRead.objects.filter(pk=new_read.pk).update(**change)
+
+    response = api.post(f"/api/card-reads/{new_read.id}/save/", {"new_patient": {"sex": "M"}})
+
+    assert (response.status_code, response.json()["code"]) == (400, "invalid_patient")
+    assert response.json()["detail"].startswith(detail)
+    assert not Patient.objects.exists()
+    new_read.refresh_from_db()
+    assert new_read.status == Status.PENDING
+
+
+def test_new_patient_refused_without_a_valid_chat_phone(api, new_read):
+    Conversation.objects.filter(pk=new_read.message.conversation_id).update(phone="")
+
+    response = api.post(f"/api/card-reads/{new_read.id}/save/", {"new_patient": {"sex": "M"}})
+
+    assert response.json()["code"] == "invalid_patient"
+    assert response.json()["detail"].startswith("Não foi possível criar o paciente. Telefone:")
+    assert not Patient.objects.exists()
+
+
+def test_new_read_without_name_asks_to_pick_a_patient(api, new_read):
+    CardRead.objects.filter(pk=new_read.pk).update(beneficiary_name="")
+
+    payload = api.get(f"/api/conversations/{new_read.message.conversation_id}/messages/").json()[0]["card_read"]
+
+    assert payload["save_blocked_reason"] == "Nome não lido na carteirinha. Escolha o paciente."
+
+
+def test_tie_saves_to_the_picked_candidate_only(api, conversation, plan, patient, sibling):
+    tie = make_read(conversation, match_kind=Match.TIE, plan_name=plan.name, dental_plan=plan, card_number="777")
+    tie.candidates.add(patient, sibling)
+    url = f"/api/card-reads/{tie.id}/save/"
+    payload = api.get(f"/api/conversations/{conversation.id}/messages/").json()[0]["card_read"]
+    assert [c["birth_date"] for c in payload["candidates"]] == ["1980-01-01", "1990-05-05"]
+
+    assert api.post(url, {}).json()["code"] == "no_single_patient"
+    response = api.post(url, {"patient_id": sibling.id})
+
+    assert response.status_code == 200
+    assert response.json()["patient"]["id"] == sibling.id
+    sibling.refresh_from_db()
+    patient.refresh_from_db()
+    assert (sibling.dental_plan, sibling.card_number, sibling.name, sibling.sex) == (plan, "777", "Rita Inventada", "F")
+    assert (patient.dental_plan, patient.card_number) == (None, "000")
+
+
+def test_matched_read_can_be_saved_to_another_patient(api, conversation, matched, patient, plan):
+    other = Patient.objects.create(name="Bia Ficção", phone="+5511900001111", sex="F")
+
+    response = api.post(f"/api/card-reads/{matched.id}/save/", {"patient_id": other.id})
+
+    assert response.json()["patient"] == {"id": other.id, "name": "Bia Ficção", "birth_date": "2015-04-03"}
+    other.refresh_from_db()
+    patient.refresh_from_db()
+    assert (other.name, other.sex, other.dental_plan, other.card_number) == ("Bia Ficção", "F", plan, "987654321")
+    assert (patient.dental_plan, patient.card_number, patient.birth_date) == (None, "000", date(1980, 1, 1))
+    matched.refresh_from_db()
+    assert (matched.patient, matched.status) == (other, Status.SAVED)
+
+
+@pytest.mark.parametrize(
+    ("body", "code"),
+    [
+        ({"patient_id": 999999}, "unknown_patient"),
+        ({"patient_id": "abc"}, "invalid_request"),
+        ({"new_patient": {"sex": "X"}}, "invalid_request"),
+        ({"new_patient": {}}, "invalid_request"),
+        ({"patient_id": 1, "new_patient": {"sex": "F"}}, "invalid_request"),
+    ],
+)
+def test_save_refuses_a_bad_choice(api, matched, patient, body, code):
+    response = api.post(f"/api/card-reads/{matched.id}/save/", body)
+
+    assert (response.status_code, response.json()["code"]) == (400, code)
+    matched.refresh_from_db()
+    patient.refresh_from_db()
+    assert (matched.status, matched.patient, patient.dental_plan) == (Status.PENDING, patient, None)
+    assert Patient.objects.count() == 1
+
+
+def test_choice_still_refused_for_unknown_plan(api, new_read, patient):
+    CardRead.objects.filter(pk=new_read.pk).update(plan_name="outra", dental_plan=None)
+    url = f"/api/card-reads/{new_read.id}/save/"
+
+    assert api.post(url, {"new_patient": {"sex": "M"}}).json()["code"] == "unknown_plan"
+    assert api.post(url, {"patient_id": patient.id}).json()["code"] == "unknown_plan"
+    assert Patient.objects.count() == 1

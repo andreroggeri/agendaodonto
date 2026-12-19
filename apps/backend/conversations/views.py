@@ -248,6 +248,7 @@ class ConversationViewSet(viewsets.GenericViewSet):
         items = (
             self.get_object()
             .messages.select_related("card_read__patient", "card_read__dental_plan")
+            .prefetch_related("card_read__candidates")
             .order_by("timestamp", "id")
         )
         return Response(s.ChatMessageSerializer(items, many=True).data)

@@ -200,6 +200,11 @@ paths:
         required: true
       tags:
       - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CardReadSaveRequest'
       security:
       - remoteEmail: []
       responses:
@@ -1416,6 +1421,25 @@ components:
           - $ref: '#/components/schemas/CardReadPatient'
           readOnly: true
           nullable: true
+        candidates:
+          type: array
+          items:
+            $ref: '#/components/schemas/CardReadPatient'
+          readOnly: true
+          description: Patients that matched equally (match_kind tie).
+        beneficiary_name:
+          type: string
+          readOnly: true
+        sex_guess:
+          readOnly: true
+          description: |-
+            Empty when the model couldn't tell.
+
+            * `F` - Feminino
+            * `M` - Masculino
+          oneOf:
+          - $ref: '#/components/schemas/SexEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         plan_name:
           type: string
           readOnly: true
@@ -1449,7 +1473,9 @@ components:
           readOnly: true
           description: Why Salvar is disabled (pt-BR), or null when it is allowed.
       required:
+      - beneficiary_name
       - birth_date
+      - candidates
       - card_number
       - dental_plan
       - expiry
@@ -1460,6 +1486,7 @@ components:
       - plan_name
       - plan_text_read
       - save_blocked_reason
+      - sex_guess
       - status
     CardReadDentalPlan:
       type: object
@@ -1495,9 +1522,26 @@ components:
         name:
           type: string
           readOnly: true
+        birth_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
       required:
+      - birth_date
       - id
       - name
+    CardReadSaveRequest:
+      type: object
+      description: 'Who Salvar writes to. Empty: the matched Patient.'
+      properties:
+        patient_id:
+          type: integer
+          description: Any existing Patient.
+        new_patient:
+          allOf:
+          - $ref: '#/components/schemas/NewPatientChoiceRequest'
+          description: Create the Patient from the card and the chat's phone.
     CardReadStatusEnum:
       enum:
       - pending
@@ -1526,11 +1570,19 @@ components:
       - not_pending
       - no_single_patient
       - unknown_plan
+      - sex_required
+      - unknown_patient
+      - invalid_patient
+      - invalid_request
       type: string
       description: |-
         * `not_pending` - not_pending
         * `no_single_patient` - no_single_patient
         * `unknown_plan` - unknown_plan
+        * `sex_required` - sex_required
+        * `unknown_patient` - unknown_patient
+        * `invalid_patient` - invalid_patient
+        * `invalid_request` - invalid_request
     ChatMessage:
       type: object
       properties:
@@ -1821,6 +1873,13 @@ components:
       description: |-
         * `messaging_unavailable` - messaging_unavailable
         * `messaging_error` - messaging_error
+    NewPatientChoiceRequest:
+      type: object
+      properties:
+        sex:
+          $ref: '#/components/schemas/SexEnum'
+      required:
+      - sex
     PaginatedPatientList:
       type: object
       required:

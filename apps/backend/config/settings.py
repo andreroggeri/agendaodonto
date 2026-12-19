@@ -172,6 +172,7 @@ SPECTACULAR_SETTINGS = {
         "MessagingErrorCodeEnum": "core.whatsapp.ERROR_CODES",
         "ChatMessageSourceEnum": "conversations.models.ChatMessage.Source",
         "TranscriptStatusEnum": "conversations.models.ChatMessage.TranscriptStatus",
+        "SexEnum": "patients.models.Patient.Sex",
         "CardReadStatusEnum": "cards.models.CardRead.Status",
         "CardReadMatchKindEnum": "cards.models.CardRead.MatchKind",
         "CardReviewErrorCodeEnum": "cards.serializers.REVIEW_ERROR_CODES",

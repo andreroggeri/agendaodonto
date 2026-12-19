@@ -1,16 +1,19 @@
-"""The Dentist's review of a pending card read: Salvar writes it to the matched Patient, Ignorar dismisses it.
+"""The Dentist's review of a pending card read: Salvar writes it to a Patient, Ignorar dismisses it.
 
-Picking another Patient, creating a new one and editing the read values come later (#208).
+Salvar goes to the matched Patient, to a Patient she picks, or to a new Patient made from the card.
+Editing the read values comes later (#208).
 """
 
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 
 from patients.models import Patient
+from patients.serializers import PatientSerializer
 
 from .models import CardRead
 
 OTHER_PLAN = "outra"
+SINGLE_MATCHES = (CardRead.MatchKind.CARD_NUMBER, CardRead.MatchKind.NAME)
 
 
 class ReviewRefused(Exception):
@@ -28,29 +31,63 @@ def _not_pending() -> ReviewRefused:
 
 
 def save_refusal(read: CardRead) -> ReviewRefused | None:
-    """Why Salvar is not allowed for this read, or None when it is."""
+    """Why Salvar is not allowed as the review card offers it, or None when it is.
+
+    For a new Patient the card always sends the sex, so a new Patient is savable here.
+    """
     if read.status != CardRead.Status.PENDING:
         return _not_pending()
-    single = read.match_kind in (CardRead.MatchKind.CARD_NUMBER, CardRead.MatchKind.NAME)
-    if not single or read.patient_id is None:
-        if read.match_kind == CardRead.MatchKind.TIE:
-            return ReviewRefused("no_single_patient", "Mais de um paciente encontrado. Escolha o paciente.")
+    if read.match_kind == CardRead.MatchKind.TIE:
+        return ReviewRefused("no_single_patient", "Escolha o paciente.")
+    if read.match_kind == CardRead.MatchKind.NEW:
+        if not read.beneficiary_name.strip():
+            return ReviewRefused("no_single_patient", "Nome não lido na carteirinha. Escolha o paciente.")
+    elif read.match_kind not in SINGLE_MATCHES or read.patient_id is None:
         return ReviewRefused("no_single_patient", "Nenhum paciente encontrado para esta carteirinha.")
+    return _plan_refusal(read)
+
+
+def _plan_refusal(read: CardRead) -> ReviewRefused | None:
     if read.plan_name == OTHER_PLAN or read.dental_plan_id is None:
         return ReviewRefused("unknown_plan", "Convênio não cadastrado.")
     return None
 
 
 @transaction.atomic
-def save_to_patient(read_id: int) -> CardRead:
-    """Set the matched Patient's Dental plan, card number and birth date from the read, and mark it saved.
+def save_to_patient(read_id: int, *, patient_id: int | None = None, new_patient_sex: str | None = None) -> CardRead:
+    """Write the read to a Patient and mark it saved.
 
-    Empty read values never overwrite the Patient's. The Patient's name and sex are never changed.
+    patient_id picks any existing Patient. new_patient_sex creates the Patient from the card and the
+    chat's phone. With neither, the matched Patient is used. An existing Patient gets the Dental plan,
+    card number and birth date; empty read values never overwrite, and the name and sex never change.
     """
     read = get_object_or_404(CardRead.objects.select_for_update(), pk=read_id)
-    if (refusal := save_refusal(read)) is not None:
+    if read.status != CardRead.Status.PENDING:
+        raise _not_pending()
+    if new_patient_sex is None and patient_id is None:
+        if read.match_kind == CardRead.MatchKind.NEW:
+            raise ReviewRefused("sex_required", "Escolha o sexo do novo paciente.")
+        if (refusal := save_refusal(read)) is not None:
+            raise refusal
+        patient_id = read.patient_id
+    if (refusal := _plan_refusal(read)) is not None:
         raise refusal
-    patient = Patient.objects.select_for_update().get(pk=read.patient_id)
+
+    if new_patient_sex is not None:
+        patient = _create_patient(read, new_patient_sex)
+    else:
+        patient = Patient.objects.select_for_update().filter(pk=patient_id).first()
+        if patient is None:
+            raise ReviewRefused("unknown_patient", "Paciente não encontrado.")
+        _apply_card(read, patient)
+
+    read.patient = patient
+    read.status = CardRead.Status.SAVED
+    read.save(update_fields=["patient", "status", "updated_at"])
+    return read
+
+
+def _apply_card(read: CardRead, patient: Patient) -> None:
     patient.dental_plan_id = read.dental_plan_id
     fields = ["dental_plan"]
     if read.card_number:
@@ -60,9 +97,24 @@ def save_to_patient(read_id: int) -> CardRead:
         patient.birth_date = read.birth_date
         fields.append("birth_date")
     patient.save(update_fields=fields)
-    read.status = CardRead.Status.SAVED
-    read.save(update_fields=["status", "updated_at"])
-    return read
+
+
+def _create_patient(read: CardRead, sex: str) -> Patient:
+    """A Patient from the card, checked by the same rules as the Patients page."""
+    data = {
+        "name": read.beneficiary_name.strip(),
+        "phone": read.message.conversation.phone,
+        "sex": sex,
+        "dental_plan": read.dental_plan_id,
+        "card_number": read.card_number,
+        "birth_date": read.birth_date,
+    }
+    serializer = PatientSerializer(data=data)
+    if not serializer.is_valid():
+        field, messages = next(iter(serializer.errors.items()))
+        label = {"name": "Nome", "phone": "Telefone", "birth_date": "Nascimento"}.get(field, field)
+        raise ReviewRefused("invalid_patient", f"Não foi possível criar o paciente. {label}: {messages[0]}")
+    return serializer.save()
 
 
 @transaction.atomic

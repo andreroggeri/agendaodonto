@@ -1,5 +1,7 @@
 import logging
 from collections.abc import Callable
+from functools import partial
+from typing import Any, cast
 
 from botocore.exceptions import BotoCoreError, ClientError
 from django.http import Http404, HttpResponse
@@ -12,7 +14,7 @@ from rest_framework.response import Response
 
 from . import photo_store, review
 from .models import CardRead
-from .serializers import CardReadSerializer, CardReviewErrorSerializer
+from .serializers import CardReadSaveSerializer, CardReadSerializer, CardReviewErrorSerializer
 
 logger = logging.getLogger(__name__)
 
@@ -35,7 +37,7 @@ def _review(do: Callable[[int], CardRead], read_id: int) -> Response:
 class CardReadViewSet(viewsets.GenericViewSet):
     """Dentist-authenticated review of Insurance card reads. Reads are listed in the Mensagens thread."""
 
-    queryset = CardRead.objects.select_related("patient", "dental_plan")
+    queryset = CardRead.objects.select_related("patient", "dental_plan").prefetch_related("candidates")
     serializer_class = CardReadSerializer
     pagination_class = None
     filter_backends = []
@@ -67,10 +69,22 @@ class CardReadViewSet(viewsets.GenericViewSet):
         response["X-Content-Type-Options"] = "nosniff"
         return response
 
-    @extend_schema(operation_id="api_card_reads_save", request=None, responses=REVIEW_RESPONSES)
+    @extend_schema(operation_id="api_card_reads_save", request=CardReadSaveSerializer, responses=REVIEW_RESPONSES)
     @action(detail=True, methods=["post"], url_path="save")
     def save_read(self, request: Request, pk: str | None = None) -> Response:
-        return _review(review.save_to_patient, self.get_object().pk)
+        read_id = self.get_object().pk
+        body = CardReadSaveSerializer(data=request.data)
+        if not body.is_valid():
+            detail = "Pedido inválido. Recarregue a página e tente de novo."
+            return Response({"code": "invalid_request", "detail": detail}, status=status.HTTP_400_BAD_REQUEST)
+        data = cast(dict[str, Any], body.validated_data)
+        new_patient = data.get("new_patient")
+        save = partial(
+            review.save_to_patient,
+            patient_id=data.get("patient_id"),
+            new_patient_sex=new_patient["sex"] if new_patient else None,
+        )
+        return _review(save, read_id)
 
     @extend_schema(operation_id="api_card_reads_ignore", request=None, responses=REVIEW_RESPONSES)
     @action(detail=True, methods=["post"], url_path="ignore")
