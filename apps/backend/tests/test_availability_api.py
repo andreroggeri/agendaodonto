@@ -1,6 +1,13 @@
+from datetime import time
+
 import pytest
+from django.core.exceptions import ValidationError
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+from rest_framework.exceptions import NotFound
 
 from availability.models import TimeOff, WorkingHours
+from availability.serializers import TimeOffSerializer
 
 pytestmark = pytest.mark.django_db
 
@@ -72,6 +79,29 @@ class TestWorkingHours:
         assert response.status_code == 400
         assert response.json() == {"ranges": {"0": {"end_time": ["O horário de fim deve ser depois do início."]}}}
 
+    def test_put_holds_an_advisory_lock_while_replacing(self, api):
+        with CaptureQueriesContext(connection) as queries:
+            response = api.put(WORKING_HOURS_URL, {"ranges": [r(0, "08:00", "12:00")]})
+
+        assert response.status_code == 200
+        sql = [q["sql"] for q in queries.captured_queries]
+        lock = next(i for i, q in enumerate(sql) if "pg_advisory_xact_lock" in q)
+        assert lock < next(i for i, q in enumerate(sql) if q.startswith("DELETE"))
+
+    def test_model_clean_rejects_overlap_on_the_same_day(self):
+        WorkingHours.objects.create(weekday=1, start_time="08:00", end_time="12:00")
+
+        with pytest.raises(ValidationError, match="Os horários de Terça se sobrepõem."):
+            WorkingHours(weekday=1, start_time="11:00", end_time="15:00").full_clean()
+        WorkingHours(weekday=1, start_time="12:00", end_time="15:00").full_clean()  # touching
+        WorkingHours(weekday=2, start_time="08:00", end_time="12:00").full_clean()  # other day
+
+    def test_model_clean_ignores_the_row_itself(self):
+        hours = WorkingHours.objects.create(weekday=1, start_time="08:00", end_time="12:00")
+        hours.end_time = time(13)
+
+        hours.full_clean()
+
     def test_invalid_weekday_is_rejected(self, api):
         response = api.put(WORKING_HOURS_URL, {"ranges": [r(7, "08:00", "12:00")]})
 
@@ -132,3 +162,22 @@ class TestTimeOff:
         TimeOff.objects.create(start_date="2027-01-01", end_date="2027-01-01", label="Ano novo")
 
         assert [t["label"] for t in api.get(TIME_OFF_URL).json()] == ["Ano novo", "Congresso"]
+
+    def test_model_clean_rejects_same_day_end_time_not_after_start(self):
+        with pytest.raises(ValidationError) as error:
+            TimeOff(start_date="2027-01-10", end_date="2027-01-10", start_time="15:00", end_time="15:00").full_clean()
+
+        assert error.value.message_dict == {"end_time": ["O horário de fim deve ser depois do início."]}
+        TimeOff(start_date="2027-01-10", end_date="2027-01-11", start_time="15:00", end_time="09:00").full_clean()
+        TimeOff(start_date="2027-01-10", end_date="2027-01-10", start_time="15:00").full_clean()
+
+    def test_update_of_a_deleted_row_is_not_found_and_not_recreated(self):
+        time_off = TimeOff.objects.create(start_date="2027-01-10", end_date="2027-01-12")
+        serializer = TimeOffSerializer(time_off, data={"label": "Férias"}, partial=True)
+        assert serializer.is_valid()
+        TimeOff.objects.filter(pk=time_off.pk).delete()
+
+        with pytest.raises(NotFound):
+            serializer.save()
+
+        assert TimeOff.objects.count() == 0

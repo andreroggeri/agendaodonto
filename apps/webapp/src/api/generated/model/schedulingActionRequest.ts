@@ -20,7 +20,10 @@ export interface SchedulingActionRequest {
   duration: number | null;
   /** @nullable */
   patient_id: number | null;
-  /** @nullable */
+  /**
+     * @maxLength 100
+     * @nullable
+     */
   new_patient: string | null;
   /** @nullable */
   appointment_id: number | null;

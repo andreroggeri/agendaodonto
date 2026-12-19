@@ -1893,6 +1893,7 @@ components:
         new_patient:
           type: string
           nullable: true
+          maxLength: 100
         appointment_id:
           type: integer
           nullable: true
@@ -2016,6 +2017,7 @@ components:
         new_patient:
           type: string
           nullable: true
+          maxLength: 100
         appointment_id:
           type: integer
           nullable: true

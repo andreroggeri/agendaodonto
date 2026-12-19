@@ -20,7 +20,7 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='suggestedreply',
             name='action_blocked_reason',
-            field=models.TextField(blank=True, default=''),
+            field=models.TextField(blank=True, db_default='', default=''),
         ),
         migrations.AddField(
             model_name='suggestedreply',
@@ -30,7 +30,7 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='suggestedreply',
             name='action_outcome',
-            field=models.CharField(blank=True, choices=[('accepted', 'Aceita'), ('edited', 'Editada'), ('removed', 'Removida'), ('blocked', 'Bloqueada')], default='', max_length=16),
+            field=models.CharField(blank=True, choices=[('accepted', 'Aceita'), ('edited', 'Editada'), ('removed', 'Removida'), ('blocked', 'Bloqueada')], db_default='', default='', max_length=16),
         ),
         migrations.AddField(
             model_name='suggestedreply',
@@ -40,6 +40,6 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='suggestedreply',
             name='action_times_unverified',
-            field=models.BooleanField(default=False, help_text='Offered times failed the slot check.'),
+            field=models.BooleanField(db_default=False, default=False, help_text='Offered times failed the slot check.'),
         ),
     ]
