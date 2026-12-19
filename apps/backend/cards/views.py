@@ -10,7 +10,7 @@ from rest_framework.decorators import action
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from . import photo_store, review
+from . import photo_store, review, tasks
 from .models import CardRead
 from .serializers import CardReadSaveSerializer, CardReadSerializer, CardReviewErrorSerializer
 
@@ -21,13 +21,13 @@ REVIEW_RESPONSES = {
 }
 
 
-def _review(do: Callable[[int], CardRead], read_id: int) -> Response:
+def _review(do: Callable[[int], CardRead], read_id: int, ok: int = status.HTTP_200_OK) -> Response:
     try:
         read = do(read_id)
     except review.ReviewRefused as refused:
         code = status.HTTP_409_CONFLICT if refused.conflict else status.HTTP_400_BAD_REQUEST
         return Response({"code": refused.code, "detail": refused.detail}, status=code)
-    return Response(CardReadSerializer(read).data)
+    return Response(CardReadSerializer(read).data, status=ok)
 
 
 class CardReadViewSet(viewsets.GenericViewSet):
@@ -79,3 +79,16 @@ class CardReadViewSet(viewsets.GenericViewSet):
     @action(detail=True, methods=["post"], url_path="ignore")
     def ignore(self, request: Request, pk: str | None = None) -> Response:
         return _review(review.ignore, self.get_object().pk)
+
+    @extend_schema(
+        operation_id="api_card_reads_retry",
+        request=None,
+        responses={
+            202: CardReadSerializer,
+            400: OpenApiResponse(CardReviewErrorSerializer, description="The read can't be retried."),
+            409: OpenApiResponse(CardReviewErrorSerializer, description="The read didn't fail."),
+        },
+    )
+    @action(detail=True, methods=["post"], url_path="retry")
+    def retry(self, request: Request, pk: str | None = None) -> Response:
+        return _review(tasks.retry_card_read, self.get_object().pk, ok=status.HTTP_202_ACCEPTED)

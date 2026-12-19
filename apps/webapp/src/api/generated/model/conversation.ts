@@ -14,6 +14,7 @@ export interface Conversation {
   readonly phone: string;
   readonly push_name: string;
   readonly muted: boolean;
+  /** Awaiting the Dentist's reply, or holding a card read to Salvar or Ignorar. */
   readonly awaiting_reply: boolean;
   /** @nullable */
   readonly last_message_at: string | null;

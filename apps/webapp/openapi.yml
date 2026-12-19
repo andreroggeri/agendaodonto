@@ -186,6 +186,41 @@ paths:
           description: ''
         '404':
           description: Photo expired.
+  /api/card-reads/{id}/retry/:
+    post:
+      operationId: api_card_reads_retry
+      description: Dentist-authenticated review of Insurance card reads. Reads are
+        listed in the Mensagens thread.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este card read.
+        required: true
+      tags:
+      - api
+      security:
+      - remoteEmail: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CardRead'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CardReviewError'
+          description: The read can't be retried.
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CardReviewError'
+          description: The read didn't fail.
   /api/card-reads/{id}/save/:
     post:
       operationId: api_card_reads_save
@@ -1325,6 +1360,16 @@ components:
           readOnly: true
           description: 'Fields that came back empty from the read: plan (no Dental
             plan and no text), card_number, beneficiary_name, birth_date, expiry.'
+        retrying:
+          type: boolean
+          readOnly: true
+          description: 'Tentar novamente is running: show the reading state, not the
+            failure.'
+        retry_available:
+          type: boolean
+          readOnly: true
+          description: 'Show Tentar novamente: the read failed, its photo is still
+            kept and card reading is on.'
       required:
       - auto_saved
       - beneficiary_name
@@ -1340,6 +1385,8 @@ components:
       - photo_available
       - plan_name
       - plan_text_read
+      - retry_available
+      - retrying
       - save_blocked_reason
       - sex_guess
       - status
@@ -1446,6 +1493,11 @@ components:
       - invalid_patient
       - invalid_values
       - invalid_request
+      - not_failed
+      - card_reading_off
+      - muted
+      - photo_expired
+      - photo_unavailable
       type: string
       description: |-
         * `not_pending` - not_pending
@@ -1456,6 +1508,11 @@ components:
         * `invalid_patient` - invalid_patient
         * `invalid_values` - invalid_values
         * `invalid_request` - invalid_request
+        * `not_failed` - not_failed
+        * `card_reading_off` - card_reading_off
+        * `muted` - muted
+        * `photo_expired` - photo_expired
+        * `photo_unavailable` - photo_unavailable
     CardValuesRequest:
       type: object
       description: The Dentist's edits. Each one sent replaces the read value; they
@@ -1571,6 +1628,8 @@ components:
         awaiting_reply:
           type: boolean
           readOnly: true
+          description: Awaiting the Dentist's reply, or holding a card read to Salvar
+            or Ignorar.
         last_message_at:
           type: string
           format: date-time
