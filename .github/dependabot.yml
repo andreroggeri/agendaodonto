@@ -103,6 +103,12 @@ updates:
       default-days: 3
     labels:
       - "dependencies"
+    # Node majors alternate LTS (even) and short-lived (odd) releases, and
+    # Node 25 broke the arm64 image build. Move to the next LTS by hand,
+    # together with .nvmrc and @types/node.
+    ignore:
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
     groups:
       docker-images:
         patterns: ["*"]
