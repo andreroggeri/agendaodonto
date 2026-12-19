@@ -14,7 +14,9 @@ const CONNECTION_TIMEOUT_MS = 5_000;
 export function createPrismaClient(options: { max?: number } = {}): PrismaClient {
   const connectionString = process.env.DATABASE_URL;
   // Only the query string, not `new URL`: pg also accepts hostless socket URLs (`postgresql://u@/db?host=/run/pg`).
-  const query = connectionString?.split('#')[0].split('?')[1] ?? '';
+  const withoutFragment = connectionString?.split('#')[0] ?? '';
+  const queryStart = withoutFragment.indexOf('?');
+  const query = queryStart === -1 ? '' : withoutFragment.slice(queryStart + 1);
   const schema = new URLSearchParams(query).get('schema') ?? undefined;
   const adapter = new PrismaPg(
     {
