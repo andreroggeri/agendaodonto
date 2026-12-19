@@ -10,6 +10,7 @@ import {
 import type { ClinicSettings, PatchedClinicSettingsRequest } from '../api/generated/model'
 import { useApiSubmit } from '../api/use-api-submit'
 import { FormError } from '../components/FormError'
+import { WorkingHoursSection } from './WorkingHoursSection'
 
 export function ClinicSettingsScreen() {
   const settings = useApiSettingsClinicRetrieve()
@@ -36,13 +37,22 @@ export function ClinicSettingsScreen() {
           </Stack>
         )}
       </Paper>
+
+      <WorkingHoursSection />
     </Box>
   )
 }
 
 function editableValues(settings: ClinicSettings) {
-  return { clinic_faq: settings.clinic_faq ?? '', style_profile: settings.style_profile ?? '' }
+  return {
+    clinic_faq: settings.clinic_faq ?? '',
+    scheduling_rules: settings.scheduling_rules ?? '',
+    style_profile: settings.style_profile ?? '',
+  }
 }
+
+type EditableField = keyof ReturnType<typeof editableValues>
+const FIELDS: EditableField[] = ['clinic_faq', 'scheduling_rules', 'style_profile']
 
 function ClinicSettingsForm({ settings }: { settings: ClinicSettings }) {
   const queryClient = useQueryClient()
@@ -57,11 +67,11 @@ function ClinicSettingsForm({ settings }: { settings: ClinicSettings }) {
 
     const current = form.getValues()
     const next = editableValues(settings)
-    const clinic_faq = form.isDirty('clinic_faq') ? current.clinic_faq : next.clinic_faq
-    const style_profile = form.isDirty('style_profile') ? current.style_profile : next.style_profile
+    const merged = { ...next }
+    for (const field of FIELDS) if (form.isDirty(field)) merged[field] = current[field]
     // Replace the baseline before applying draft values so only unsaved edits stay dirty.
     form.resetDirty(next)
-    form.setValues({ clinic_faq, style_profile })
+    form.setValues(merged)
   }, [form, settings])
 
   const { onSubmit, formError } = useApiSubmit(form, async (values) => {
@@ -69,8 +79,7 @@ function ClinicSettingsForm({ settings }: { settings: ClinicSettings }) {
 
     setSaved(false)
     const data: PatchedClinicSettingsRequest = {}
-    if (form.isDirty('clinic_faq')) data.clinic_faq = values.clinic_faq
-    if (form.isDirty('style_profile')) data.style_profile = values.style_profile
+    for (const field of FIELDS) if (form.isDirty(field)) data[field] = values[field]
 
     const response = await update.mutateAsync({ data })
     const next = editableValues(response)
@@ -92,6 +101,14 @@ function ClinicSettingsForm({ settings }: { settings: ClinicSettings }) {
           minRows={5}
           readOnly={form.submitting}
           {...form.getInputProps('clinic_faq')}
+        />
+        <Textarea
+          label="Regras de agendamento"
+          description="Como você prefere marcar consultas: duração, encaixes, dias para cada tipo de atendimento."
+          autosize
+          minRows={4}
+          readOnly={form.submitting}
+          {...form.getInputProps('scheduling_rules')}
         />
         <Textarea
           label="Estilo de resposta"
