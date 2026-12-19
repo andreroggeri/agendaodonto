@@ -49,8 +49,12 @@ class CardReadViewSet(viewsets.GenericViewSet):
         if (stored := photo_store.get(read.photo_key)) is None:
             raise Http404
         data, content_type = stored
+        # Only raster images go out inline; anything else (SVG can carry script) is treated as missing.
+        if not content_type.startswith("image/") or content_type.startswith("image/svg"):
+            raise Http404
         response = HttpResponse(data, content_type=content_type)
         response["Cache-Control"] = "private, no-store"
+        response["X-Content-Type-Options"] = "nosniff"
         return response
 
     @extend_schema(operation_id="api_card_reads_save", request=None, responses=REVIEW_RESPONSES)
