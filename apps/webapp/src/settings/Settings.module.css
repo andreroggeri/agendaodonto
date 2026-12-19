@@ -46,3 +46,39 @@
 .add {
   align-self: flex-start;
 }
+
+.timeOffList {
+  margin: var(--ao-space-md) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timeOff {
+  display: flex;
+  align-items: center;
+  gap: var(--ao-space-xs);
+  padding: var(--ao-space-sm) 0;
+}
+
+.timeOff + .timeOff {
+  border-top: var(--ao-border-hairline) solid var(--ao-border);
+}
+
+.timeOffText {
+  flex: 1;
+  min-width: 0;
+}
+
+.timeOffIcon {
+  color: var(--ao-text-muted);
+}
+
+.timeOffIcon:hover {
+  color: var(--ao-text);
+}
+
+.formRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--ao-space-md);
+}
