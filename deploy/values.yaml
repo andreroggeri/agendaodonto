@@ -79,12 +79,14 @@ backend:
         memory: 512Mi
   workerAi:
     concurrency: 1
+    # Card reads run RapidOCR in the task process: about 525 MB peak on its own,
+    # on top of Celery's main process. 512Mi got the task OOM-killed silently.
     resources:
       requests:
         cpu: 50m
-        memory: 256Mi
+        memory: 768Mi
       limits:
-        memory: 512Mi
+        memory: 1536Mi
   beat:
     resources:
       requests:
