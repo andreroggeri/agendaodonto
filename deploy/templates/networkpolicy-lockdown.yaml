@@ -1,0 +1,54 @@
+{{- if .Values.lockdown.enabled }}
+{{- $fullName := include "agendaodonto.fullname" . -}}
+{{- /*
+Django trusts the Remote-Email header from the auth proxy. Only the ingress controller
+(which runs the proxy's forward auth) and messaging may reach web, so nobody can send that
+header around the proxy. Messaging takes sends from the backend only.
+*/ -}}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $fullName }}-web-ingress
+  labels:
+    {{- include "agendaodonto.labels" (dict "root" . "component" "web") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "agendaodonto.selectorLabels" (dict "root" . "component" "web") | nindent 6 }}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.lockdown.ingressController.namespace | quote }}
+          podSelector:
+            matchLabels:
+              {{- toYaml .Values.lockdown.ingressController.podLabels | nindent 14 }}
+        - podSelector:
+            matchLabels:
+              {{- include "agendaodonto.selectorLabels" (dict "root" . "component" "messaging") | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: 8000
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $fullName }}-messaging-ingress
+  labels:
+    {{- include "agendaodonto.labels" (dict "root" . "component" "messaging") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "agendaodonto.selectorLabels" (dict "root" . "component" "messaging") | nindent 6 }}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            {{- include "agendaodonto.backendPodSelector" . | nindent 12 }}
+      ports:
+        - protocol: TCP
+          port: 3000
+{{- end }}

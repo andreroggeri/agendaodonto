@@ -2,7 +2,7 @@
 
 Helm chart for Agenda Odonto. Built for a homelab setup, but nothing in it depends on that.
 
-It runs web (gunicorn), Celery worker (`celery` queue), Celery AI worker (`ai` queue), Celery beat (one pod), messaging, the webapp (nginx), Redis, two CNPG Postgres clusters, a Job for Django migrations, and egress `NetworkPolicy` rules.
+It runs web (gunicorn), Celery worker (`celery` queue), Celery AI worker (`ai` queue), Celery beat (one pod), messaging, the webapp (nginx), Redis, two CNPG Postgres clusters, a Job for Django migrations, an optional nightly backup CronJob, and `NetworkPolicy` rules.
 
 ## Prerequisites
 
@@ -67,6 +67,50 @@ postgres:
 ```
 
 `app-db` creates the `vector` extension at bootstrap, as superuser, because the app role cannot. A cluster created before that needs it once: `kubectl cnpg psql app-db -- -d agendaodonto -c 'CREATE EXTENSION IF NOT EXISTS vector;'`. Otherwise the migration job fails.
+
+## Lockdown
+
+Django trusts the `Remote-Email` header from the auth proxy, so anyone who reaches it directly has full access. With `lockdown.enabled` (default `true`):
+
+- `web` accepts traffic only from the ingress controller (`lockdown.ingressController`: namespace plus pod labels, Traefik in `kube-system` by default) and from messaging.
+- `messaging` accepts traffic only from `web`, `worker` and `worker-ai`.
+
+Kubelet probes still work: they come from the node, which the k3s NetworkPolicy controller allows. Check it from another pod: `kubectl -n agendaodonto run np-test --rm -it --image=busybox -- wget -T 3 -qO- http://agendaodonto-web:8000/health/` must time out. Same for `http://agendaodonto-messaging:3000/health`.
+
+## Placement
+
+`nodeSelector` and `affinity` apply to every pod. The CNPG DB pods take `nodeSelector` and `affinity.nodeAffinity` only.
+
+## Health checks
+
+No auth, for monitors such as Uptime Kuma:
+
+- `/health/`: Django and its DB. 200 or 503.
+- `/health/whatsapp/`: 200 only while WhatsApp is paired; 503 with the state (`qr`, `connecting`) or `messaging unavailable` / `messaging error`.
+
+The lockdown blocks monitors inside the cluster, so check these through the ingress. If the ingress has forward auth, add a route for `/health/` that skips it and strips the identity headers (`Remote-Email`, ...). Never open `web` to the monitor's namespace: that brings back the header bypass.
+
+## Backups
+
+`backup.enabled: true` adds a nightly CronJob (`backup.schedule`, 02:30 São Paulo by default). It streams `pg_dump --format=custom` of both DBs into a restic repository (encrypted), then runs `restic forget` with `backup.forgetArgs` (30 daily, 12 monthly, yearly forever) and `--prune`. A dump that fails leaves no snapshot.
+
+It needs a secret `backup.secret` (`agendaodonto-backup`) with keys `restic-repository` (e.g. `s3:https://s3.us-east-005.backblazeb2.com/<bucket>/agendaodonto`), `restic-password`, `aws-access-key-id`, `aws-secret-access-key`, and optional `kuma-push-token`. With a token, each run pushes to an Uptime Kuma push monitor: `up`, or `down` with the failed steps. Give the monitor a heartbeat of about 25 hours.
+
+Use a repository of its own: `--prune` locks the whole repository.
+
+Run one now:
+
+```sh
+kubectl create job backup-manual-$(date +%s) --from=cronjob/agendaodonto-backup
+```
+
+Restore a DB (here into a scratch DB; use `--clean` to overwrite):
+
+```sh
+restic snapshots --host agendaodonto --tag app-db
+restic dump <snapshot> /app-db.dump > app-db.dump
+pg_restore --no-owner --no-acl -d <database-url> app-db.dump
+```
 
 ## AI
 

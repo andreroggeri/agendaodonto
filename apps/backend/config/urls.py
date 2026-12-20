@@ -27,6 +27,7 @@ internal_patterns = [
 
 urlpatterns = [
     path("health/", views.health, name="health"),
+    path("health/whatsapp/", whatsapp.health, name="health-whatsapp"),
     path("admin/", admin.site.urls),
     path("api/", include(api_patterns)),
     path("internal/", include(internal_patterns)),

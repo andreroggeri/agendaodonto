@@ -141,3 +141,33 @@ Card photo store (S3 on Garage) env for web, worker and beat only. Empty endpoin
 {{- define "agendaodonto.backendImage" -}}
 {{ .Values.image.backend }}:{{ .Values.image.tag }}
 {{- end }}
+
+{{/*
+Where pods may run: nodeSelector and affinity, the same for every pod in the chart.
+*/}}
+{{- define "agendaodonto.placement" -}}
+{{- with .Values.nodeSelector }}
+nodeSelector:
+  {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- with .Values.affinity }}
+affinity:
+  {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- end }}
+
+{{/*
+The pods that run Django and call messaging and the AI service: web, worker, worker-ai.
+*/}}
+{{- define "agendaodonto.backendPodSelector" -}}
+matchLabels:
+  app.kubernetes.io/name: {{ include "agendaodonto.name" . }}
+  app.kubernetes.io/instance: {{ .Release.Name }}
+matchExpressions:
+  - key: app.kubernetes.io/component
+    operator: In
+    values:
+      - web
+      - worker
+      - worker-ai
+{{- end }}

@@ -62,12 +62,12 @@ One line per item: name, what it does, link. Move items between sections as thei
 - **AI suggested replies**: draft WhatsApp replies in the Dentist's style, with automatic and on-demand generation, deterministic style checks, and send, edit, and dismiss outcomes tracked by the inbox API. ([#206](https://github.com/andreroggeri/agendaodonto/issues/206), [#411](https://github.com/andreroggeri/agendaodonto/issues/411))
 - **Patient birth date**: optional birth date on each Patient, not in the future; API and Patients screen. ([#474](https://github.com/andreroggeri/agendaodonto/issues/474))
 - **Suggested replies in `Mensagens`**: review, edit, send, regenerate or dismiss drafts and edit the Clinic FAQ and reply style in Settings. ([#412](https://github.com/andreroggeri/agendaodonto/issues/412))
+- **Lockdown, backups, monitoring**: NetworkPolicy so only Traefik and messaging reach Django, pods pinned to home nodes, nightly restic `pg_dump` of both DBs, `/health/whatsapp/` and backup pushes for Uptime Kuma. ([#230](https://github.com/andreroggeri/agendaodonto/issues/230))
 
 ## Planned
 
 Rest of Phase 1.
 
-- **Lockdown, backups, monitoring**: NetworkPolicy, restic to B2, Uptime Kuma. ([#230](https://github.com/andreroggeri/agendaodonto/issues/230))
 - **Cutover**: final import, re-pair WhatsApp, Dentist sign-off, remove from Dokku. ([#231](https://github.com/andreroggeri/agendaodonto/issues/231))
 
 ## Backlog

@@ -7,6 +7,7 @@ When messaging fails, every endpoint answers with a `MessagingErrorSerializer` b
 
 import logging
 
+from django.http import HttpRequest, JsonResponse
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import serializers, status
 from rest_framework.request import Request
@@ -83,3 +84,16 @@ class WhatsAppLogoutView(WhatsAppView):
         """Unpair WhatsApp. Messaging then starts a new pairing."""
         messaging.session_logout()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+def health(request: HttpRequest) -> JsonResponse:
+    """No auth. Uptime Kuma polls it: 200 only while WhatsApp is paired."""
+    try:
+        state = messaging.session_status()["state"]
+    except messaging.MessagingUnavailable as exc:
+        logger.warning("messaging unavailable: %s", exc)
+        return JsonResponse({"status": "messaging unavailable"}, status=503)
+    except messaging.MessagingError as exc:
+        logger.error("messaging error: %s", exc)
+        return JsonResponse({"status": "messaging error"}, status=503)
+    return JsonResponse({"status": state}, status=200 if state == "connected" else 503)

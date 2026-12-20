@@ -8,6 +8,7 @@ MESSAGING = "http://messaging.test"
 STATUS_URL = "/api/whatsapp/status/"
 QR_URL = "/api/whatsapp/qr/"
 LOGOUT_URL = "/api/whatsapp/logout/"
+HEALTH_URL = "/health/whatsapp/"
 
 
 @pytest.fixture
@@ -97,3 +98,41 @@ class TestMessagingDown:
 
         assert response.status_code == 502
         assert response.json()["code"] == "messaging_error"
+
+
+class TestHealth:
+    """No auth: Uptime Kuma polls it to alert when the WhatsApp session drops."""
+
+    def test_connected(self, client, mocked):
+        mocked.get(f"{MESSAGING}/session/status", json={"state": "connected", "phone": "+5511999999999"})
+
+        response = client.get(HEALTH_URL)
+
+        assert response.status_code == 200
+        assert response.json() == {"status": "connected"}
+
+    @pytest.mark.parametrize("state", ["qr", "connecting"])
+    def test_not_paired(self, client, mocked, state):
+        mocked.get(f"{MESSAGING}/session/status", json={"state": state, "phone": None})
+
+        response = client.get(HEALTH_URL)
+
+        assert response.status_code == 503
+        assert response.json() == {"status": state}
+
+    @pytest.mark.parametrize("failure", [{"status": 503}, {"body": requests.ConnectionError("refused")}])
+    def test_messaging_down(self, client, mocked, failure):
+        mocked.get(f"{MESSAGING}/session/status", **failure)
+
+        response = client.get(HEALTH_URL)
+
+        assert response.status_code == 503
+        assert response.json() == {"status": "messaging unavailable"}
+
+    def test_messaging_error(self, client, mocked):
+        mocked.get(f"{MESSAGING}/session/status", status=401, json={"error": "unauthorized"})
+
+        response = client.get(HEALTH_URL)
+
+        assert response.status_code == 503
+        assert response.json() == {"status": "messaging error"}

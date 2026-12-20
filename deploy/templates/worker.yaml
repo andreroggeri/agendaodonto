@@ -31,7 +31,4 @@ spec:
             {{- include "agendaodonto.cardPhotosEnv" . | nindent 12 }}
           resources:
             {{- toYaml .Values.backend.worker.resources | nindent 12 }}
-      {{- with .Values.nodeSelector }}
-      nodeSelector:
-        {{- toYaml . | nindent 8 }}
-      {{- end }}
+      {{- include "agendaodonto.placement" . | nindent 6 }}

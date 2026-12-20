@@ -1,0 +1,200 @@
+{{- if .Values.backup.enabled }}
+{{- $fullName := include "agendaodonto.fullname" . -}}
+{{- $labels := dict "root" . "component" "backup" -}}
+{{- $b := .Values.backup -}}
+{{- /*
+Nightly logical backup of both DBs: pg_dump streams into restic (encrypted, deduplicated),
+then old snapshots are forgotten and pruned. Longhorn's volume backups are the other copy.
+*/ -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $fullName }}-backup
+  labels:
+    {{- include "agendaodonto.labels" $labels | nindent 4 }}
+data:
+  backup.sh: |
+    #!/bin/sh
+    set -u
+    failed=""
+
+    # Streams pg_dump into restic; restic fails the snapshot if pg_dump fails.
+    dump() {
+      echo "Backup $1"
+      restic backup --host "$BACKUP_HOST" --tag "$1" --stdin-filename "$1.dump" \
+        --stdin-from-command -- pg_dump --format=custom --dbname="$2" \
+        || failed="$failed $1"
+    }
+
+    # Exit code 10: no repository yet. Any other failure stops here.
+    restic cat config >/dev/null 2>&1
+    case $? in
+      0) ;;
+      10) restic init || failed="init" ;;
+      *) failed="repository" ;;
+    esac
+
+    if [ -z "$failed" ]; then
+      dump app-db "$APP_DB_URI"
+      dump messaging-db "$MESSAGING_DB_URI"
+      echo "Forget and prune"
+      # shellcheck disable=SC2086
+      restic forget --host "$BACKUP_HOST" $FORGET_ARGS --prune || failed="$failed prune"
+    fi
+
+    if [ -n "${KUMA_PUSH_TOKEN:-}" ]; then
+      if [ -z "$failed" ]; then status=up; msg=ok; else status=down; msg="failed:$(echo "${failed# }" | tr ' ' '+')"; fi
+      wget -q -T 10 -O /dev/null "$KUMA_URL/api/push/$KUMA_PUSH_TOKEN?status=$status&msg=$msg" \
+        || echo "Uptime Kuma push failed"
+    fi
+
+    [ -z "$failed" ] || { echo "Failed:$failed"; exit 1; }
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ $fullName }}-backup
+  labels:
+    {{- include "agendaodonto.labels" $labels | nindent 4 }}
+spec:
+  schedule: {{ $b.schedule | quote }}
+  timeZone: {{ $b.timeZone | quote }}
+  # restic locks the repository; overlapping runs would only fail.
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        metadata:
+          labels:
+            {{- include "agendaodonto.selectorLabels" $labels | nindent 12 }}
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            # The postgres user in the alpine image.
+            runAsUser: 70
+            runAsGroup: 70
+            runAsNonRoot: true
+          initContainers:
+            # The restic image has no pg_dump and the postgres image has no restic.
+            - name: restic
+              image: {{ $b.resticImage | quote }}
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              command: ["cp", "/usr/bin/restic", "/tools/restic"]
+              volumeMounts:
+                - name: tools
+                  mountPath: /tools
+          containers:
+            - name: backup
+              image: {{ $b.postgresImage | quote }}
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              command: ["/bin/sh", "/scripts/backup.sh"]
+              env:
+                - name: PATH
+                  value: /tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+                - name: HOME
+                  value: /tmp
+                - name: RESTIC_CACHE_DIR
+                  value: /tmp/restic-cache
+                - name: BACKUP_HOST
+                  value: {{ $b.host | quote }}
+                - name: FORGET_ARGS
+                  value: {{ $b.forgetArgs | quote }}
+                - name: KUMA_URL
+                {{- with $b.uptimeKuma }}
+                  value: {{ printf "http://%s.%s.svc:%v" .service .namespace .port | quote }}
+                {{- end }}
+                {{- range $env, $key := dict "RESTIC_REPOSITORY" "restic-repository" "RESTIC_PASSWORD" "restic-password" "AWS_ACCESS_KEY_ID" "aws-access-key-id" "AWS_SECRET_ACCESS_KEY" "aws-secret-access-key" }}
+                - name: {{ $env }}
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ $b.secret }}
+                      key: {{ $key }}
+                {{- end }}
+                - name: KUMA_PUSH_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ $b.secret }}
+                      key: kuma-push-token
+                      optional: true
+                - name: APP_DB_URI
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ .Values.database.app.secret }}
+                      key: uri
+                - name: MESSAGING_DB_URI
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ .Values.database.messaging.secret }}
+                      key: uri
+              resources:
+                {{- toYaml $b.resources | nindent 16 }}
+              volumeMounts:
+                - name: scripts
+                  mountPath: /scripts
+                - name: tools
+                  mountPath: /tools
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: scripts
+              configMap:
+                name: {{ $fullName }}-backup
+            - name: tools
+              emptyDir: {}
+            - name: tmp
+              emptyDir: {}
+          {{- include "agendaodonto.placement" . | nindent 10 }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $fullName }}-backup-egress
+  labels:
+    {{- include "agendaodonto.labels" $labels | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "agendaodonto.selectorLabels" $labels | nindent 6 }}
+  policyTypes:
+    - Egress
+  egress:
+    - ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - podSelector:
+            matchExpressions:
+              - key: cnpg.io/cluster
+                operator: In
+                values:
+                  - app-db
+                  - messaging-db
+      ports:
+        - protocol: TCP
+          port: 5432
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $b.uptimeKuma.namespace | quote }}
+      ports:
+        - protocol: TCP
+          port: {{ $b.uptimeKuma.port }}
+    # The restic repository (B2 or any S3 over HTTPS); private ranges stay closed.
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+      ports:
+        - protocol: TCP
+          port: 443
+{{- end }}

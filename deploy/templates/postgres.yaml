@@ -45,9 +45,16 @@ spec:
     {{- with $pg.storageClass }}
     storageClass: {{ . }}
     {{- end }}
-  {{- with $.Values.nodeSelector }}
+  {{- if or $.Values.nodeSelector $.Values.affinity.nodeAffinity }}
+  # CNPG takes nodeSelector and nodeAffinity under its own affinity block.
   affinity:
+    {{- with $.Values.nodeSelector }}
     nodeSelector:
       {{- toYaml . | nindent 6 }}
+    {{- end }}
+    {{- with $.Values.affinity.nodeAffinity }}
+    nodeAffinity:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
   {{- end }}
 {{- end }}

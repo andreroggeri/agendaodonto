@@ -14,16 +14,7 @@ metadata:
     {{- include "agendaodonto.labels" (dict "root" . "component" "backend") | nindent 4 }}
 spec:
   podSelector:
-    matchLabels:
-      app.kubernetes.io/name: {{ $appName }}
-      app.kubernetes.io/instance: {{ .Release.Name }}
-    matchExpressions:
-      - key: app.kubernetes.io/component
-        operator: In
-        values:
-          - web
-          - worker
-          - worker-ai
+    {{- include "agendaodonto.backendPodSelector" . | nindent 4 }}
   policyTypes:
     - Egress
   egress:

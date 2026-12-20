@@ -165,3 +165,50 @@ cardPhotos:
 
 # Applied to every pod.
 nodeSelector: {}
+
+# Applied to every pod. The CNPG DB pods take only its nodeAffinity. E.g. keep pods off a node:
+#   affinity:
+#     nodeAffinity:
+#       requiredDuringSchedulingIgnoredDuringExecution:
+#         nodeSelectorTerms:
+#           - matchExpressions:
+#               - {key: kubernetes.io/hostname, operator: NotIn, values: [cloud-node]}
+affinity: {}
+
+# Django trusts the auth proxy's Remote-Email header, so anyone who reaches it directly has
+# full access. With this on, only the ingress controller and messaging reach web, and only
+# web, worker and worker-ai reach messaging.
+lockdown:
+  enabled: true
+  # The ingress controller pods that forward to web (Traefik on k3s).
+  ingressController:
+    namespace: kube-system
+    podLabels:
+      app.kubernetes.io/name: traefik
+
+# Nightly pg_dump of both DBs into a restic repository (encrypted), then forget + prune.
+backup:
+  enabled: false
+  schedule: "30 2 * * *"
+  timeZone: America/Sao_Paulo
+  # Secret with keys restic-repository, restic-password, aws-access-key-id,
+  # aws-secret-access-key, and optional kuma-push-token.
+  secret: agendaodonto-backup
+  # restic --host. Keep it stable: retention groups snapshots by host.
+  host: agendaodonto
+  forgetArgs: --keep-daily 30 --keep-monthly 12 --keep-yearly unlimited
+  # pg_dump must be the same Postgres major as the DBs, or newer.
+  postgresImage: postgres:18-alpine
+  resticImage: restic/restic:0.19.1
+  # Push monitor: "up" when every step passed, "down" with the failed steps otherwise.
+  # The URL and the egress NetworkPolicy are both built from these.
+  uptimeKuma:
+    service: uptime-kuma
+    namespace: uptime-kuma
+    port: 3001
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
