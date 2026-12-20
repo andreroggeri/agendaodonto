@@ -77,6 +77,15 @@ export function PhoneAgenda({ now, onCreate, onEdit }: Props) {
         onWeek={moveWeek}
       />
 
+      {/* Horários shows its own; without them an open Sunday would hide with no word why. */}
+      {view === 'list' && workingHours.isError && (
+        <LoadError
+          what="o horário de atendimento"
+          retrying={workingHours.isFetching}
+          onRetry={() => void workingHours.refetch()}
+        />
+      )}
+
       <div className={classes.viewBar}>
         <SegmentedControl
           size="xs"

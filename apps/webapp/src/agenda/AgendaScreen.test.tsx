@@ -626,6 +626,26 @@ describe('Agenda, phone', () => {
     expect((await dayButtons())[0]).toHaveAccessibleName('domingo, 29 de novembro, 0 consultas')
   })
 
+  it('says when the working hours cannot load, and shows Sunday after a retry', async () => {
+    mockScreen('phone')
+    serveAgenda([])
+    let calls = 0
+    server.use(
+      http.get('/api/settings/working-hours/', () =>
+        ++calls === 1
+          ? HttpResponse.json({ detail: 'Erro.' }, { status: 403 })
+          : HttpResponse.json<WorkingWeek>({ ranges: [{ weekday: 6, start_time: '08:00:00', end_time: '12:00:00' }] }),
+      ),
+    )
+    renderApp()
+
+    expect(await screen.findByText('Não foi possível carregar o horário de atendimento.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+
+    await waitFor(async () => expect(await dayButtons()).toHaveLength(7))
+    expect(screen.queryByText('Não foi possível carregar o horário de atendimento.')).not.toBeInTheDocument()
+  })
+
   it('lists the chosen day', async () => {
     mockScreen('phone')
     serveAgenda([appointment(1, 1, at(11)), appointment(2, 2, at(9, 0, 3)), appointment(3, 3, at(8, 0, 3))])
