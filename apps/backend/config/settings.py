@@ -194,7 +194,7 @@ CELERY_TASK_ROUTES = {
     "cards.tasks.read_insurance_card": {"queue": "ai"},
 }
 CELERY_BEAT_SCHEDULE = {
-    "send-due-reminders": {"task": "reminders.tasks.send_due_reminders", "schedule": 5 * 60},
+    "send-due-reminders": {"task": "reminders.tasks.send_due_reminders", "schedule": 1},
     # Default queue, not `ai`.
     "delete-expired-card-photos": {
         "task": "cards.tasks.delete_expired_card_photos",

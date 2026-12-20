@@ -1,6 +1,6 @@
 """Sending Reminders. Rules: docs/specs/phase-1.md, "Reminder behaviour".
 
-`send_due_reminders` (Celery beat, every 5 minutes) queues one `send_reminder` task per due,
+`send_due_reminders` (Celery beat, every second) queues one `send_reminder` task per due,
 planned Reminder. A Reminder is never sent twice:
 - The sweep marks what it queues (`queued_at`), so overlapping sweeps don't queue it again while
   its task, retries included, is still going. One left queued longer than QUEUED_STALE (a lost
