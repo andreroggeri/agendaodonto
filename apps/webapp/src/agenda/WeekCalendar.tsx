@@ -17,7 +17,7 @@ import {
 } from '../api/generated/endpoints'
 import type { Appointment, TimeOff } from '../api/generated/model'
 import { addDays, calendarBounds, minutesBetween, movedTimes, toCalendarEvent } from './appointments'
-import { businessHours, timeOffBlocks } from './availability'
+import { businessHours, opensOnSunday, timeOffBlocks } from './availability'
 import classes from './Agenda.module.css'
 import { useRefreshAppointments } from './queries'
 
@@ -84,10 +84,10 @@ export function WeekCalendar({ day, onCreate, onEdit }: Props) {
   )
   const openHours = useMemo(() => businessHours(workingHours.data?.ranges), [workingHours.data])
   const bounds = useMemo(() => {
-    const { hiddenDays, ...hours } = calendarBounds(appointments.data ?? [])
+    const { hiddenDays, ...hours } = calendarBounds(appointments.data ?? [], opensOnSunday(workingHours.data?.ranges))
     // A day view must not hide its own day (a Sunday).
     return day ? hours : { ...hours, hiddenDays }
-  }, [appointments.data, day])
+  }, [appointments.data, day, workingHours.data])
 
   // The whole week (or day), Sunday included even while hidden, so a Sunday Appointment is
   // loaded and makes Sunday show.

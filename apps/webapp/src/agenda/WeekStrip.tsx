@@ -10,6 +10,7 @@ type Props = {
   today: Date
   // The week's Appointments, or undefined while they load.
   appointments: readonly Appointment[] | undefined
+  opensOnSunday: boolean
   onSelect: (day: Date) => void
   onWeek: (weeks: -1 | 1) => void
 }
@@ -18,11 +19,15 @@ type Props = {
 const SWIPE_MIN = 48
 
 // The phone's week: one button per day with how many Patients are coming. Sunday shows only when
-// it has Appointments or is the selected day, like the laptop calendar.
-export function WeekStrip({ days, selected, today, appointments, onSelect, onWeek }: Props) {
+// the Clinic opens on Sunday, it has Appointments or it is the selected day, like the laptop calendar.
+export function WeekStrip({ days, selected, today, appointments, opensOnSunday, onSelect, onWeek }: Props) {
   const touch = useRef<{ x: number; y: number } | null>(null)
   const shown = days.filter(
-    (day) => day.getDay() !== 0 || sameDay(day, selected) || appointments?.some((a) => sameDay(startOf(a), day)),
+    (day) =>
+      day.getDay() !== 0 ||
+      opensOnSunday ||
+      sameDay(day, selected) ||
+      appointments?.some((a) => sameDay(startOf(a), day)),
   )
 
   const onTouchStart = (event: TouchEvent) => {
