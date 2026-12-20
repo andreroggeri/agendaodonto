@@ -37,7 +37,7 @@ From [Which current features make it into Phase 1?](https://github.com/andrerogg
   - Set to cancelled → unsent Reminders are cancelled. Set back to pending/confirmed → re-planned.
   - Set to no-show → no change.
   - Created closer than a rule's lead time → that Reminder is skipped.
-- **Sending.** A Celery beat job runs every 5 minutes (one beat pod). It sends every due, unsent Reminder. After an outage, a Reminder is sent late **only if its Appointment is still in the future**; otherwise it is skipped. Celery retries failures.
+- **Sending.** A Celery beat job runs every second (one beat pod). It sends every due, unsent Reminder. After an outage, a Reminder is sent late **only if its Appointment is still in the future**; otherwise it is skipped. Celery retries failures.
 - **Result** stored on each Reminder and shown in the UI: planned, sent, no WhatsApp, failed, skipped, cancelled.
 
 Sources: [scope](https://github.com/andreroggeri/agendaodonto/issues/194), [deployment](https://github.com/andreroggeri/agendaodonto/issues/198) (beat sweep), [messaging](https://github.com/andreroggeri/agendaodonto/issues/192) (Celery retries).

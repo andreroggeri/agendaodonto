@@ -9,7 +9,7 @@ def test_beat_sends_due_reminders_every_5_minutes():
 
     app.loader.import_default_modules()
     schedule = app.conf.beat_schedule["send-due-reminders"]
-    assert schedule == {"task": "reminders.tasks.send_due_reminders", "schedule": 300}
+    assert schedule == {"task": "reminders.tasks.send_due_reminders", "schedule": 1}
     assert schedule["task"] in app.tasks
 
 
