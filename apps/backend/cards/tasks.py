@@ -11,6 +11,7 @@ from functools import partial
 from botocore.exceptions import BotoCoreError, ClientError
 from celery import Task, shared_task
 from celery.exceptions import OperationalError
+from django.core.cache import cache
 from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
@@ -32,6 +33,11 @@ from .review import SINGLE_MATCHES, ReviewRefused, matches_patient
 
 logger = logging.getLogger("cards")
 _UNAVAILABLE = (MessagingUnavailable, BotoCoreError, ClientError)  # retried like a busy AI
+
+# A read killed mid-run (OOM, worker restart) goes back on the queue. After this many unfinished runs
+# it is saved as failed instead, so one photo that always kills the worker can't block the ai queue.
+MAX_UNFINISHED_RUNS = 3
+_UNFINISHED_RUNS_TTL_SECONDS = 24 * 60 * 60
 
 
 def is_enabled() -> bool:
@@ -97,7 +103,11 @@ class _Photo:
     mimetype: str = ""
 
 
-@shared_task(bind=True)
+def unfinished_runs_key(message_id: int) -> str:
+    return f"cards:read-unfinished-runs:{message_id}"
+
+
+@shared_task(bind=True, acks_late=True, reject_on_worker_lost=True)
 def read_insurance_card(
     self: Task[[int, str], str | None], message_id: int, priority: str = AIPriority.LOW
 ) -> str | None:
@@ -105,6 +115,7 @@ def read_insurance_card(
 
     A CardRead is saved only when the read ends as a card (``pending``) or fails (``failed``).
     Safe to re-run: it skips messages whose CardRead is not ``failed``, and reuses the stored photo.
+    Acknowledged only once it ends, so a run killed midway is handed out again (up to MAX_UNFINISHED_RUNS).
     """
     message = (
         ChatMessage.objects.select_related("conversation")
@@ -118,6 +129,13 @@ def read_insurance_card(
     existing = CardRead.objects.filter(message=message).first()
     if existing is not None and existing.status != CardRead.Status.FAILED:
         return "skipped"
+
+    runs_key = unfinished_runs_key(message.id)
+    cache.add(runs_key, 0, _UNFINISHED_RUNS_TTL_SECONDS)
+    if cache.incr(runs_key) > MAX_UNFINISHED_RUNS:
+        cache.delete(runs_key)
+        logger.warning("cards.read_given_up message_id=%d unfinished_runs=%d", message.id, MAX_UNFINISHED_RUNS)
+        return _finish_failed(message, _stored_photo_key(message.id), "WorkerLost")
 
     photo = _Photo()
     work = partial(_read, message, photo, AIPriority(priority), had_row=existing is not None)
@@ -134,6 +152,7 @@ def read_insurance_card(
             on_card_read_finished(message.conversation_id, message.id)
         return result
     finally:
+        cache.delete(runs_key)  # skipped only when the worker dies, which is what the count is for
         if priority == AIPriority.HIGH:  # a retry run, whatever its outcome (HIGH never retries)
             _stop_retrying(message_id)
 
@@ -170,6 +189,15 @@ def _load_photo(message: ChatMessage, photo: _Photo) -> None:
         photo.data, photo.mimetype = fetch_image(remote_jid, message.external_id, from_me=False)
         photo_store.put(key, photo.data, photo.mimetype)
     photo.key = key
+
+
+def _stored_photo_key(message_id: int) -> str:
+    """The photo's key if a killed run already stored it, so Tentar novamente needs no new photo."""
+    key = photo_key(message_id)
+    try:
+        return key if photo_store.get(key) is not None else ""
+    except (BotoCoreError, ClientError):
+        return ""
 
 
 def _not_a_card(message: ChatMessage, photo: _Photo) -> str:

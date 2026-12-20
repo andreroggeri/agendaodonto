@@ -1,9 +1,16 @@
 import pytest
+from django.core.cache import cache
 
 DENTIST_EMAIL = "dentist@example.com"
 OTHER_EMAIL = "andre@example.com"
 SERVICE_TOKEN = "test-service-token"
 WEBAPP_ORIGIN = "http://localhost:5173"
+
+
+@pytest.fixture(autouse=True)
+def _empty_cache():
+    yield
+    cache.clear()
 
 
 @pytest.fixture(autouse=True)

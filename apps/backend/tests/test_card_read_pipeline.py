@@ -15,6 +15,7 @@ import httpx2
 import openai
 import pytest
 import responses
+from django.core.cache import cache
 from django.utils import timezone
 from moto import mock_aws
 
@@ -236,6 +237,36 @@ def test_busy_ai_retries_then_fails_keeping_the_photo_and_a_retry_reuses_it(ai, 
     read.refresh_from_db()
     assert (read.status, read.match_kind, read.error, read.attempts) == ("pending", "new", "", 2)
     assert len(messaging.calls) == 1
+
+
+def test_a_read_cut_off_mid_run_goes_back_on_the_queue():
+    # A killed worker (OOM, release restart) leaves the task unacknowledged, so the broker hands it out again.
+    task = card_tasks.read_insurance_card
+    assert (task.acks_late, task.reject_on_worker_lost) == (True, True)
+
+
+def test_a_read_cut_off_too_often_fails_with_its_photo_instead_of_blocking_the_queue(ai, messaging, eager_celery, s3):
+    calls, _ = ai
+    message = _image()
+    key = f"card-photos/{message.id}"
+    s3.put_object(Bucket=BUCKET, Key=key, Body=CARD_PNG, ContentType="image/png")
+    cache.set(card_tasks.unfinished_runs_key(message.id), card_tasks.MAX_UNFINISHED_RUNS)  # each one killed
+
+    assert _run(message) == CardRead.Status.FAILED
+
+    read = CardRead.objects.get(message=message)
+    assert (read.status, read.photo_key, read.error, read.attempts) == ("failed", key, "WorkerLost", 1)
+    assert calls == []
+    assert cache.get(card_tasks.unfinished_runs_key(message.id)) is None  # Tentar novamente starts fresh
+
+
+def test_a_finished_read_forgets_its_runs(ai, messaging, eager_celery):
+    message = _image()
+    cache.set(card_tasks.unfinished_runs_key(message.id), card_tasks.MAX_UNFINISHED_RUNS - 1)
+
+    assert _run(message) == CardRead.Status.PENDING
+
+    assert cache.get(card_tasks.unfinished_runs_key(message.id)) is None
 
 
 @pytest.mark.parametrize(("ai_status", "ends"), [(200, "pending"), (503, "failed")])

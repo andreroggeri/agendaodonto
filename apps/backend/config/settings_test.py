@@ -8,3 +8,5 @@ os.environ.setdefault("WEBAPP_ORIGIN", "http://localhost:5173")
 os.environ.setdefault("POSTGRES_PASSWORD", "agendaodonto")
 
 from .settings import *
+
+CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
