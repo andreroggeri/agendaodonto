@@ -123,8 +123,16 @@ ingress:
 
 # Optional internal AI service (OpenAI-compatible). Blank baseUrl keeps AI disabled.
 ai:
+  # Server for models.default and for every slot without its own entry in slotBaseUrls.
   # The in-cluster llama.cpp (inference release). pharos's old host port 8080 is closed.
   baseUrl: "http://llamacpp.inference.svc:8080/v1"
+  # Optional per-slot servers. Blank uses baseUrl. gemma and the embeddings model are on llama.cpp.
+  slotBaseUrls:
+    replies: "http://llamacpp.inference.svc:8080/v1"
+    extraction: ""
+    vision: ""
+    assistant: ""
+    embeddings: "http://llamacpp.inference.svc:8080/v1"
   whisperUrl: ""
   # Max reasoning tokens per chat call (llama.cpp thinking_budget_tokens). Blank sends no cap.
   thinkingBudgetTokens: 256

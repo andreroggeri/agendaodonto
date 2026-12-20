@@ -1,6 +1,7 @@
 """Model-agnostic client for the internal OpenAI-compatible AI service.
 
-Points strictly at ``AI_BASE_URL`` + ``AI_API_KEY`` with no cloud fallback. When ``AI_BASE_URL``
+Points strictly at ``AI_BASE_URL`` + ``AI_API_KEY`` with no cloud fallback; a slot may name its own
+server with ``AI_BASE_URL_<SLOT>`` (e.g. replies on one server, vision on another). When ``AI_BASE_URL``
 is blank, Django starts normally and AI calls raise ``AIDisabledError``. Logs and exceptions carry
 metadata only (never prompts, Patient messages, photos, or completions).
 """
@@ -80,6 +81,12 @@ def _require_base_url() -> str:
     return base_url
 
 
+def _base_url_for(slot: ModelSlot) -> str:
+    """The slot's own server when ``AI_BASE_URL_<SLOT>`` is set, else ``AI_BASE_URL``."""
+    default = _require_base_url()
+    return str(getattr(settings, f"AI_BASE_URL_{slot.name}", "")).strip().rstrip("/") or default
+
+
 def resolve_model(slot: ModelSlot) -> str:
     """Resolve model name for ``slot``, falling back to ``AI_MODEL`` for chat slots."""
     _require_base_url()
@@ -102,8 +109,8 @@ def timeout_for(slot: ModelSlot, priority: AIPriority) -> openai.Timeout:
     )
 
 
-def _build_client() -> openai.OpenAI:
-    base_url = _require_base_url()
+def _build_client(slot: ModelSlot) -> openai.OpenAI:
+    base_url = _base_url_for(slot)
     # Local OpenAI-compatible servers may not require a key; the SDK rejects an empty string.
     api_key = settings.AI_API_KEY.strip() or "not-configured"
     return openai.OpenAI(base_url=base_url, api_key=api_key, max_retries=0)
@@ -214,7 +221,7 @@ def chat_completion(
     effective_timeout = timeout if timeout is not None else timeout_for(slot, priority)
     started = time.monotonic()
     try:
-        with _build_client() as client:
+        with _build_client(slot) as client:
             response = client.chat.completions.create(
                 model=model,
                 messages=messages,
@@ -301,7 +308,7 @@ def create_embedding(
     effective_timeout = timeout if timeout is not None else timeout_for(slot, priority)
     started = time.monotonic()
     try:
-        with _build_client() as client:
+        with _build_client(slot) as client:
             response = client.embeddings.create(
                 model=model,
                 input=text,

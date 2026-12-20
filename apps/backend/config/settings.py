@@ -45,6 +45,12 @@ AI_MODEL_EXTRACTION = os.environ.get("AI_MODEL_EXTRACTION", "").strip()
 AI_MODEL_VISION = os.environ.get("AI_MODEL_VISION", "").strip()
 AI_MODEL_ASSISTANT = os.environ.get("AI_MODEL_ASSISTANT", "").strip()
 AI_MODEL_EMBEDDINGS = os.environ.get("AI_MODEL_EMBEDDINGS", "").strip()
+# Optional per-slot servers; blank uses AI_BASE_URL.
+AI_BASE_URL_REPLIES = os.environ.get("AI_BASE_URL_REPLIES", "").strip().rstrip("/")
+AI_BASE_URL_EXTRACTION = os.environ.get("AI_BASE_URL_EXTRACTION", "").strip().rstrip("/")
+AI_BASE_URL_VISION = os.environ.get("AI_BASE_URL_VISION", "").strip().rstrip("/")
+AI_BASE_URL_ASSISTANT = os.environ.get("AI_BASE_URL_ASSISTANT", "").strip().rstrip("/")
+AI_BASE_URL_EMBEDDINGS = os.environ.get("AI_BASE_URL_EMBEDDINGS", "").strip().rstrip("/")
 # Caps reasoning tokens per chat call (llama.cpp `thinking_budget_tokens`); blank sends no cap.
 AI_THINKING_BUDGET_TOKENS = int(os.environ.get("AI_THINKING_BUDGET_TOKENS", "").strip() or 0) or None
 AI_MODEL_WHISPER = os.environ.get("AI_MODEL_WHISPER", "whisper-1").strip() or "whisper-1"

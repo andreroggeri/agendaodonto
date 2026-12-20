@@ -107,6 +107,16 @@ Env shared by every backend container: web, worker, worker-ai, beat and the migr
   value: {{ .Values.ai.models.assistant | quote }}
 - name: AI_MODEL_EMBEDDINGS
   value: {{ .Values.ai.models.embeddings | quote }}
+- name: AI_BASE_URL_REPLIES
+  value: {{ .Values.ai.slotBaseUrls.replies | quote }}
+- name: AI_BASE_URL_EXTRACTION
+  value: {{ .Values.ai.slotBaseUrls.extraction | quote }}
+- name: AI_BASE_URL_VISION
+  value: {{ .Values.ai.slotBaseUrls.vision | quote }}
+- name: AI_BASE_URL_ASSISTANT
+  value: {{ .Values.ai.slotBaseUrls.assistant | quote }}
+- name: AI_BASE_URL_EMBEDDINGS
+  value: {{ .Values.ai.slotBaseUrls.embeddings | quote }}
 - name: AI_THINKING_BUDGET_TOKENS
   value: {{ .Values.ai.thinkingBudgetTokens | toString | quote }}
 {{- with .Values.backend.env }}

@@ -44,8 +44,9 @@ def _patch_openai(monkeypatch: pytest.MonkeyPatch, return_value: object = None, 
 @pytest.fixture
 def ai_configured(settings):
     settings.AI_BASE_URL, settings.AI_API_KEY, settings.AI_MODEL = AI_URL, "test-ai-key", "default-model"
-    for attr in ("AI_MODEL_REPLIES", "AI_MODEL_EXTRACTION", "AI_MODEL_VISION", "AI_MODEL_ASSISTANT"):
-        setattr(settings, attr, "")
+    for slot in ("REPLIES", "EXTRACTION", "VISION", "ASSISTANT"):
+        setattr(settings, f"AI_MODEL_{slot}", "")
+        setattr(settings, f"AI_BASE_URL_{slot}", "")
     return settings
 
 
@@ -68,6 +69,16 @@ def test_slot_resolution_fallback_and_missing_model(ai_configured):
     ai_configured.AI_MODEL = ""
     with pytest.raises(AIDisabledError):
         ai_client.resolve_model(ModelSlot.ASSISTANT)
+
+
+def test_a_slot_with_its_own_base_url_calls_that_server_and_others_keep_the_default(ai_configured, monkeypatch):
+    ai_configured.AI_BASE_URL_REPLIES = "http://llama.internal/v1/"
+    ctor, _ = _patch_openai(monkeypatch, return_value=_fake_completion())
+
+    ai_client.chat_completion(slot=ModelSlot.REPLIES, messages=MSG, priority=AIPriority.HIGH)
+    ai_client.chat_completion(slot=ModelSlot.VISION, messages=MSG, priority=AIPriority.HIGH)
+
+    assert [c.kwargs["base_url"] for c in ctor.call_args_list] == ["http://llama.internal/v1", AI_URL]
 
 
 @pytest.mark.parametrize(
