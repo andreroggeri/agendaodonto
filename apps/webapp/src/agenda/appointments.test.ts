@@ -129,6 +129,10 @@ describe('calendarBounds', () => {
     // 6 December 2026 is a Sunday.
     expect(calendarBounds([appointment(1, day(6, 10))]).hiddenDays).toEqual([])
   })
+
+  it('shows Sunday when the Clinic opens on Sunday', () => {
+    expect(calendarBounds([], true).hiddenDays).toEqual([])
+  })
 })
 
 describe('weekDays', () => {

@@ -1,11 +1,12 @@
 import { ActionIcon, Button, SegmentedControl, Text, Title, UnstyledButton } from '@mantine/core'
 import { ChevronLeft, ChevronRight, MessageCircle, Phone, Plus } from 'lucide-react'
 import { useState } from 'react'
-import { useApiAppointmentsList } from '../api/generated/endpoints'
+import { useApiAppointmentsList, useApiSettingsWorkingHoursRetrieve } from '../api/generated/endpoints'
 import type { Appointment } from '../api/generated/model'
 import { contactLinks } from '../patients/phone'
 import { iconSize } from '../tokens'
 import { addDays, dayRange, nextSlot, sameDay, startOf, weekDays } from './appointments'
+import { opensOnSunday } from './availability'
 import classes from './Agenda.module.css'
 import { DayCards, LoadError, LoadingCards } from './TodayList'
 import { WeekCalendar } from './WeekCalendar'
@@ -39,6 +40,7 @@ export function PhoneAgenda({ now, onCreate, onEdit }: Props) {
     start__gte: days[0].toISOString(),
     start__lt: addDays(days[0], 7).toISOString(),
   })
+  const workingHours = useApiSettingsWorkingHoursRetrieve()
   const isToday = sameDay(day, now)
   const moveWeek = (weeks: number) => pick(addDays(day, 7 * weeks))
   const weekday = day.toLocaleDateString('pt-BR', { weekday: 'long' })
@@ -65,7 +67,24 @@ export function PhoneAgenda({ now, onCreate, onEdit }: Props) {
         </div>
       </div>
 
-      <WeekStrip days={days} selected={day} today={now} appointments={week.data} onSelect={pick} onWeek={moveWeek} />
+      <WeekStrip
+        days={days}
+        selected={day}
+        today={now}
+        appointments={week.data}
+        opensOnSunday={opensOnSunday(workingHours.data?.ranges)}
+        onSelect={pick}
+        onWeek={moveWeek}
+      />
+
+      {/* Horários shows its own; without them an open Sunday would hide with no word why. */}
+      {view === 'list' && workingHours.isError && (
+        <LoadError
+          what="o horário de atendimento"
+          retrying={workingHours.isFetching}
+          onRetry={() => void workingHours.refetch()}
+        />
+      )}
 
       <div className={classes.viewBar}>
         <SegmentedControl

@@ -309,6 +309,23 @@ describe('Agenda, week calendar', () => {
     expect(screen.getByRole('button', { name: /Paciente Beta/ })).toHaveTextContent('06:30 – 07:00')
     expect(screen.getByRole('button', { name: /Paciente Gama/ })).toHaveTextContent('10:00 – 10:30')
   })
+
+  it('shows Sunday only when the Clinic opens on Sunday', async () => {
+    mockScreen('laptop')
+    serveAgenda([], { workingHours: [{ weekday: 6, start_time: '08:00:00', end_time: '12:00:00' }] })
+    renderApp()
+
+    await waitFor(() => expect(document.querySelector('[role="cell"][data-date="2026-11-29"]')).not.toBeNull())
+  })
+
+  it('hides an empty Sunday when the Clinic is closed on Sunday', async () => {
+    mockScreen('laptop')
+    serveAgenda([], { workingHours: [{ weekday: 0, start_time: '08:00:00', end_time: '12:00:00' }] })
+    renderApp()
+
+    await waitFor(() => expect(document.querySelector('[role="cell"][data-date="2026-11-30"]')).not.toBeNull())
+    expect(document.querySelector('[role="cell"][data-date="2026-11-29"]')).toBeNull()
+  })
 })
 
 describe('Agenda, blocked times', () => {
@@ -598,6 +615,35 @@ describe('Agenda, phone', () => {
 
     await waitFor(async () => expect(await dayButtons()).toHaveLength(7))
     expect((await dayButtons())[0]).toHaveAccessibleName('domingo, 29 de novembro, 1 consulta')
+  })
+
+  it('shows Sunday when the Clinic opens on Sunday', async () => {
+    mockScreen('phone')
+    serveAgenda([], { workingHours: [{ weekday: 6, start_time: '08:00:00', end_time: '12:00:00' }] })
+    renderApp()
+
+    await waitFor(async () => expect(await dayButtons()).toHaveLength(7))
+    expect((await dayButtons())[0]).toHaveAccessibleName('domingo, 29 de novembro, 0 consultas')
+  })
+
+  it('says when the working hours cannot load, and shows Sunday after a retry', async () => {
+    mockScreen('phone')
+    serveAgenda([])
+    let calls = 0
+    server.use(
+      http.get('/api/settings/working-hours/', () =>
+        ++calls === 1
+          ? HttpResponse.json({ detail: 'Erro.' }, { status: 403 })
+          : HttpResponse.json<WorkingWeek>({ ranges: [{ weekday: 6, start_time: '08:00:00', end_time: '12:00:00' }] }),
+      ),
+    )
+    renderApp()
+
+    expect(await screen.findByText('Não foi possível carregar o horário de atendimento.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+
+    await waitFor(async () => expect(await dayButtons()).toHaveLength(7))
+    expect(screen.queryByText('Não foi possível carregar o horário de atendimento.')).not.toBeInTheDocument()
   })
 
   it('lists the chosen day', async () => {

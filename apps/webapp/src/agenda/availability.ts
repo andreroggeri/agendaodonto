@@ -18,6 +18,10 @@ export function businessHours(workingHours: readonly WorkingHours[] = []): Busin
   }))
 }
 
+// Whether the Clinic has working hours on Sunday (the API's weekday 6), so the Agenda shows it.
+export const opensOnSunday = (workingHours: readonly WorkingHours[] = []) =>
+  workingHours.some((range) => range.weekday === 6)
+
 // "14:30:00" on `day`, local time.
 function at(day: Date, time: string) {
   const [hours, minutes, seconds = 0] = time.split(':').map(Number)

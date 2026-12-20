@@ -97,14 +97,15 @@ export function toCalendarEvent(appointment: Appointment, cancelledClass?: strin
   }
 }
 
-// What the calendar shows by default (DESIGN.md: 07:00–20:00, Sundays hidden).
+// What the calendar shows by default (DESIGN.md: 07:00–20:00, Sunday hidden unless the Clinic opens).
 const CALENDAR_HOURS = { first: 7, last: 20 }
 const SUNDAY = 0
 const HOUR = 60 * MINUTE
 const hhmm = (hour: number) => `${String(hour).padStart(2, '0')}:00:00`
 
 // The calendar's hours and days: the defaults, widened so every loaded Appointment is drawn.
-export function calendarBounds(appointments: readonly Appointment[]) {
+// Sunday shows when the Clinic opens on Sunday or an Appointment falls on one.
+export function calendarBounds(appointments: readonly Appointment[], opensOnSunday = false) {
   let first = CALENDAR_HOURS.first
   let last = CALENDAR_HOURS.last
   for (const appointment of appointments) {
@@ -117,7 +118,7 @@ export function calendarBounds(appointments: readonly Appointment[]) {
   return {
     slotMinTime: hhmm(first),
     slotMaxTime: hhmm(last),
-    hiddenDays: appointments.some((a) => startOf(a).getDay() === SUNDAY) ? [] : [SUNDAY],
+    hiddenDays: opensOnSunday || appointments.some((a) => startOf(a).getDay() === SUNDAY) ? [] : [SUNDAY],
   }
 }
 

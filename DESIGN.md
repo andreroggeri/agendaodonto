@@ -289,7 +289,7 @@ Each status has a solid (calendar events, chart series, dots), a tint background
 - **Shell width:** content max 1400px, centered. Reading surfaces narrow further: stats page 1180px, Reminder settings 860px, Patient list 760px, Convênios 560px, WhatsApp card 460px.
 - **Header:** sticky, page-colored, 1px bottom hairline. 64px tall on desktop with 16px side padding; 52px on phone with 12px side padding.
 - **Breakpoint:** one breakpoint at 768px (`layout.mobileBreakpoint`; Mantine `sm` = 769px in em, so 768px is phone). At 768px and below: bottom tab bar, single column, day view instead of week view.
-- **Desktop Agenda:** two columns, 420px list of today's Appointments beside the week calendar (FullCalendar timeGridWeek, Sundays hidden, 07:00–20:00), 24px gap.
+- **Desktop Agenda:** two columns, 420px list of today's Appointments beside the week calendar (FullCalendar timeGridWeek, 07:00–20:00; Sunday shows only when the Clinic opens on Sunday or has an Appointment then), 24px gap.
 - **Stats question band:** two columns on desktop (340px text column, chart column 1fr), 32px vertical padding, a 1px sand hairline above each band. Stacks to one column on phone with 16px padding and gaps.
 - **Phone:** fixed bottom tab bar 68px; the page gets 80px bottom padding so nothing hides under it. Floating + button sits 16px from the right and 84px from the bottom.
 - **Touch:** minimum tap target 44px on phone.
@@ -364,7 +364,7 @@ Pill track on Sunken Sand, white pill thumb on the selected option, Inter 500. U
 - **Phase 1 phone tabs:** Estatísticas is not in Phase 1, so the tab bar is Agenda, Pacientes, Convênios, Lembretes, WhatsApp; WhatsApp takes the fifth tab instead of the header.
 
 ### Week strip (phone Agenda)
-Six day buttons (Mon–Sat) between subtle chevrons. Each shows weekday, date number (Inter 600, 17px) and Appointment count. Unselected: Paper with hairline border. Selected: filled Sálvia with white text. Today, when not selected, has its date number in Terracota.
+Six day buttons (Mon–Sat; a seventh for Sunday when the Clinic opens on Sunday or has an Appointment then) between subtle chevrons. Each shows weekday, date number (Inter 600, 17px) and Appointment count. Unselected: Paper with hairline border. Selected: filled Sálvia with white text. Today, when not selected, has its date number in Terracota.
 
 ### Calendar (FullCalendar v7, classic theme)
 Theme variables are mapped from tokens: Paper background, Ink text, Sunken Sand grid lines, Sálvia primary and strong buttons, Sálvia Focus outline, Terracota Wash for today's column, Terracota for the now line, Sálvia Wash for selection highlight. Events are colored by status solid. Desktop: week view in a bordered card. Phone: day view without header toolbar, same card.
