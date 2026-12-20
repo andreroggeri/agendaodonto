@@ -155,7 +155,7 @@ cardPhotos:
   endpoint: ""
   bucket: agendaodonto-card-photos
   region: garage
-  # Egress to Garage for web, worker and beat only. Rendered when endpoint is set
+  # Egress to Garage for web, worker, worker-ai and beat only. Rendered when endpoint is set
   # and ai.networkPolicy.enabled is true.
   networkPolicy:
     # Namespace running Garage inside the cluster.

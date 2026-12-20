@@ -79,6 +79,6 @@ AI starts disabled when `ai.baseUrl` is empty. To point backend pods at an inter
 
 Insurance card photos go to a private S3 bucket on the cluster's Garage. Card capture is off while `cardPhotos.endpoint` is empty.
 
-To turn it on, create the bucket (`cardPhotos.bucket`, default `agendaodonto-card-photos`) and a Garage key with read/write access to it, add the key to `appSecret` as `card-photos-s3-access-key-id` and `card-photos-s3-secret-access-key`, and set `cardPhotos.endpoint` (e.g. `http://garage.garage.svc.cluster.local:3900`). Only `web`, `worker` and `beat` get these settings.
+To turn it on, create the bucket (`cardPhotos.bucket`, default `agendaodonto-card-photos`) and a Garage key with read/write access to it, add the key to `appSecret` as `card-photos-s3-access-key-id` and `card-photos-s3-secret-access-key`, and set `cardPhotos.endpoint` (e.g. `http://garage.garage.svc.cluster.local:3900`). Only `web`, `worker`, `worker-ai` (which runs the card reads) and `beat` get these settings.
 
-With an endpoint set, a NetworkPolicy lets `web`, `worker` and `beat` reach TCP `cardPhotos.networkPolicy.port` (default `3900`) in namespace `cardPhotos.networkPolicy.namespace` (default `garage`). A Garage outside the cluster needs an entry in `cardPhotos.networkPolicy.external` (`cidr` and `port`).
+With an endpoint set, a NetworkPolicy lets `web`, `worker`, `worker-ai` and `beat` reach TCP `cardPhotos.networkPolicy.port` (default `3900`) in namespace `cardPhotos.networkPolicy.namespace` (default `garage`). A Garage outside the cluster needs an entry in `cardPhotos.networkPolicy.external` (`cidr` and `port`).
