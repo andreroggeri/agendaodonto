@@ -13,12 +13,12 @@ dependencies = [
     "celery[redis]>=5.7.0",
     "gunicorn>=27.0.1",
     "requests>=2.34.2",
-    "phonenumbers>=9.0.45",
-    "openai>=3.74.1",
+    "phonenumbers>=9.0.46",
+    "openai>=3.76.1",
     "pgvector>=0.5.1",
     "rapidocr>=3.10.1",
     "onnxruntime>=1.32.0",
-    "boto3>=1.45.5",
+    "boto3>=1.45.8",
     "botocore>=1.45.5",
 ]
 
